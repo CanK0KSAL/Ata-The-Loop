@@ -13,8 +13,20 @@
       <div id="start-screen" class="start-screen" aria-live="polite">
         <h1 class="start-screen__title">ATA: THE LOOP</h1>
         <p class="start-screen__subtitle">Development Build</p>
+        <p class="start-screen__hint">Click Enter to capture the mouse</p>
         <button type="button" id="start-button" class="start-screen__button">
           Enter
+        </button>
+      </div>
+      <div
+        id="pause-overlay"
+        class="pause-overlay pause-overlay--hidden"
+        aria-live="polite"
+      >
+        <p class="pause-overlay__title">Paused</p>
+        <p class="pause-overlay__hint">Press ESC to pause · Click Resume to continue</p>
+        <button type="button" id="resume-button" class="start-screen__button">
+          Resume
         </button>
       </div>
     </div>

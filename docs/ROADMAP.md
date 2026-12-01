@@ -4,67 +4,62 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 
 ## Phase 1 — Foundation & Locomotion
 
-**Goal:** Stable Three.js project with first-person movement inside a temporary indoor space.
+### 1.1 Project Foundation (done)
 
-### 1.1 Project Foundation (current)
+### 1.2 Player Movement (done)
 
-- Remove Vite demo content
-- WebGL renderer, scene, camera
-- Modular `Game` class and delta-time render loop
-- Window resize handling
-- Temporary indoor test room (floor, ceiling, walls, lighting)
-- Minimal start screen
-- Project documentation and Cursor rules
-- GitHub Pages-ready relative asset paths
+### 1.3 Collision System (done)
 
-### 1.2 Player Movement (next)
+### 1.4 University Classroom Builder (done)
 
-- Pointer lock first-person look
-- WASD locomotion with collision against room bounds
-- Sensible walking speed and eye height
-- Pause / unlock handling
+- Configurable classroom prototype as default playable world
+- Architecture + furniture factories with shared materials
+- Collision proxies registered with `CollisionWorld`
+- Entity registry for future anomaly targeting
+- Temporary vestibule beyond classroom exit
+- `TestRoom` retained as a development fixture
 
-### 1.3 Interaction & Polish Baseline
+### 1.4.1 Classroom Gameplay Refinement (done)
 
-- Basic interaction raycast hook
-- Frame-time safety / performance baseline for integrated GPUs
+- Configurable spawn near first student row + documented look yaw (`0` → instructor / −Z)
+- Hinged door pivot, E interact, prompt, collision sync, safe-close API
+- Independent monitor screen materials; chair collision refresh on entity reset
+- Exit-route tests through open doorway into vestibule
 
-## Phase 2 — University Environment
+### 1.5 University Corridor & Floor Progression Foundation (done)
 
-**Goal:** Replace the test box with a believable ATA-inspired interior route suitable for looping.
+- Floor-level builder with L-shaped corridor (~24 m walk, 2.6 m wide)
+- Second accessible classroom + locked side rooms
+- Stair connection anchors (blocked; no stair geometry yet)
+- Door access modes (interactive / locked / scripted APIs)
+- Lighting profile foundation (NORMAL / UNEASY / NIGHTMARE)
+- Entity aliases, trigger zones, floor indicator — progression hooks only
 
-- Modular corridor / lobby geometry
-- Neutral PBR-friendly materials and props (licensed or original)
-- Lighting pass for indoor mood
-- Collision meshes aligned with visible geometry
-- Loop transition point (e.g. door / stair / corridor return)
+### 1.6 Stair Connections & Loop Teleport Hooks (next)
+
+- Staircase geometry or convincing transitions at west/east anchors
+- Floor-change / loop teleport plumbing (not full anomaly logic)
+
+## Phase 2 — University Environment Expansion
+
+- Broader ATA-inspired interior route suitable for looping
+- Stronger lighting mood pass across floor states
+- Encounter scripting foundation
 
 ## Phase 3 — Anomalies & Loop Gameplay
 
-**Goal:** Make the loop meaningful through detectable environmental changes.
-
-- Anomaly definition format and spawn rules
-- Subtle vs. overt anomaly categories
-- Loop success / failure evaluation
-- Escalation across repeated loops
-- Minimal UI feedback without breaking immersion
+- Anomaly definition format using entity ids
+- Loop evaluation and escalation
+- Restore / mutate object states via `EntityRegistry`
 
 ## Phase 4 — Atmosphere, Audio & Release
 
-**Goal:** Ship a polished playable build on GitHub Pages.
-
-- Ambient and event audio (Web Audio / Three.js Audio)
-- Horror event timing and pacing pass
-- Start / end flow and credits
-- Performance and accessibility pass (desktop)
-- Final documentation and asset credit verification
-- Public GitHub Pages deployment
+- Audio, pacing, credits, GitHub Pages release polish
 
 ## Explicit deferrals
 
 Until their phase begins, do **not** implement:
 
-- Player movement (before 1.2)
-- Full ATA map (before Phase 2)
-- Anomaly system (before Phase 3)
-- Audio / advanced horror events (before Phase 4)
+- Full corridor network (before 1.5+)
+- Staircases / looping floors (before Phase 2)
+- Anomaly gameplay / audio / horror events (before Phase 3–4)

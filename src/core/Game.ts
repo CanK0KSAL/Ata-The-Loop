@@ -1,35 +1,56 @@
 import {
-  AmbientLight,
-  Clock,
   Color,
   PerspectiveCamera,
   Scene,
+  Timer,
   WebGLRenderer,
 } from 'three'
-import { createTestRoom } from '../world/TestRoom'
+import {
+  buildUniversityFloor,
+  registerUniversityFloorColliders,
+  type UniversityFloorBuild,
+} from '../world/UniversityFloorBuilder'
 import { StartScreen } from '../ui/StartScreen'
+import { PauseOverlay } from '../ui/PauseOverlay'
+import { InteractionPrompt } from '../ui/InteractionPrompt'
+import { PlayerController } from '../player/PlayerController'
+import { DEFAULT_PLAYER_SETTINGS } from '../player/PlayerSettings'
+import { CollisionWorld } from '../physics/CollisionWorld'
+import { CollisionDebug } from '../physics/CollisionDebug'
+import { DoorController } from '../world/interaction/DoorController'
+import { DoorInteraction } from '../world/interaction/DoorInteraction'
 
 /**
- * Owns the Three.js lifecycle for Phase 1.1:
- * renderer, scene, camera, resize handling, and the delta-time render loop.
+ * Owns the Three.js lifecycle:
+ * renderer, scene, camera, resize handling, render loop, and high-level flow.
  *
- * Future systems (player controls, anomalies, audio) should plug into this
- * class rather than living in main.ts.
+ * Default playable world is the Phase 1.5 university floor prototype.
  */
 export class Game {
   private readonly canvas: HTMLCanvasElement
   private readonly renderer: WebGLRenderer
   private readonly scene: Scene
   private readonly camera: PerspectiveCamera
-  private readonly clock: Clock
+  private readonly timer: Timer
   private readonly startScreen: StartScreen
+  private readonly pauseOverlay: PauseOverlay
+  private readonly interactionPrompt: InteractionPrompt
+  private readonly collisionWorld: CollisionWorld
+  private readonly player: PlayerController
+  private readonly collisionDebug: CollisionDebug | null
+  private floor: UniversityFloorBuild | null = null
+  private doorControllers: DoorController[] = []
+  private doorInteraction: DoorInteraction | null = null
 
   private animationFrameId: number | null = null
   private running = false
+  private readonly handleDebugToggle: ((event: KeyboardEvent) => void) | null
+  private readonly handleInteractKey: (event: KeyboardEvent) => void
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
-    this.clock = new Clock(false)
+    this.timer = new Timer()
+    this.timer.connect(document)
 
     this.renderer = new WebGLRenderer({
       canvas: this.canvas,
@@ -37,20 +58,76 @@ export class Game {
       powerPreference: 'high-performance',
     })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    this.renderer.setClearColor(new Color(0x1a1a1c))
+    this.renderer.setClearColor(new Color(0x0b0d10))
     this.renderer.shadowMap.enabled = false
 
     this.scene = new Scene()
-    this.scene.background = new Color(0x1a1a1c)
+    this.scene.background = new Color(0x0b0d10)
 
-    this.camera = new PerspectiveCamera(70, 1, 0.1, 100)
-    // Approximate standing eye height in a first-person indoor space.
-    this.camera.position.set(0, 1.6, 2.5)
-    this.camera.lookAt(0, 1.4, 0)
+    this.camera = new PerspectiveCamera(DEFAULT_PLAYER_SETTINGS.fov, 1, 0.1, 120)
 
+    this.collisionWorld = new CollisionWorld()
+    this.player = new PlayerController(
+      this.camera,
+      this.canvas,
+      this.collisionWorld,
+    )
     this.startScreen = new StartScreen()
+    this.pauseOverlay = new PauseOverlay()
+    this.interactionPrompt = new InteractionPrompt()
+
+    this.collisionDebug = import.meta.env.DEV
+      ? new CollisionDebug(this.scene, this.collisionWorld)
+      : null
+
+    this.handleDebugToggle = import.meta.env.DEV
+      ? (event: KeyboardEvent) => {
+          if (event.code === 'F3') {
+            event.preventDefault()
+            this.collisionDebug?.toggle()
+            if (this.collisionDebug?.isVisible()) {
+              this.collisionDebug.rebuild()
+            }
+          }
+        }
+      : null
+
+    this.handleInteractKey = (event: KeyboardEvent) => {
+      if (event.code !== 'KeyE' || event.repeat) {
+        return
+      }
+      if (!this.player.isLocked() || !this.doorInteraction) {
+        return
+      }
+      event.preventDefault()
+      this.doorInteraction.tryInteract(this.player.getCollider())
+    }
+
     this.startScreen.onStart(() => {
-      // Placeholder hook for later phases (pointer lock, audio resume, etc.).
+      this.pauseOverlay.hide()
+      this.player.requestLock()
+    })
+
+    this.pauseOverlay.onResume(() => {
+      this.player.requestLock()
+    })
+
+    this.player.onLock(() => {
+      this.pauseOverlay.hide()
+    })
+
+    this.player.onUnlock(() => {
+      this.interactionPrompt.hide()
+      if (this.player.hasStarted() && !this.startScreen.isVisible()) {
+        this.pauseOverlay.show()
+      }
+    })
+
+    this.player.onLockError(() => {
+      this.interactionPrompt.hide()
+      if (this.player.hasStarted() && !this.startScreen.isVisible()) {
+        this.pauseOverlay.show()
+      }
     })
 
     this.buildScene()
@@ -65,7 +142,10 @@ export class Game {
     this.running = true
     this.handleResize()
     window.addEventListener('resize', this.handleResize)
-    this.clock.start()
+    if (this.handleDebugToggle) {
+      window.addEventListener('keydown', this.handleDebugToggle)
+    }
+    window.addEventListener('keydown', this.handleInteractKey)
     this.tick()
   }
 
@@ -76,47 +156,101 @@ export class Game {
 
     this.running = false
     window.removeEventListener('resize', this.handleResize)
+    if (this.handleDebugToggle) {
+      window.removeEventListener('keydown', this.handleDebugToggle)
+    }
+    window.removeEventListener('keydown', this.handleInteractKey)
 
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId)
       this.animationFrameId = null
     }
-
-    this.clock.stop()
   }
 
   dispose(): void {
     this.stop()
+    this.player.dispose()
     this.startScreen.dispose()
+    this.pauseOverlay.dispose()
+    this.interactionPrompt.dispose()
+    this.collisionDebug?.dispose()
+    this.floor?.dispose()
+    this.doorControllers = []
+    this.doorInteraction = null
+    this.collisionWorld.clear()
+    this.timer.dispose()
     this.renderer.dispose()
   }
 
   /** Development helper for manual verification — not used by gameplay. */
   getDebugInfo(): {
     running: boolean
+    world: string
+    floorLabel: string
+    lightingProfile: string
     sceneObjects: number
     drawCalls: number
     triangles: number
+    geometries: number
+    textures: number
     canvasSize: { width: number; height: number }
+    playerLocked: boolean
+    grounded: boolean
+    colliderCount: number
+    entityCount: number
+    doorCount: number
+    collisionDebugVisible: boolean
+    doorState: string | null
   } {
     return {
       running: this.running,
+      world: 'university-floor',
+      floorLabel: this.floor?.config.floorLabel ?? '?',
+      lightingProfile: this.floor?.lights.getProfile().id ?? 'NORMAL',
       sceneObjects: this.scene.children.length,
       drawCalls: this.renderer.info.render.calls,
       triangles: this.renderer.info.render.triangles,
+      geometries: this.renderer.info.memory.geometries,
+      textures: this.renderer.info.memory.textures,
       canvasSize: {
         width: this.canvas.width,
         height: this.canvas.height,
       },
+      playerLocked: this.player.isLocked(),
+      grounded: this.player.getCollider().grounded,
+      colliderCount: this.collisionWorld.getColliderIds().length,
+      entityCount: this.floor?.entities.size() ?? 0,
+      doorCount: this.doorControllers.length,
+      collisionDebugVisible: this.collisionDebug?.isVisible() ?? false,
+      doorState: this.doorControllers[0]?.getState() ?? null,
     }
   }
 
   private buildScene(): void {
-    const ambient = new AmbientLight(0xc8c4bc, 0.55)
-    this.scene.add(ambient)
+    const floor = buildUniversityFloor()
+    this.floor = floor
+    this.scene.add(floor.group)
+    this.scene.background = new Color(floor.lights.getProfile().clearColor)
+    this.renderer.setClearColor(floor.lights.getProfile().clearColor)
 
-    const room = createTestRoom()
-    this.scene.add(room)
+    this.scene.updateMatrixWorld(true)
+    registerUniversityFloorColliders(this.collisionWorld, floor)
+
+    this.doorControllers = floor.doors.map(
+      (spec) =>
+        new DoorController(spec.build, this.collisionWorld, {
+          colliderId: `collision:${spec.build.entityId}`,
+          access: spec.access,
+          locked: spec.locked,
+          openAngle: spec.openAngle,
+        }),
+    )
+    this.doorInteraction = new DoorInteraction(this.doorControllers, {
+      interactDistance: floor.config.doorInteractDistance,
+    })
+
+    this.player.resetToSpawn(floor.spawnFeet)
+    this.player.setLookOrientation(floor.spawnYawRadians)
   }
 
   private handleResize(): void {
@@ -128,22 +262,35 @@ export class Game {
     this.renderer.setSize(width, height, false)
   }
 
-  private tick = (): void => {
+  private tick = (timestamp?: number): void => {
     if (!this.running) {
       return
     }
 
-    const deltaSeconds = this.clock.getDelta()
+    this.timer.update(timestamp)
+    const deltaSeconds = this.timer.getDelta()
     this.update(deltaSeconds)
     this.renderer.render(this.scene, this.camera)
     this.animationFrameId = requestAnimationFrame(this.tick)
   }
 
-  /**
-   * Frame update hook. Delta is measured in seconds.
-   * Intentionally empty in Phase 1.1 — later systems update here.
-   */
-  private update(_deltaSeconds: number): void {
-    // Reserved for player movement, anomaly checks, etc.
+  private update(deltaSeconds: number): void {
+    this.player.update(deltaSeconds)
+
+    const playerBody = this.player.getCollider()
+    for (const door of this.doorControllers) {
+      door.update(deltaSeconds, playerBody)
+    }
+
+    if (this.player.isLocked() && this.doorInteraction) {
+      const prompt = this.doorInteraction.update(this.camera, playerBody)
+      if (prompt) {
+        this.interactionPrompt.show(prompt)
+      } else {
+        this.interactionPrompt.hide()
+      }
+    }
+
+    this.collisionDebug?.updatePlayerHelper(playerBody)
   }
 }

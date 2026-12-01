@@ -46,4 +46,4 @@ alwaysApply: true
 
 ## Current phase discipline
 
-Follow `docs/ROADMAP.md`. If the user asks only for the current milestone, do not add player movement, anomalies, audio, or the full university map early.
+Follow `docs/ROADMAP.md`. If the user asks only for the current milestone, do not implement later-phase systems early (full corridor network, staircases, anomalies, audio, horror events, loop gameplay). Register solid geometry through `CollisionWorld`. Keep anomaly-relevant props as individually addressable entities.

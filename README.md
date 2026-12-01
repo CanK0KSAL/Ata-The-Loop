@@ -17,60 +17,88 @@ npm install
 
 ## Development
 
-Start the local development server:
-
 ```bash
 npm run dev
 ```
 
-Then open the URL printed in the terminal (usually `http://localhost:5173`).
+Open the URL printed in the terminal (usually `http://localhost:5173`).
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Enter (start screen) | Begin and capture the mouse |
+| Mouse | Look around |
+| W / A / S / D | Walk |
+| Left Shift | Sprint |
+| ESC | Pause and release the mouse |
+| Resume | Re-capture the mouse and continue |
+| F3 (development only) | Toggle collision debug overlays |
+
+## Current playable space
+
+Default world: **university computer classroom prototype** (Phase 1.4).
+
+- Configurable layout (see `docs/CLASSROOM.md`)
+- 12 student workstations + instructor area
+- Exit door into a temporary vestibule
+- Not an exact ATA reconstruction yet — dimensions are tunable
+
+## Tests
+
+```bash
+npm test
+```
 
 ## Production build
 
-Type-check and build static assets:
-
 ```bash
 npm run build
-```
-
-Preview the production build locally:
-
-```bash
 npm run preview
 ```
 
 ## GitHub Pages
 
-The Vite `base` option is set to `./` so built asset paths remain relative and work on GitHub Pages project sites.
+Vite `base` is `./` for relative asset paths on GitHub Pages project sites.
 
-## Project structure (Phase 1.1)
+## Project structure
 
 ```text
 src/
-  main.ts              # Application entry — bootstraps the Game
-  style.css            # Fullscreen layout + start screen styles
-  core/
-    Game.ts            # Renderer, scene, camera, resize, render loop
+  core/Game.ts
+  player/
+  physics/
   world/
-    TestRoom.ts        # Temporary indoor test environment
+    UniversityFloorBuilder.ts
+    CorridorBuilder.ts
+    FloorConfig.ts
+    ClassroomBuilder.ts
+    SecondaryClassroomBuilder.ts
+    EntityRegistry.ts
+    lighting/
+    triggers/
+    props/
+    architecture/
+    furniture/
+    TestRoom.ts
   ui/
-    StartScreen.ts     # Minimal HTML start overlay
 docs/
-  GAME_DESIGN.md       # Concept and design constraints
-  ROADMAP.md           # Development phases
-ASSET_CREDITS.md       # Asset licenses and attributions
+  FLOOR.md
+  CLASSROOM.md
+  COLLISION.md
+  GAME_DESIGN.md
+  ROADMAP.md
 ```
 
 ## Current status
 
-Phase **1.1 — Project Foundation** is in progress:
+Phase **1.5 — University Corridor & Floor Progression Foundation** is complete for this milestone.
 
-- Three.js renderer, scene, and camera
-- Delta-time render loop with window resize handling
-- Temporary indoor test room
-- Minimal start screen
+- Walkable floor: start classroom → L-corridor → second classroom
+- Locked side rooms, stair anchors (blocked), lighting profiles, entity/trigger hooks
+- No flashlight; default lighting profile **NORMAL**
 
-Player movement, anomalies, audio, and the full university map are intentionally not implemented yet.
+Still deferred: staircases / loop teleport (1.6+), anomalies, audio, horror events.
 
 ## License
 

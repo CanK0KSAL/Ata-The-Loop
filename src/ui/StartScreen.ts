@@ -29,6 +29,10 @@ export class StartScreen {
     }
 
     this.handleKeyDown = (event: KeyboardEvent) => {
+      if (!this.isVisible()) {
+        return
+      }
+
       if (event.code === 'Enter' || event.code === 'Space') {
         event.preventDefault()
         this.hide()

@@ -6,7 +6,9 @@ All third-party assets used in **ATA: The Loop** must be listed here with source
 
 | Asset | Source | License | Notes |
 | --- | --- | --- | --- |
-| Procedural test room geometry | Created for this project | Original | Floor, ceiling, walls generated in code (`src/world/TestRoom.ts`) |
+| Procedural test room geometry | Created for this project | Original | Development fixture in `src/world/TestRoom.ts` |
+| Classroom prototype geometry | Created for this project | Original | Architecture + furniture factories under `src/world/` |
+| Procedural floor/ceiling/sign/clock textures | Created for this project | Original | Canvas/Data textures in `WorldMaterials` / classroom props |
 | Neutral materials / lights | Created for this project | Original | Three.js built-in materials and lights only |
 | Favicon | Created for this project | Original | Simple SVG mark in `public/favicon.svg` |
 
