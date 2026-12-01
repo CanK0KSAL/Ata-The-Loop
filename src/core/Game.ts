@@ -1,7 +1,9 @@
 import {
+  ACESFilmicToneMapping,
   Color,
   PerspectiveCamera,
   Scene,
+  SRGBColorSpace,
   Timer,
   WebGLRenderer,
 } from 'three'
@@ -19,6 +21,7 @@ import { CollisionWorld } from '../physics/CollisionWorld'
 import { CollisionDebug } from '../physics/CollisionDebug'
 import { DoorController } from '../world/interaction/DoorController'
 import { DoorInteraction } from '../world/interaction/DoorInteraction'
+import { nextLightingProfile } from '../world/lighting/LightingProfiles'
 
 /**
  * Owns the Three.js lifecycle:
@@ -58,11 +61,16 @@ export class Game {
       powerPreference: 'high-performance',
     })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    this.renderer.setClearColor(new Color(0x0b0d10))
+    this.renderer.outputColorSpace = SRGBColorSpace
+    // ACES + controlled exposure: primary fix for blown-out near-white walls
+    // under overlapping untonemapped point lights.
+    this.renderer.toneMapping = ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 0.9
+    this.renderer.setClearColor(new Color(0x0a0c10))
     this.renderer.shadowMap.enabled = false
 
     this.scene = new Scene()
-    this.scene.background = new Color(0x0b0d10)
+    this.scene.background = new Color(0x0a0c10)
 
     this.camera = new PerspectiveCamera(DEFAULT_PLAYER_SETTINGS.fov, 1, 0.1, 120)
 
@@ -88,6 +96,12 @@ export class Game {
             if (this.collisionDebug?.isVisible()) {
               this.collisionDebug.rebuild()
             }
+            return
+          }
+          // Cycle NORMAL → UNEASY → NIGHTMARE for lighting verification.
+          if (event.code === 'F4') {
+            event.preventDefault()
+            this.cycleLightingProfile()
           }
         }
       : null
@@ -230,8 +244,7 @@ export class Game {
     const floor = buildUniversityFloor()
     this.floor = floor
     this.scene.add(floor.group)
-    this.scene.background = new Color(floor.lights.getProfile().clearColor)
-    this.renderer.setClearColor(floor.lights.getProfile().clearColor)
+    this.applyLightingPresentation()
 
     this.scene.updateMatrixWorld(true)
     registerUniversityFloorColliders(this.collisionWorld, floor)
@@ -251,6 +264,28 @@ export class Game {
 
     this.player.resetToSpawn(floor.spawnFeet)
     this.player.setLookOrientation(floor.spawnYawRadians)
+  }
+
+  /** DEV-only: cycle lighting profiles (F4). */
+  private cycleLightingProfile(): void {
+    if (!this.floor) {
+      return
+    }
+    const next = nextLightingProfile(this.floor.lights.getProfile().id)
+    this.floor.lights.setProfile(next)
+    this.applyLightingPresentation()
+    // eslint-disable-next-line no-console
+    console.info(`[DEV] Lighting profile → ${next}`)
+  }
+
+  private applyLightingPresentation(): void {
+    if (!this.floor) {
+      return
+    }
+    const profile = this.floor.lights.getProfile()
+    this.scene.background = new Color(profile.clearColor)
+    this.renderer.setClearColor(profile.clearColor)
+    this.renderer.toneMappingExposure = profile.exposure
   }
 
   private handleResize(): void {

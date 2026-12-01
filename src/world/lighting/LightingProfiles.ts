@@ -7,14 +7,17 @@ export type LightingProfileId = 'NORMAL' | 'UNEASY' | 'NIGHTMARE'
 
 export interface LightingProfile {
   id: LightingProfileId
-  /** Scene-wide ambient multiplier applied to registered ambient lights. */
+  /** Applied to registered ambient lights via groupScales['light.ambient']. */
   ambientScale: number
-  /** Hemisphere light scale. */
   hemiScale: number
   /** Per light-group intensity multipliers (missing groups default to 1). */
   groupScales: Record<string, number>
-  /** Optional tint hint for future material/fog work (not applied heavily yet). */
+  /** Groups forced off in this profile (intensity 0). */
+  disabledGroups: string[]
+  /** Scene clear / background colour. */
   clearColor: number
+  /** Optional exposure hint for the renderer (Game may apply). */
+  exposure: number
 }
 
 export const LIGHTING_PROFILES: Record<LightingProfileId, LightingProfile> = {
@@ -28,37 +31,59 @@ export const LIGHTING_PROFILES: Record<LightingProfileId, LightingProfile> = {
       'light.classroom.start': 1,
       'light.classroom.second': 1,
       'light.corridor': 1,
+      'light.corridor.secondary': 1,
     },
-    clearColor: 0x0b0d10,
+    disabledGroups: [],
+    clearColor: 0x0a0c10,
+    exposure: 0.9,
   },
   UNEASY: {
     id: 'UNEASY',
-    ambientScale: 0.72,
-    hemiScale: 0.78,
+    ambientScale: 0.65,
+    hemiScale: 0.7,
     groupScales: {
-      'light.ambient': 0.72,
-      'light.hemi': 0.78,
-      'light.classroom.start': 0.85,
-      'light.classroom.second': 0.8,
-      'light.corridor': 0.7,
+      'light.ambient': 0.65,
+      'light.hemi': 0.7,
+      'light.classroom.start': 0.75,
+      'light.classroom.second': 0.7,
+      'light.corridor': 0.72,
+      'light.corridor.secondary': 0.45,
     },
-    clearColor: 0x090a0c,
+    disabledGroups: [],
+    clearColor: 0x08090c,
+    exposure: 0.78,
   },
   NIGHTMARE: {
     id: 'NIGHTMARE',
-    ambientScale: 0.45,
-    hemiScale: 0.5,
+    ambientScale: 0.35,
+    hemiScale: 0.4,
     groupScales: {
-      'light.ambient': 0.45,
-      'light.hemi': 0.5,
-      'light.classroom.start': 0.55,
-      'light.classroom.second': 0.5,
-      'light.corridor': 0.4,
+      'light.ambient': 0.35,
+      'light.hemi': 0.4,
+      'light.classroom.start': 0.45,
+      'light.classroom.second': 0.4,
+      'light.corridor': 0.5,
+      'light.corridor.secondary': 0,
     },
-    clearColor: 0x070709,
+    disabledGroups: ['light.corridor.secondary'],
+    clearColor: 0x050608,
+    exposure: 0.65,
   },
 }
 
+export const LIGHTING_PROFILE_ORDER: LightingProfileId[] = [
+  'NORMAL',
+  'UNEASY',
+  'NIGHTMARE',
+]
+
 export function getLightingProfile(id: LightingProfileId): LightingProfile {
   return LIGHTING_PROFILES[id]
+}
+
+export function nextLightingProfile(
+  current: LightingProfileId,
+): LightingProfileId {
+  const index = LIGHTING_PROFILE_ORDER.indexOf(current)
+  return LIGHTING_PROFILE_ORDER[(index + 1) % LIGHTING_PROFILE_ORDER.length]
 }

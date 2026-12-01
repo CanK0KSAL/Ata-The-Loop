@@ -1,8 +1,11 @@
 import {
   BoxGeometry,
   CanvasTexture,
+  Color,
+  CylinderGeometry,
   Group,
   Mesh,
+  MeshStandardMaterial,
   PlaneGeometry,
   SRGBColorSpace,
   type Object3D,
@@ -33,9 +36,11 @@ export function createNoticeboard(
   frame.position.set(0, board.position.y, -0.01)
   frame.name = `${entityId}.frame`
 
+  const paperMat = materials.signPlate.clone()
+  paperMat.roughness = 0.85
   const paper = new Mesh(
     new PlaneGeometry(width * 0.42, height * 0.35),
-    materials.signPlate,
+    paperMat,
   )
   paper.position.set(-width * 0.22, board.position.y + 0.12, 0.025)
   paper.name = `${entityId}.paper.a`
@@ -45,7 +50,7 @@ export function createNoticeboard(
   paperB.name = `${entityId}.paper.b`
 
   const collider = new Mesh(
-    new BoxGeometry(width + 0.08, height + 0.1, 0.1),
+    new BoxGeometry(width + 0.08, height + 0.1, 0.12),
     materials.woodDark,
   )
   collider.visible = false
@@ -106,7 +111,7 @@ export function createCorridorBench(
   return { group, collisionMeshes: [collider] }
 }
 
-/** Floor / landing indicator plaque. */
+/** Floor / landing indicator plaque — readable from both approaches. */
 export function createFloorIndicator(
   materials: WorldMaterialLibrary,
   entityId: string,
@@ -124,42 +129,63 @@ export function createFloorIndicator(
 
   const labelMat = materials.signPlate.clone()
   labelMat.map = makeFloorLabelTexture(floorLabel)
+  labelMat.roughness = 0.8
   labelMat.needsUpdate = true
 
   const label = new Mesh(new PlaneGeometry(0.42, 0.5), labelMat)
   label.position.set(0, 1.55, 0.025)
   label.name = `${entityId}.label`
 
-  group.add(plate, label)
+  const labelBack = label.clone()
+  labelBack.position.z = -0.025
+  labelBack.rotation.y = Math.PI
+  labelBack.name = `${entityId}.label.back`
+
+  group.add(plate, label, labelBack)
   group.userData.floorLabel = floorLabel
   return group
 }
 
-/** Exit / direction strip sign. */
+/**
+ * Directional strip sign with faces on both sides
+ * (avoids blank-rear readability failures).
+ */
 export function createDirectionalSign(
   materials: WorldMaterialLibrary,
   entityId: string,
   text: string,
+  options: { reverseBackText?: boolean } = {},
 ): Group {
   const group = new Group()
   group.name = entityId
 
   const plate = new Mesh(
-    new BoxGeometry(0.9, 0.22, 0.03),
+    new BoxGeometry(0.95, 0.24, 0.04),
     materials.metalDark,
   )
-  plate.position.set(0, 2.35, 0)
+  plate.position.set(0, 2.2, 0)
   plate.name = `${entityId}.plate`
 
   const mat = materials.signPlate.clone()
-  mat.map = makeTextTexture(text, '#143528', '#b7e0c8')
+  mat.map = makeTextTexture(text, '#143528', '#b7e0c8', 256, 96)
+  mat.roughness = 0.78
   mat.needsUpdate = true
 
-  const face = new Mesh(new PlaneGeometry(0.82, 0.16), mat)
-  face.position.set(0, 2.35, 0.02)
+  const face = new Mesh(new PlaneGeometry(0.88, 0.18), mat)
+  face.position.set(0, 2.2, 0.025)
   face.name = `${entityId}.face`
 
-  group.add(plate, face)
+  const backText = options.reverseBackText ? reverseArrows(text) : text
+  const backMat = materials.signPlate.clone()
+  backMat.map = makeTextTexture(backText, '#143528', '#b7e0c8', 256, 96)
+  backMat.roughness = 0.78
+  backMat.needsUpdate = true
+  const back = new Mesh(new PlaneGeometry(0.88, 0.18), backMat)
+  back.position.set(0, 2.2, -0.025)
+  back.rotation.y = Math.PI
+  back.name = `${entityId}.face.back`
+
+  group.add(plate, face, back)
   return group
 }
 
@@ -186,47 +212,218 @@ export function createWallSwitch(
 export function createInfoPlaque(
   materials: WorldMaterialLibrary,
   entityId: string,
+  title = 'ATA Building\nQuiet hours after 22:00',
 ): Group {
   const group = new Group()
   group.name = entityId
   const plate = new Mesh(
-    new BoxGeometry(0.35, 0.22, 0.02),
+    new BoxGeometry(0.42, 0.32, 0.03),
     materials.metalPainted,
   )
-  plate.position.set(0, 1.4, 0)
-  group.add(plate)
+  plate.position.set(0, 1.45, 0)
+
+  const mat = materials.signPlate.clone()
+  mat.map = makeTextTexture(title, '#2a2a2a', '#e8e4dc', 256, 192)
+  mat.roughness = 0.8
+  mat.needsUpdate = true
+  const face = new Mesh(new PlaneGeometry(0.36, 0.26), mat)
+  face.position.set(0, 1.45, 0.02)
+  group.add(plate, face)
   return group
 }
 
+export function createRoomNumberSign(
+  materials: WorldMaterialLibrary,
+  entityId: string,
+  number: string,
+): Group {
+  const group = new Group()
+  group.name = entityId
+  const plate = new Mesh(
+    new BoxGeometry(0.42, 0.2, 0.03),
+    materials.metalPainted,
+  )
+  plate.position.set(0, 2.15, 0)
+
+  const mat = materials.signPlate.clone()
+  mat.map = makeTextTexture(number, '#1c1c1c', '#f0ece4', 256, 128)
+  mat.roughness = 0.8
+  mat.needsUpdate = true
+  const face = new Mesh(new PlaneGeometry(0.36, 0.14), mat)
+  face.position.set(0, 2.15, 0.02)
+  group.add(plate, face)
+  group.userData.roomNumber = number
+  return group
+}
+
+export function createWasteBin(
+  materials: WorldMaterialLibrary,
+  entityId: string,
+): { group: Group; collisionMeshes: Object3D[] } {
+  const group = new Group()
+  group.name = entityId
+  const body = new Mesh(
+    new CylinderGeometry(0.14, 0.16, 0.42, 12),
+    materials.metalPainted,
+  )
+  body.position.y = 0.21
+  const rim = new Mesh(
+    new CylinderGeometry(0.15, 0.15, 0.04, 12),
+    materials.metalDark,
+  )
+  rim.position.y = 0.42
+  const collider = new Mesh(
+    new BoxGeometry(0.36, 0.45, 0.36),
+    materials.metalPainted,
+  )
+  collider.visible = false
+  collider.position.y = 0.22
+  collider.name = `${entityId}.collider`
+  collider.userData.entityId = entityId
+  group.add(body, rim, collider)
+  return { group, collisionMeshes: [collider] }
+}
+
+export function createFireExtinguisher(
+  materials: WorldMaterialLibrary,
+  entityId: string,
+): { group: Group; collisionMeshes: Object3D[] } {
+  const group = new Group()
+  group.name = entityId
+  const bodyMat = new MeshStandardMaterial({
+    color: new Color('#8b1e1e'),
+    roughness: 0.55,
+    metalness: 0.08,
+  })
+  const body = new Mesh(
+    new CylinderGeometry(0.07, 0.08, 0.45, 10),
+    bodyMat,
+  )
+  body.position.set(0, 0.55, 0)
+  const head = new Mesh(
+    new BoxGeometry(0.08, 0.08, 0.1),
+    materials.metalPainted,
+  )
+  head.position.set(0, 0.8, 0.02)
+  const hose = new Mesh(
+    new CylinderGeometry(0.015, 0.015, 0.18, 6),
+    materials.metalDark,
+  )
+  hose.rotation.z = Math.PI / 3
+  hose.position.set(0.08, 0.78, 0.04)
+  const collider = new Mesh(
+    new BoxGeometry(0.22, 0.95, 0.22),
+    materials.plasticDark,
+  )
+  collider.visible = false
+  collider.position.set(0, 0.48, 0)
+  collider.name = `${entityId}.collider`
+  collider.userData.entityId = entityId
+  group.add(body, head, hose, collider)
+  return { group, collisionMeshes: [collider] }
+}
+
+export function createCorridorClock(
+  materials: WorldMaterialLibrary,
+  entityId: string,
+  hours = 23,
+  minutes = 51,
+): Group {
+  const group = new Group()
+  group.name = entityId
+  const face = new Mesh(
+    new CylinderGeometry(0.2, 0.2, 0.04, 24),
+    materials.signPlate,
+  )
+  face.rotation.x = Math.PI / 2
+  face.position.set(0, 2.35, 0)
+
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas')
+    canvas.width = 128
+    canvas.height = 128
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.fillStyle = '#ece8e0'
+      ctx.beginPath()
+      ctx.arc(64, 64, 60, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#333'
+      ctx.lineWidth = 3
+      ctx.stroke()
+      const h = hours % 12
+      const minuteAngle = (minutes / 60) * Math.PI * 2 - Math.PI / 2
+      const hourAngle = ((h + minutes / 60) / 12) * Math.PI * 2 - Math.PI / 2
+      ctx.strokeStyle = '#111'
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.moveTo(64, 64)
+      ctx.lineTo(64 + Math.cos(hourAngle) * 28, 64 + Math.sin(hourAngle) * 28)
+      ctx.stroke()
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(64, 64)
+      ctx.lineTo(64 + Math.cos(minuteAngle) * 42, 64 + Math.sin(minuteAngle) * 42)
+      ctx.stroke()
+      const texture = new CanvasTexture(canvas)
+      texture.colorSpace = SRGBColorSpace
+      const mat = materials.signPlate.clone()
+      mat.map = texture
+      mat.roughness = 0.75
+      mat.needsUpdate = true
+      face.material = mat
+    }
+  }
+
+  const rim = new Mesh(
+    new CylinderGeometry(0.22, 0.22, 0.05, 24),
+    materials.metalDark,
+  )
+  rim.rotation.x = Math.PI / 2
+  rim.position.set(0, 2.35, -0.01)
+  group.add(rim, face)
+  group.userData.clockHours = hours
+  group.userData.clockMinutes = minutes
+  return group
+}
+
+function reverseArrows(text: string): string {
+  return text.replace(/←/g, '«').replace(/→/g, '»').replace(/«/g, '→').replace(/»/g, '←')
+}
+
 function makeFloorLabelTexture(label: string): CanvasTexture {
-  return makeTextTexture(`FLOOR\n${label}`, '#222', '#e8e8e8')
+  return makeTextTexture(`FLOOR\n${label}`, '#1a1a1a', '#e8e8e8', 256, 256)
 }
 
 function makeTextTexture(
   text: string,
   bg: string,
   fg: string,
+  width = 256,
+  height = 256,
 ): CanvasTexture {
   if (typeof document === 'undefined') {
-    const canvas = {
-      width: 1,
-      height: 1,
-    } as HTMLCanvasElement
+    const canvas = { width: 1, height: 1 } as HTMLCanvasElement
     return new CanvasTexture(canvas)
   }
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 256
+  canvas.width = width
+  canvas.height = height
   const ctx = canvas.getContext('2d')!
   ctx.fillStyle = bg
-  ctx.fillRect(0, 0, 256, 256)
+  ctx.fillRect(0, 0, width, height)
   ctx.fillStyle = fg
-  ctx.font = 'bold 48px sans-serif'
+  const fontSize = Math.min(44, Math.floor(height / (text.split('\n').length + 0.5)))
+  ctx.font = `bold ${fontSize}px sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const lines = text.split('\n')
   lines.forEach((line, i) => {
-    ctx.fillText(line, 128, 128 + (i - (lines.length - 1) / 2) * 56)
+    ctx.fillText(
+      line,
+      width / 2,
+      height / 2 + (i - (lines.length - 1) / 2) * (fontSize + 8),
+    )
   })
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace

@@ -10,6 +10,8 @@ import {
 
 export interface WorldMaterialLibrary {
   wallPaint: MeshStandardMaterial
+  /** Muted lower-wall band (dado / skirting zone). */
+  wallDado: MeshStandardMaterial
   baseboard: MeshStandardMaterial
   floor: MeshStandardMaterial
   ceiling: MeshStandardMaterial
@@ -125,56 +127,62 @@ export function createWorldMaterials(): WorldMaterialLibrary {
   const floorMap = floorTexture()
   const ceilingMap = ceilingTexture()
 
+  // Warm muted plaster — not near-white (was a major overexposure contributor).
   const wallPaint = new MeshStandardMaterial({
-    color: new Color('#e6e2da'),
-    roughness: 0.92,
+    color: new Color('#b9b0a3'),
+    roughness: 0.94,
     metalness: 0.02,
   })
+  const wallDado = new MeshStandardMaterial({
+    color: new Color('#9a9186'),
+    roughness: 0.9,
+    metalness: 0.03,
+  })
   const baseboard = new MeshStandardMaterial({
-    color: new Color('#d0cbc2'),
-    roughness: 0.7,
+    color: new Color('#6f675c'),
+    roughness: 0.72,
     metalness: 0.05,
   })
   const floor = new MeshStandardMaterial({
     map: floorMap,
-    color: new Color('#c9c2b4'),
-    roughness: 0.78,
+    color: new Color('#8f8678'),
+    roughness: 0.82,
     metalness: 0.04,
   })
   const ceiling = new MeshStandardMaterial({
     map: ceilingMap,
-    color: new Color('#ece8e0'),
-    roughness: 0.95,
+    color: new Color('#cfc8bc'),
+    roughness: 0.96,
     metalness: 0.0,
   })
   const ceilingFrame = new MeshStandardMaterial({
-    color: new Color('#b7b2a8'),
-    roughness: 0.65,
-    metalness: 0.15,
+    color: new Color('#8a847a'),
+    roughness: 0.68,
+    metalness: 0.12,
   })
   const woodLaminate = new MeshStandardMaterial({
-    color: new Color('#b08968'),
-    roughness: 0.55,
+    color: new Color('#9a7354'),
+    roughness: 0.58,
     metalness: 0.02,
   })
   const woodDark = new MeshStandardMaterial({
-    color: new Color('#6e4f38'),
-    roughness: 0.6,
+    color: new Color('#5c4030'),
+    roughness: 0.62,
     metalness: 0.03,
   })
   const metalPainted = new MeshStandardMaterial({
-    color: new Color('#8d939a'),
-    roughness: 0.45,
-    metalness: 0.55,
+    color: new Color('#7a8088'),
+    roughness: 0.5,
+    metalness: 0.5,
   })
   const metalDark = new MeshStandardMaterial({
-    color: new Color('#3a3d42'),
-    roughness: 0.4,
-    metalness: 0.65,
+    color: new Color('#2e3136'),
+    roughness: 0.42,
+    metalness: 0.62,
   })
   const plastic = new MeshStandardMaterial({
-    color: new Color('#c5c8cc'),
-    roughness: 0.5,
+    color: new Color('#a8abb0'),
+    roughness: 0.55,
     metalness: 0.05,
   })
   const plasticDark = new MeshStandardMaterial({
@@ -187,7 +195,7 @@ export function createWorldMaterials(): WorldMaterialLibrary {
     roughness: 0.35,
     metalness: 0.2,
     emissive: new Color('#101820'),
-    emissiveIntensity: 0.15,
+    emissiveIntensity: 0.12,
   })
   const glass = new MeshStandardMaterial({
     color: new Color('#9eb6c8'),
@@ -204,30 +212,32 @@ export function createWorldMaterials(): WorldMaterialLibrary {
     emissive: new Color('#05070b'),
   })
   const whiteboard = new MeshStandardMaterial({
-    color: new Color('#f4f6f7'),
-    roughness: 0.35,
-    metalness: 0.05,
+    color: new Color('#e8eaec'),
+    roughness: 0.42,
+    metalness: 0.04,
   })
   const fixtureHousing = new MeshStandardMaterial({
-    color: new Color('#d5d1c8'),
-    roughness: 0.55,
-    metalness: 0.2,
+    color: new Color('#9e9890'),
+    roughness: 0.6,
+    metalness: 0.18,
   })
+  // Soft glow only — high emissive previously washed ceilings/walls.
   const fixtureGlow = new MeshStandardMaterial({
-    color: new Color('#f5f2e6'),
-    emissive: new Color('#fff4d6'),
-    emissiveIntensity: 1.1,
-    roughness: 0.8,
+    color: new Color('#e8e2d2'),
+    emissive: new Color('#d8c9a0'),
+    emissiveIntensity: 0.35,
+    roughness: 0.85,
     metalness: 0,
   })
   const signPlate = new MeshStandardMaterial({
-    color: new Color('#f0f0f0'),
-    roughness: 0.5,
-    metalness: 0.1,
+    color: new Color('#d8d4cc'),
+    roughness: 0.72,
+    metalness: 0.05,
   })
 
   return {
     wallPaint,
+    wallDado,
     baseboard,
     floor,
     ceiling,
@@ -249,6 +259,7 @@ export function createWorldMaterials(): WorldMaterialLibrary {
       floorMap.dispose()
       ceilingMap.dispose()
       wallPaint.dispose()
+      wallDado.dispose()
       baseboard.dispose()
       floor.dispose()
       ceiling.dispose()

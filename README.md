@@ -92,11 +92,12 @@ docs/
 
 ## Current status
 
-Phase **1.5 — University Corridor & Floor Progression Foundation** is complete for this milestone.
+Phase **1.5.1 — Corridor Redesign & Atmospheric Lighting Correction** is complete for this milestone.
 
-- Walkable floor: start classroom → L-corridor → second classroom
-- Locked side rooms, stair anchors (blocked), lighting profiles, entity/trigger hooks
-- No flashlight; default lighting profile **NORMAL**
+- Spacious L-corridor (~3.4 m / ~30 m) with waiting / classroom / quiet / stair sections
+- ACESFilmic lighting + muted materials (no blown-out white walls)
+- DEV **F4** cycles NORMAL / UNEASY / NIGHTMARE; **F3** collision debug
+- No flashlight
 
 Still deferred: staircases / loop teleport (1.6+), anomalies, audio, horror events.
 

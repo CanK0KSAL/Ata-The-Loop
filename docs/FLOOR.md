@@ -1,4 +1,4 @@
-# University Floor Prototype (Phase 1.5)
+# University Floor Prototype (Phase 1.5 / 1.5.1)
 
 Default playable world: a **single prototype floor** connecting the start computer classroom to a corridor network and a second accessible lecture room.
 
@@ -8,24 +8,44 @@ This is foundation geometry for future loop / anomaly / encounter systems — **
 
 | System | Status |
 | --- | --- |
-| Start computer classroom (Phase 1.4/1.4.1) | Embedded, vestibule removed |
-| L-shaped corridor (~24 m walk target, 2.6 m wide) | Yes |
-| Second accessible classroom (`ATA-206`) | Yes |
+| Start computer classroom (ATA-204) | Embedded, vestibule removed |
+| Spacious L-shaped corridor (~3.4 m wide, ~30 m walk) | Yes (1.5.1 redesign) |
+| Second accessible classroom (ATA-206) | Yes |
 | Locked inaccessible side rooms | Yes (stubs + locked doors) |
 | Stair connection anchors | Yes (`floor.stair.west` / `east`) — **blocked**, no stairs yet |
 | Door access modes | `interactive` / `locked` / `scripted` APIs |
-| Lighting profiles | `NORMAL` (default), `UNEASY`, `NIGHTMARE` foundation |
+| Lighting profiles | `NORMAL` (default), `UNEASY`, `NIGHTMARE` |
+| Tone mapping | ACESFilmic + profile exposure |
 | Entity + trigger registries | Addressable ids + inactive trigger volumes |
 | Flashlight | **Not** implemented (by design) |
 
 ## Layout (classroom origin)
 
 - **Start room** at origin; exit door on **+Z** into the corridor.
-- **East–west corridor** flush with the classroom south face, with a **north–south bend** so the full floor is not visible at once.
-- **Second classroom** south of the east spur; door faces back into the corridor.
-- **West / east stair anchors** sealed with temporary blocker walls for Phase 1.6.
+- **Main EW hallway** (~3.4 m clear width) with sections:
+  - **A Classroom area** — ATA-204 / ATA-206, room signs, noticeboards
+  - **B Waiting area** — bench, clock, bin, extinguisher, info plaque
+  - **C Quiet wing** — south bend, fewer fixtures, LOS break
+  - **D Staircase approaches** — floor sign, directional signs, recessed blockers
+- **West / east stair anchors** sealed until Phase 1.6.
 
-Walking path: wake in ATA-204 → aisle → corridor → explore bend / locked doors / floor sign → optionally enter ATA-206.
+Walking path: wake in ATA-204 → corridor → waiting landmarks → ATA-206 optional → quiet corner → stair approaches.
+
+## Overexposure root cause (1.5.1)
+
+Blown-out near-white walls were caused by a combination of:
+
+1. **No tone mapping** (linear output) with many overlapping high-intensity `PointLight`s (36–55)
+2. **Near-white wall albedo** (`#e6e2da`) plus strong ambient/hemi fill
+3. **High emissive fixture materials** (`emissiveIntensity` ≈ 1.1)
+
+### Fixes applied
+
+- `ACESFilmicToneMapping` + per-profile `toneMappingExposure`
+- Muted wall / dado / floor / ceiling albedos; softer fixture emissive
+- Lower ambient/hemi; corridor point lights ~7.5–10 with limited range
+- Classroom banks reduced (~12–14)
+- Secondary corridor fixtures can shut off in **NIGHTMARE**
 
 ## Door collision compromise
 
@@ -33,23 +53,33 @@ Solid leaf AABBs are registered **only while nearly closed**. Open doorways do n
 
 Closing refuses / aborts if the player overlaps the **closed doorway** volume or the **current swinging leaf** AABB. Visual leaf may still pass through the capsule briefly; physics will not. Same rules from both sides of the door.
 
-## Lighting
+## Lighting profiles
 
 `LightGroupRegistry` + `LightingProfiles`:
 
-- Groups: `light.ambient`, `light.hemi`, `light.classroom.start`, `light.classroom.second`, `light.corridor`
-- Default profile: **NORMAL** (navigable, no pitch black)
-- Profiles scale group intensities for future floor-state mood (uneasy → nightmare)
+| Profile | Intent |
+| --- | --- |
+| NORMAL | Late-night university, navigable, no blown whites |
+| UNEASY | Dimmer, less uniform, still comfortable |
+| NIGHTMARE | Much darker; secondary fixtures off; route still readable |
 
-No flashlight. Oppressive mood comes from balance, not blindness.
+### DEV control
 
-## Progression readiness (not gameplay yet)
+In development builds, press **F4** to cycle `NORMAL → UNEASY → NIGHTMARE`.  
+(**F3** still toggles collision debug.)
 
-- Configurable `floorLabel` / `floorName` (`floor.sign.main`)
-- Stable ids for lights, noticeboards, whiteboards, doors, stairs
-- Trigger zones registered but inactive (`trigger.*`)
-- Door API: open / close / lock / unlock / slam / restoreDefaultState
+No flashlight. No automatic profile progression yet.
+
+## Landmark entity ids (examples)
+
+- `floor.sign.main`
+- `corridor.sign.ata204` / `corridor.sign.ata206`
+- `corridor.noticeboard.01`–`03`
+- `corridor.bench.01`, `corridor.clock.01`, `corridor.bin.01`, `corridor.extinguisher.01`
+- `corridor.light.01`…
+- `classroom.start.*` aliases, `classroom.second.*`
+- `room.locked.0N.door`, `floor.stair.west` / `east`
 
 ## Deferred
 
-Stair geometry, loop teleport, anomaly decisions, audio, horror scripting, characters, blood/whiteboard horror text.
+Stair geometry, loop teleport, anomaly decisions, audio, horror scripting, characters, final PBR art (Phase 2).

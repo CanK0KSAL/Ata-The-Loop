@@ -4,7 +4,12 @@ import {
   buildUniversityFloor,
   registerUniversityFloorColliders,
 } from './UniversityFloorBuilder'
-import { DEFAULT_FLOOR_CONFIG, mergeFloorConfig } from './FloorConfig'
+import {
+  DEFAULT_FLOOR_CONFIG,
+  estimateCorridorWalkLength,
+  buildCorridorPlan,
+  mergeFloorConfig,
+} from './FloorConfig'
 import { CollisionWorld } from '../physics/CollisionWorld'
 import { PlayerCollider } from '../physics/PlayerCollider'
 import { DoorController } from './interaction/DoorController'
@@ -17,6 +22,16 @@ describe('FloorConfig', () => {
     expect(merged.floorLabel).toBe('7')
     expect(merged.lightingProfile).toBe('UNEASY')
     expect(DEFAULT_FLOOR_CONFIG.floorLabel).toBe('8')
+  })
+
+  it('targets a spacious corridor width and ~30 m walk', () => {
+    expect(DEFAULT_FLOOR_CONFIG.corridorWidth).toBeGreaterThanOrEqual(3.2)
+    expect(DEFAULT_FLOOR_CONFIG.corridorWidth).toBeLessThanOrEqual(3.6)
+    expect(DEFAULT_FLOOR_CONFIG.ceilingHeight).toBeCloseTo(3.1, 5)
+    const plan = buildCorridorPlan(DEFAULT_FLOOR_CONFIG)
+    const walk = estimateCorridorWalkLength(plan)
+    expect(walk).toBeGreaterThanOrEqual(28)
+    expect(walk).toBeLessThanOrEqual(36)
   })
 })
 
@@ -32,10 +47,22 @@ describe('UniversityFloorBuilder', () => {
     expect(ids).toContain('classroom.second.whiteboard')
     expect(ids).toContain('floor.sign.main')
     expect(ids).toContain('corridor.noticeboard.01')
+    expect(ids).toContain('corridor.bench.01')
+    expect(ids).toContain('corridor.clock.01')
+    expect(ids).toContain('corridor.bin.01')
+    expect(ids).toContain('corridor.extinguisher.01')
     expect(ids).toContain('corridor.light.01')
     expect(ids).toContain('room.locked.01.door')
     expect(ids).toContain('floor.stair.west')
     expect(ids).toContain('floor.stair.east')
+    floor.dispose()
+  })
+
+  it('builds revised corridor dimensions into the floor', () => {
+    const floor = buildUniversityFloor()
+    expect(floor.corridor.dimensions.width).toBeCloseTo(3.4, 5)
+    expect(floor.corridor.dimensions.walkLengthEstimate).toBeGreaterThanOrEqual(28)
+    expect(floor.corridor.dimensions.walkLengthEstimate).toBeLessThanOrEqual(36)
     floor.dispose()
   })
 
@@ -44,13 +71,28 @@ describe('UniversityFloorBuilder', () => {
     const groups = floor.lights.getGroupIds()
     expect(groups).toContain('light.ambient')
     expect(groups).toContain('light.corridor')
+    expect(groups).toContain('light.corridor.secondary')
     expect(groups).toContain('light.classroom.start')
     expect(groups).toContain('light.classroom.second')
 
     expect(floor.lights.getProfile().id).toBe('NORMAL')
+    const normalCorridor = floor.lights.getLightsInGroup('light.corridor')[0]!.intensity
+
     floor.lights.setProfile('UNEASY')
     expect(floor.lights.getProfile().id).toBe('UNEASY')
+    expect(floor.lights.getLightsInGroup('light.corridor')[0]!.intensity).toBeLessThan(
+      normalCorridor,
+    )
     expect(LIGHTING_PROFILES.UNEASY.groupScales['light.corridor']).toBeLessThan(1)
+
+    floor.lights.setProfile('NIGHTMARE')
+    expect(floor.lights.getLightsInGroup('light.corridor.secondary')[0]?.intensity).toBe(0)
+
+    floor.lights.setProfile('NORMAL')
+    expect(floor.lights.getLightsInGroup('light.corridor')[0]!.intensity).toBeCloseTo(
+      normalCorridor,
+      5,
+    )
 
     floor.lights.setGroupEnabled('light.corridor', false)
     expect(floor.lights.getLightsInGroup('light.corridor')[0]?.intensity).toBe(0)
@@ -102,7 +144,6 @@ describe('UniversityFloorBuilder', () => {
     floor.group.updateMatrixWorld(true)
     registerUniversityFloorColliders(world, floor)
 
-    // Locked door leaf colliders are registered by controllers in Game; register them closed here.
     for (const spec of floor.doors) {
       new DoorController(spec.build, world, {
         access: spec.access,
@@ -113,6 +154,31 @@ describe('UniversityFloorBuilder', () => {
 
     const blocked: Vector3[] = []
     for (const sample of floor.routeSamples.corridor) {
+      if (!world.isPositionSafe(player, sample)) {
+        blocked.push(sample.clone())
+      }
+    }
+    expect(blocked).toEqual([])
+    floor.dispose()
+  })
+
+  it('keeps prop colliders off the corridor centreline', () => {
+    const floor = buildUniversityFloor()
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+
+    for (const spec of floor.doors) {
+      new DoorController(spec.build, world, {
+        access: spec.access,
+        locked: spec.locked,
+        openAngle: spec.openAngle,
+      })
+    }
+
+    const blocked: Vector3[] = []
+    for (const sample of floor.routeSamples.corridorClearance) {
       if (!world.isPositionSafe(player, sample)) {
         blocked.push(sample.clone())
       }
@@ -168,6 +234,50 @@ describe('UniversityFloorBuilder', () => {
     expect(door.getInteractionPrompt()).toBe('Locked')
     expect(door.toggle(player)).toBe(false)
     expect(door.isClosed()).toBe(true)
+    floor.dispose()
+  })
+
+  it('opens and closes interactive doors safely from both sides of the leaf', () => {
+    const floor = buildUniversityFloor()
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+
+    const startSpec = floor.doors.find(
+      (d) => d.build.entityId === 'classroom.door.main',
+    )!
+    const door = new DoorController(startSpec.build, world, {
+      access: 'interactive',
+    })
+    const halfL = floor.startClassroom.config.length / 2
+    const inside = new Vector3(0, 0, halfL - 1.0)
+    const threshold = new Vector3(0, 0, halfL)
+    const outside = new Vector3(0, 0, halfL + 1.2)
+
+    expect(world.isPositionSafe(player, inside)).toBe(true)
+    expect(world.isPositionSafe(player, threshold)).toBe(false)
+
+    door.open(true)
+    expect(world.isPositionSafe(player, threshold)).toBe(true)
+    expect(world.isPositionSafe(player, outside)).toBe(true)
+
+    // Closing while standing in the doorway is refused.
+    player.setFeetPositionFromVector(threshold)
+    expect(door.close(player)).toBe(false)
+
+    // Closing from the corridor side while clear of the leaf volume succeeds.
+    player.setFeetPositionFromVector(outside)
+    expect(door.close(player, true)).toBe(true)
+    expect(door.isClosed()).toBe(true)
+    expect(world.isPositionSafe(player, threshold)).toBe(false)
+
+    // Re-open and close from the classroom side.
+    door.open(true)
+    player.setFeetPositionFromVector(inside)
+    expect(door.close(player, true)).toBe(true)
+    expect(door.isClosed()).toBe(true)
+
     floor.dispose()
   })
 

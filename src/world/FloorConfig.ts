@@ -5,41 +5,33 @@ import {
 } from './ClassroomConfig'
 
 /**
- * Configurable prototype university floor (Phase 1.5).
- * Dimensions are metres. Layout supports future loop / anomaly hooks
- * without implementing those systems yet.
+ * Configurable prototype university floor (Phase 1.5 / 1.5.1).
+ * Dimensions are metres.
  */
 export interface FloorConfig {
-  /** Display label on the floor indicator (e.g. "8"). */
   floorLabel: string
-  /** Narrative floor name for future UI. */
   floorName: string
   ceilingHeight: number
   wallThickness: number
+  /** Clear interior corridor width (metres). Target 3.2–3.6. */
   corridorWidth: number
-  /**
-   * Approximate centreline walking length of the main corridor route (metres).
-   * Used as a design target; geometry is built from segment specs below.
-   */
+  /** Design target for main centreline walking length. */
   targetCorridorWalkLength: number
-  /** Active lighting profile for this build. */
   lightingProfile: LightingProfileId
   doorWidth: number
   doorHeight: number
   doorInteractDistance: number
-  /** Start computer classroom overrides (merged onto defaults). */
   startClassroom: Partial<ClassroomConfig>
-  /** Second accessible classroom overrides. */
   secondClassroom: Partial<ClassroomConfig>
 }
 
 export const DEFAULT_FLOOR_CONFIG: Readonly<FloorConfig> = {
   floorLabel: '8',
   floorName: 'Floor 8',
-  ceilingHeight: DEFAULT_CLASSROOM_CONFIG.height,
+  ceilingHeight: 3.1,
   wallThickness: 0.18,
-  corridorWidth: 2.6,
-  targetCorridorWalkLength: 24,
+  corridorWidth: 3.4,
+  targetCorridorWalkLength: 30,
   lightingProfile: 'NORMAL',
   doorWidth: 1.0,
   doorHeight: 2.1,
@@ -50,16 +42,17 @@ export const DEFAULT_FLOOR_CONFIG: Readonly<FloorConfig> = {
     vestibuleWidth: 0,
   },
   secondClassroom: {
-    width: 7,
+    // Keep narrow enough that the room body does not intersect the NS quiet wing.
+    width: 6.4,
     length: 8,
-    height: DEFAULT_CLASSROOM_CONFIG.height,
+    height: 3.1,
     roomNumber: 'ATA-206',
     studentRows: 3,
     desksPerRow: 4,
     aisleWidth: 1.3,
     deskWidth: 1.1,
     deskDepth: 0.6,
-    windowCount: 3,
+    windowCount: 0,
     vestibuleDepth: 0,
     vestibuleWidth: 0,
     spawnFeetX: 0,
@@ -87,41 +80,55 @@ export function mergeFloorConfig(
 }
 
 /**
- * World-space corridor segment plan (classroom origin = start room centre).
- * Classroom door sits at (0, halfL≈5). Corridor attaches flush on +Z.
+ * World-space corridor plan (classroom origin = start room centre).
+ *
+ * Layout (Phase 1.5.1):
+ * - Long EW main hallway south of ATA-204
+ * - One south-going quiet wing at the east end (LOS break)
+ * - West stair approach + east/south stair approach
+ * - ATA-206 on the south wall of the main hallway
  */
 export interface CorridorPlan {
-  /** North interior face of the east–west wing (flush with classroom south exterior). */
   ewNorthZ: number
   ewSouthZ: number
   ewMinX: number
   ewMaxX: number
-  /** South-going wing after the bend (LOS break). */
   nsWestX: number
   nsEastX: number
   nsNorthZ: number
   nsSouthZ: number
   westStairX: number
   eastStairZ: number
-  secondClassroomOrigin: { x: number; y: number; z: number }
-  /** Yaw of second classroom group (radians). Door faces into corridor. */
-  secondClassroomYaw: number
+  secondClassroomDoorX: number
+  /** Named section ranges along the main EW centreline (for landmarks / tests). */
+  sections: {
+    waitingMinX: number
+    waitingMaxX: number
+    classroomMinX: number
+    classroomMaxX: number
+  }
 }
 
 export function buildCorridorPlan(config: FloorConfig): CorridorPlan {
-  const halfL = (DEFAULT_CLASSROOM_CONFIG.length) / 2
+  const halfL = DEFAULT_CLASSROOM_CONFIG.length / 2
   const t = config.wallThickness
   const cw = config.corridorWidth
 
   const ewNorthZ = halfL + t
   const ewSouthZ = ewNorthZ + cw
-  const ewMinX = -11
-  const ewMaxX = 5.2
+
+  // ~14 m west of door + ~10 m east to corner ≈ 24 m EW, plus ~10 m NS ≈ 30–32 m total.
+  const ewMinX = -14
+  const ewMaxX = 10
 
   const nsWestX = ewMaxX - cw
   const nsEastX = ewMaxX
   const nsNorthZ = ewSouthZ
-  const nsSouthZ = ewSouthZ + 9.2
+  const nsSouthZ = ewSouthZ + 10.5
+
+  // Door must sit west of the NS wing so ATA-206 does not intersect it.
+  // halfWidth≈3.2 → doorX + 3.2 < nsWestX (6.6).
+  const secondClassroomDoorX = 2.8
 
   return {
     ewNorthZ,
@@ -134,12 +141,19 @@ export function buildCorridorPlan(config: FloorConfig): CorridorPlan {
     nsSouthZ,
     westStairX: ewMinX,
     eastStairZ: nsSouthZ,
-    // Second classroom south of EW wing, east of junction, door on its north wall.
-    secondClassroomOrigin: {
-      x: 9.2,
-      y: 0,
-      z: ewSouthZ + 4.2,
+    secondClassroomDoorX,
+    sections: {
+      waitingMinX: -11.5,
+      waitingMaxX: -4.5,
+      classroomMinX: -2.5,
+      classroomMaxX: 7.5,
     },
-    secondClassroomYaw: 0,
   }
+}
+
+/** Approximate centreline walk length for the default plan. */
+export function estimateCorridorWalkLength(plan: CorridorPlan): number {
+  const ew = plan.ewMaxX - plan.ewMinX
+  const ns = plan.nsSouthZ - plan.nsNorthZ
+  return ew + ns
 }

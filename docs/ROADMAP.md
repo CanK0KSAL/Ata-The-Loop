@@ -28,12 +28,19 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 
 ### 1.5 University Corridor & Floor Progression Foundation (done)
 
-- Floor-level builder with L-shaped corridor (~24 m walk, 2.6 m wide)
+- Floor-level builder with L-shaped corridor
 - Second accessible classroom + locked side rooms
 - Stair connection anchors (blocked; no stair geometry yet)
 - Door access modes (interactive / locked / scripted APIs)
 - Lighting profile foundation (NORMAL / UNEASY / NIGHTMARE)
 - Entity aliases, trigger zones, floor indicator — progression hooks only
+
+### 1.5.1 Corridor Redesign & Atmospheric Lighting Correction (done)
+
+- Wider coherent corridor (~3.4 m, ~30 m walk) with landmark sections
+- ACESFilmic tone mapping + muted materials; overexposure fix
+- Readable two-sided signage; waiting-area props
+- Refined lighting profiles + DEV **F4** cycle
 
 ### 1.6 Stair Connections & Loop Teleport Hooks (next)
 

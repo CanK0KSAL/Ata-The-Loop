@@ -49,10 +49,12 @@ export interface UniversityFloorBuild {
   spawnYawRadians: number
   /** Safe samples: spawn → classroom exit threshold (door open) → corridor → second room. */
   routeSamples: {
-    toCorridor: Vector3[]
-    corridor: Vector3[]
-    toSecondClassroom: Vector3[]
-  }
+      toCorridor: Vector3[]
+      corridor: Vector3[]
+      toSecondClassroom: Vector3[]
+      /** Centreline samples expected clear of prop colliders. */
+      corridorClearance: Vector3[]
+    }
   stairAnchors: { id: string; position: Vector3 }[]
   dispose: () => void
 }
@@ -84,17 +86,17 @@ export function buildUniversityFloor(
     lights.register(info.groupId, info.light, info.baseIntensity)
   }
 
-  // Global fill lights owned by the floor (profile-controllable).
-  const ambient = new AmbientLight(0xdde2e8, 0.2)
+  // Low fill — point fixtures carry most illumination (prevents washed walls).
+  const ambient = new AmbientLight(0xb8c0c8, 0.06)
   ambient.name = 'floor.light.ambient'
   group.add(ambient)
-  lights.register('light.ambient', ambient, 0.2)
+  lights.register('light.ambient', ambient, 0.06)
 
-  const hemi = new HemisphereLight(0xf2f5f8, 0x5a564e, 0.26)
+  const hemi = new HemisphereLight(0xd8dde4, 0x3a3834, 0.1)
   hemi.position.set(0, config.ceilingHeight, 0)
   hemi.name = 'floor.light.hemi'
   group.add(hemi)
-  lights.register('light.hemi', hemi, 0.26)
+  lights.register('light.hemi', hemi, 0.1)
 
   const startClassroom = buildClassroom({
     config: config.startClassroom,
@@ -181,17 +183,17 @@ export function buildUniversityFloor(
     new Vector3(
       corridor.openings.secondClassroomDoor.x,
       0,
-      corridor.openings.secondClassroomDoor.z - 0.7,
+      corridor.openings.secondClassroomDoor.z - 0.85,
     ),
     new Vector3(
       corridor.openings.secondClassroomDoor.x,
       0,
-      corridor.openings.secondClassroomDoor.z + 1.1,
+      corridor.openings.secondClassroomDoor.z + 1.4,
     ),
   ]
-  // A couple of points inside the second classroom (world).
+  // Deep aisle samples inside the second classroom (earlier rows = away from door).
   second.group.updateMatrixWorld(true)
-  for (const local of second.interiorSamples.slice(0, 3)) {
+  for (const local of second.interiorSamples.slice(0, 2)) {
     const world = local.clone()
     second.group.localToWorld(world)
     world.y = 0
@@ -215,6 +217,7 @@ export function buildUniversityFloor(
       toCorridor: routeToCorridor,
       corridor: corridor.walkSamples.map((p) => p.clone()),
       toSecondClassroom: toSecond,
+      corridorClearance: corridor.clearanceSamples.map((p) => p.clone()),
     },
     stairAnchors: corridor.stairAnchors,
     dispose: () => {

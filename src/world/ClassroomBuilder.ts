@@ -625,25 +625,25 @@ function addLighting(
     })
   }
 
-  // Two shared point lights (banks) — not one light per fixture.
-  const bankA = new PointLight(0xfff6e8, 55, 14, 2)
-  bankA.position.set(-1.6, config.height - 0.15, -1.5)
+  // Shared point banks — moderated for ACESFilmic + night-time mood.
+  const bankA = new PointLight(0xfff1d6, 14, 9, 2)
+  bankA.position.set(-1.6, config.height - 0.25, -1.5)
   bankA.name = 'classroom.light.bank.a'
   parent.add(bankA)
   onLightCreated?.({
     groupId: lightGroupId,
     light: bankA,
-    baseIntensity: 55,
+    baseIntensity: 14,
   })
 
-  const bankB = new PointLight(0xfff6e8, 55, 14, 2)
-  bankB.position.set(1.6, config.height - 0.15, 1.8)
+  const bankB = new PointLight(0xfff1d6, 14, 9, 2)
+  bankB.position.set(1.6, config.height - 0.25, 1.8)
   bankB.name = 'classroom.light.bank.b'
   parent.add(bankB)
   onLightCreated?.({
     groupId: lightGroupId,
     light: bankB,
-    baseIntensity: 55,
+    baseIntensity: 14,
   })
 
   const fixturePositions: Array<[number, number]> = [

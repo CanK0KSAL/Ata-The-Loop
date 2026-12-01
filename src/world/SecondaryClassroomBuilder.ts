@@ -271,14 +271,14 @@ export function buildSecondaryClassroom(
     interiorSamples.push(new Vector3(0, 0, z + 0.7))
   }
 
-  const bank = new PointLight(0xfff4e6, 48, 12, 2)
-  bank.position.set(0, h - 0.2, 0)
+  const bank = new PointLight(0xfff1d6, 12, 8, 2)
+  bank.position.set(0, h - 0.3, 0)
   bank.name = `${PREFIX}.light.bank`
   group.add(bank)
   options.onLightCreated?.({
     groupId: 'light.classroom.second',
     light: bank,
-    baseIntensity: 48,
+    baseIntensity: 12,
   })
   entities.register(`${PREFIX}.light.bank`, bank)
 

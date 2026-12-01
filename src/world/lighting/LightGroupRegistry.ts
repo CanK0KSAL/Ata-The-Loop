@@ -19,6 +19,7 @@ export interface LightGroupEntry {
 export class LightGroupRegistry {
   private readonly entries: LightGroupEntry[] = []
   private profile: LightingProfile = getLightingProfile('NORMAL')
+  private readonly manualDisabled = new Set<string>()
 
   register(groupId: string, light: Light, baseIntensity?: number): void {
     this.entries.push({
@@ -38,6 +39,11 @@ export class LightGroupRegistry {
   }
 
   setGroupEnabled(groupId: string, enabled: boolean): void {
+    if (enabled) {
+      this.manualDisabled.delete(groupId)
+    } else {
+      this.manualDisabled.add(groupId)
+    }
     for (const entry of this.entries) {
       if (entry.groupId === groupId) {
         entry.enabled = enabled
@@ -57,13 +63,23 @@ export class LightGroupRegistry {
 
   /** Apply current profile × enable flags to all registered lights. */
   apply(): void {
+    const profileDisabled = new Set(this.profile.disabledGroups)
     for (const entry of this.entries) {
+      const forcedOff =
+        profileDisabled.has(entry.groupId) ||
+        this.manualDisabled.has(entry.groupId) ||
+        !entry.enabled
+      if (forcedOff) {
+        entry.light.intensity = 0
+        continue
+      }
       const scale = this.profile.groupScales[entry.groupId] ?? 1
-      entry.light.intensity = entry.enabled ? entry.baseIntensity * scale : 0
+      entry.light.intensity = entry.baseIntensity * scale
     }
   }
 
   clear(): void {
     this.entries.length = 0
+    this.manualDisabled.clear()
   }
 }

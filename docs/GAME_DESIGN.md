@@ -83,10 +83,12 @@ Capsule 1.80 m × 0.30 m radius against `CollisionWorld` AABBs. See `docs/COLLIS
 
 Configurable computer classroom start room. Spawn near the first student row, look yaw `0` toward the instructor (−Z). Hinged door with E interact. See `docs/CLASSROOM.md`.
 
-## University floor (Phase 1.5)
+## University floor (Phase 1.5 / 1.5.1)
 
-Default world is a full prototype floor: start classroom → corridor (with bend) → second classroom, locked rooms, stair anchors, lighting profiles, entity/trigger readiness. See `docs/FLOOR.md`.
+Default world is a full prototype floor: start classroom → spacious corridor (with bend and landmarks) → second classroom, locked rooms, stair anchors, lighting profiles, entity/trigger readiness. See `docs/FLOOR.md`.
+
+Night lighting uses ACESFilmic tone mapping and profile-driven intensities. The environment should feel like a university late at night — navigable, slightly worn, increasingly oppressive across profiles — never a bright showroom and never pitch black.
 
 ## Current milestone note
 
-Phase **1.5** floor foundation is complete. Still deferred: staircases / loop teleport (1.6+), anomaly gameplay, audio, horror event scripting.
+Phase **1.5.1** corridor redesign and lighting correction is complete. Still deferred: staircases / loop teleport (1.6+), anomaly gameplay, audio, horror event scripting.
