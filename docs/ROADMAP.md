@@ -42,6 +42,12 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Readable two-sided signage; waiting-area props
 - Refined lighting profiles + DEV **F4** cycle
 
+### 1.5.2 Environment Bug Fixes & Signage Refinement (done)
+
+- ATA-206 doorway architectural gap (was sealed by south wall slab)
+- Open-door leaf solid at rest poses; mid-swing AABB compromise documented
+- Flush sign mounting + fitted text textures; noticeboard content; clock 23:47 API
+
 ### 1.6 Stair Connections & Loop Teleport Hooks (next)
 
 - Staircase geometry or convincing transitions at west/east anchors

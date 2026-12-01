@@ -12,7 +12,7 @@ export interface DoorControllerOptions {
   /** Radians. Negative opens a left-hinged south door into +Z. */
   openAngle?: number
   openSpeed?: number
-  /** Leaf collider is only active near the closed pose. */
+  /** Leaf collider active near closed OR near fully-open poses. */
   colliderActiveAngle?: number
   colliderId?: string
   access?: DoorAccessMode
@@ -29,13 +29,14 @@ export interface DoorDefaultState {
 /**
  * Reusable hinged-door controller for gameplay and future scripted events.
  *
- * Collision compromise (Phase 1.5):
- * - Solid leaf AABB is registered only while nearly closed.
- * - While open / mostly open, the leaf has no collider so doorways stay walkable
- *   (avoids fat rotated AABBs permanently blocking openings).
- * - Closing is refused or aborted if the player overlaps the *closed doorway*
- *   volume OR the *current swinging leaf* volume — stable from both sides.
- * - Visual leaf may still briefly overlap the capsule mid-swing; physics will not.
+ * Collision model (Phase 1.5.2):
+ * - Leaf collider stays registered when **nearly closed** or **nearly fully open**.
+ * - At ±90° the rotated leaf AABB is still thin (axes swap), so it blocks the
+ *   panel without sealing the doorway.
+ * - Mid-swing the leaf collider is removed to avoid a fat diagonal AABB that
+ *   would choke the opening (documented remaining limitation).
+ * - Closing refuses / aborts if the player overlaps the closed doorway volume
+ *   or the current leaf volume.
  */
 export class DoorController {
   readonly build: DoorBuild
@@ -129,10 +130,7 @@ export class DoorController {
   }
 
   canPlayerOperate(): boolean {
-    return (
-      this.access === 'interactive' &&
-      !this.locked
-    )
+    return this.access === 'interactive' && !this.locked
   }
 
   lock(): void {
@@ -150,7 +148,8 @@ export class DoorController {
       this.currentAngle = this.openAngle
       this.build.hinge.rotation.y = this.currentAngle
       this.state = 'open'
-      this.syncLeafCollider(false)
+      // Fully-open leaf AABB is thin — keep it solid.
+      this.syncLeafCollider(true)
       return
     }
     this.state = 'opening'
@@ -193,7 +192,7 @@ export class DoorController {
     return this.close(player, true)
   }
 
-  /** Restore angle/lock/access captured at construction (or after rememberDefaults). */
+  /** Restore angle/lock/access captured at construction. */
   restoreDefaultState(player?: PlayerCollider): void {
     this.access = this.defaults.access
     this.locked = this.defaults.locked
@@ -204,14 +203,13 @@ export class DoorController {
     if (Math.abs(this.defaults.angle) < 1e-4) {
       this.state = 'closed'
       if (player && this.wouldBlockPlayer(player, true)) {
-        // Keep open visually/physically if restoring closed would trap/clip.
         this.open(true)
         return
       }
       this.syncLeafCollider(true)
     } else {
       this.state = 'open'
-      this.syncLeafCollider(false)
+      this.syncLeafCollider(true)
     }
   }
 
@@ -243,9 +241,7 @@ export class DoorController {
 
     this.build.hinge.rotation.y = this.currentAngle
     this.build.group.updateMatrixWorld(true)
-
-    const nearClosed = Math.abs(this.currentAngle) <= this.colliderActiveAngle
-    this.syncLeafCollider(nearClosed)
+    this.syncLeafCollider(this.shouldLeafColliderBeActive())
   }
 
   private finishMotion(): void {
@@ -253,11 +249,18 @@ export class DoorController {
     this.build.group.updateMatrixWorld(true)
     if (Math.abs(this.currentAngle) < 1e-4) {
       this.state = 'closed'
-      this.syncLeafCollider(true)
     } else {
       this.state = 'open'
-      this.syncLeafCollider(false)
     }
+    this.syncLeafCollider(true)
+  }
+
+  private shouldLeafColliderBeActive(): boolean {
+    const nearClosed = Math.abs(this.currentAngle) <= this.colliderActiveAngle
+    const nearOpen =
+      Math.abs(Math.abs(this.currentAngle) - Math.abs(this.openAngle)) <=
+      this.colliderActiveAngle
+    return nearClosed || nearOpen
   }
 
   private syncLeafCollider(enabled: boolean): void {
@@ -292,6 +295,14 @@ export class DoorController {
       return true
     }
     if (!closedPoseOnly && this.overlapsPlayerWithCurrentLeaf(player)) {
+      return true
+    }
+    // Fully open: also treat open-leaf solid as a close blocker.
+    if (
+      closedPoseOnly &&
+      (this.state === 'open' || this.state === 'opening') &&
+      this.overlapsPlayerWithCurrentLeaf(player)
+    ) {
       return true
     }
     return false

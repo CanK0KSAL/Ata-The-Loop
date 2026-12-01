@@ -215,6 +215,92 @@ describe('UniversityFloorBuilder', () => {
     floor.dispose()
   })
 
+  it('moves a capsule from the corridor through ATA-206 and back out', () => {
+    const floor = buildUniversityFloor()
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    const velocity = new Vector3()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+
+    let secondDoor: DoorController | null = null
+    for (const spec of floor.doors) {
+      const controller = new DoorController(spec.build, world, {
+        access: spec.access,
+        locked: spec.locked,
+        openAngle: spec.openAngle,
+      })
+      if (spec.build.entityId === 'classroom.second.door.main') {
+        secondDoor = controller
+        controller.open(true)
+      }
+    }
+    expect(secondDoor).toBeTruthy()
+
+    const doorX = floor.corridor.openings.secondClassroomDoor.x
+    const doorZ = floor.corridor.openings.secondClassroomDoor.z
+
+    // Start in the corridor, north of the doorway.
+    player.setFeetPositionFromVector(new Vector3(doorX, 0, doorZ - 1.0))
+    expect(world.isPositionSafe(player, player.getFeetPosition())).toBe(true)
+
+    // Push south through the open doorway into the classroom.
+    velocity.set(0, 0, 2.8)
+    for (let i = 0; i < 150; i += 1) {
+      world.movePlayer(player, velocity, 1 / 60)
+      velocity.set(0, 0, 2.8)
+    }
+    const inside = player.getFeetPosition()
+    expect(inside.z).toBeGreaterThan(doorZ + 0.6)
+    expect(Math.abs(inside.x - doorX)).toBeLessThan(1.0)
+
+    // Return north into the corridor.
+    velocity.set(0, 0, -2.8)
+    for (let i = 0; i < 150; i += 1) {
+      world.movePlayer(player, velocity, 1 / 60)
+      velocity.set(0, 0, -2.8)
+    }
+    const back = player.getFeetPosition()
+    expect(back.z).toBeLessThan(doorZ - 0.2)
+
+    floor.dispose()
+  })
+
+  it('keeps the open ATA-206 door leaf solid beside the doorway', () => {
+    const floor = buildUniversityFloor()
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+
+    const spec = floor.doors.find(
+      (d) => d.build.entityId === 'classroom.second.door.main',
+    )!
+    const door = new DoorController(spec.build, world, {
+      access: 'interactive',
+      openAngle: spec.openAngle,
+    })
+    door.open(true)
+    expect(world.getColliderIds()).toContain(door.colliderId)
+
+    const aabb = world.getColliderAabb(door.colliderId)!
+    const doorX = floor.corridor.openings.secondClassroomDoor.x
+    const doorZ = floor.corridor.openings.secondClassroomDoor.z
+
+    // Doorway centre must stay clear.
+    expect(world.isPositionSafe(player, new Vector3(doorX, 0, doorZ))).toBe(true)
+
+    // A sample inside the open leaf AABB (expanded slightly) should be blocked.
+    const leafCenter = new Vector3(
+      (aabb.minX + aabb.maxX) / 2,
+      0,
+      (aabb.minZ + aabb.maxZ) / 2,
+    )
+    expect(world.isPositionSafe(player, leafCenter)).toBe(false)
+
+    floor.dispose()
+  })
+
   it('treats locked doors as non-operable with locked feedback', () => {
     const floor = buildUniversityFloor()
     const world = new CollisionWorld()
@@ -303,6 +389,61 @@ describe('UniversityFloorBuilder', () => {
       'encounter',
     )
     expect(floor.triggers.get('trigger.stair.west.approach')).toBeTruthy()
+    floor.dispose()
+  })
+
+  it('mounts key signs against walls clear of the walking centreline', () => {
+    const floor = buildUniversityFloor()
+    floor.group.updateMatrixWorld(true)
+    const planZ = (floor.corridor.openings.classroomDoor.z +
+      floor.corridor.openings.secondClassroomDoor.z) / 2
+
+    const floorSign = floor.entities.require('floor.sign.main')
+    floorSign.getWorldPosition(new Vector3())
+    const floorPos = new Vector3()
+    floorSign.getWorldPosition(floorPos)
+    // Must sit near the west wall, not in the hallway middle.
+    expect(floorPos.x).toBeLessThan(floor.corridor.stairAnchors[0].position.x + 0.5)
+    expect(Math.abs(floorPos.z - planZ)).toBeLessThan(2.5)
+
+    const exitSign = floor.entities.require('corridor.sign.exit.west')
+    const exitPos = new Vector3()
+    exitSign.getWorldPosition(exitPos)
+    expect(exitPos.z).toBeGreaterThan(floor.corridor.openings.classroomDoor.z + 1.5)
+
+    const ata206 = floor.entities.require('corridor.sign.ata206')
+    const ataPos = new Vector3()
+    ata206.getWorldPosition(ataPos)
+    expect(
+      Math.abs(ataPos.x - floor.corridor.openings.secondClassroomDoor.x),
+    ).toBeGreaterThan(0.5)
+
+    floor.dispose()
+  })
+
+  it('supports independent noticeboard content restore and clock baseline time', () => {
+    const floor = buildUniversityFloor()
+    expect(floor.propApis.noticeboards.length).toBeGreaterThanOrEqual(1)
+    const board = floor.propApis.noticeboards[0]
+    board.setContent({
+      papers: [
+        {
+          title: 'Temporary Notice',
+          body: 'Replacement content\nfor anomaly tests',
+        },
+      ],
+    })
+    board.restoreContent()
+    expect(floor.entities.has(board.id)).toBe(true)
+
+    expect(floor.propApis.clock).toBeTruthy()
+    const clock = floor.propApis.clock!
+    expect(clock.getTime()).toEqual({ hours: 23, minutes: 47 })
+    clock.setTime(3, 15)
+    expect(clock.getTime()).toEqual({ hours: 3, minutes: 15 })
+    clock.restoreTime()
+    expect(clock.getTime()).toEqual({ hours: 23, minutes: 47 })
+
     floor.dispose()
   })
 })

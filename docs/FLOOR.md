@@ -47,11 +47,17 @@ Blown-out near-white walls were caused by a combination of:
 - Classroom banks reduced (~12–14)
 - Secondary corridor fixtures can shut off in **NIGHTMARE**
 
-## Door collision compromise
+## Door collision (Phase 1.5.2)
 
-Solid leaf AABBs are registered **only while nearly closed**. Open doorways do not keep a fat rotated AABB.
+Leaf AABBs are registered when **nearly closed** or **nearly fully open**.
 
-Closing refuses / aborts if the player overlaps the **closed doorway** volume or the **current swinging leaf** AABB. Visual leaf may still pass through the capsule briefly; physics will not. Same rules from both sides of the door.
+At ±90° the rotated leaf AABB stays thin (axis swap), so the open panel is solid without sealing the doorway. Mid-swing the leaf collider is removed to avoid a fat diagonal AABB choking the opening — that mid-swing gap is the remaining documented limitation.
+
+Closing refuses / aborts if the player overlaps the closed doorway or current leaf volume.
+
+### ATA-206 doorway fix (1.5.2)
+
+Root cause: `corridor.wall.ew.south.west` was a continuous slab from the west end to the NS junction, sealing the ATA-206 opening. The wall is now segmented with a real door gap + header.
 
 ## Lighting profiles
 

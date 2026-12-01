@@ -92,12 +92,11 @@ docs/
 
 ## Current status
 
-Phase **1.5.1 — Corridor Redesign & Atmospheric Lighting Correction** is complete for this milestone.
+Phase **1.5.2 — Environment Bug Fixes & Signage Refinement** is complete for this milestone.
 
-- Spacious L-corridor (~3.4 m / ~30 m) with waiting / classroom / quiet / stair sections
-- ACESFilmic lighting + muted materials (no blown-out white walls)
-- DEV **F4** cycles NORMAL / UNEASY / NIGHTMARE; **F3** collision debug
-- No flashlight
+- ATA-206 enter/exit works; open door leaves stay solid at rest
+- Flush signs with fitted text; noticeboards + clock (23:47) anomaly-ready
+- DEV **F4** lighting profiles; **F3** collision debug; no flashlight
 
 Still deferred: staircases / loop teleport (1.6+), anomalies, audio, horror events.
 

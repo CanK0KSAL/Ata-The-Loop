@@ -191,7 +191,8 @@ describe('ClassroomBuilder', () => {
 
     door.open(true)
     expect(door.isOpen()).toBe(true)
-    expect(world.getColliderIds()).not.toContain(door.colliderId)
+    // Fully-open leaf keeps a thin AABB (panel solid) without sealing the doorway.
+    expect(world.getColliderIds()).toContain(door.colliderId)
     expect(world.isPositionSafe(player, threshold)).toBe(true)
     expect(world.isPositionSafe(player, new Vector3(0, 0, halfL + 0.9))).toBe(
       true,
@@ -211,7 +212,7 @@ describe('ClassroomBuilder', () => {
     const closedAabb = { ...world.getColliderAabb(door.colliderId)! }
     door.open()
 
-    // Advance until the leaf has rotated enough that the closed AABB no longer matches.
+    // Advance into mid-swing — collider may drop to avoid fat diagonal AABB.
     for (let i = 0; i < 8; i += 1) {
       door.update(0.05, player)
     }
@@ -225,7 +226,6 @@ describe('ClassroomBuilder', () => {
         Math.abs(mid.minZ - closedAabb.minZ) + Math.abs(mid.maxZ - closedAabb.maxZ),
       ).toBeGreaterThan(0.05)
     } else {
-      // Past colliderActiveAngle — leaf proxy already removed (also valid sync).
       expect(Math.abs(door.getAngle())).toBeGreaterThan(0.2)
     }
 
@@ -233,7 +233,10 @@ describe('ClassroomBuilder', () => {
       door.update(0.05, player)
     }
     expect(door.isOpen()).toBe(true)
-    expect(world.getColliderIds()).not.toContain(door.colliderId)
+    expect(world.getColliderIds()).toContain(door.colliderId)
+    const openAabb = world.getColliderAabb(door.colliderId)!
+    // Open leaf should be thin in X (swapped axes), not a doorway-blocking slab in Z.
+    expect(openAabb.maxX - openAabb.minX).toBeLessThan(0.35)
 
     classroom.dispose()
   })

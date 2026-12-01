@@ -56,6 +56,19 @@ export interface UniversityFloorBuild {
       corridorClearance: Vector3[]
     }
   stairAnchors: { id: string; position: Vector3 }[]
+  /** Handles for anomaly-ready props (content / time APIs). */
+  propApis: {
+    noticeboards: Array<{
+      id: string
+      setContent: (content: import('./props/CorridorProps').NoticeboardContent) => void
+      restoreContent: () => void
+    }>
+    clock: {
+      setTime: (hours: number, minutes: number) => void
+      getTime: () => { hours: number; minutes: number }
+      restoreTime: () => void
+    } | null
+  }
   dispose: () => void
 }
 
@@ -220,6 +233,32 @@ export function buildUniversityFloor(
       corridorClearance: corridor.clearanceSamples.map((p) => p.clone()),
     },
     stairAnchors: corridor.stairAnchors,
+    propApis: {
+      noticeboards: [
+        corridor.group.userData.noticeboard01,
+        corridor.group.userData.noticeboard02,
+        corridor.group.userData.noticeboard03,
+      ]
+        .filter(Boolean)
+        .map(
+          (board: {
+            group: { name: string }
+            setContent: (c: import('./props/CorridorProps').NoticeboardContent) => void
+            restoreContent: () => void
+          }) => ({
+            id: board.group.name,
+            setContent: board.setContent,
+            restoreContent: board.restoreContent,
+          }),
+        ),
+      clock: corridor.group.userData.clock01
+        ? {
+            setTime: corridor.group.userData.clock01.setTime,
+            getTime: corridor.group.userData.clock01.getTime,
+            restoreTime: corridor.group.userData.clock01.restoreTime,
+          }
+        : null,
+    },
     dispose: () => {
       entities.clear()
       lights.clear()

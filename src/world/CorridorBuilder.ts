@@ -176,17 +176,39 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     'corridor.dado.ew.north.east',
   )
 
-  // South wall west of NS junction (waiting + classrooms west of bend).
+  // South wall of EW hallway with a real opening for ATA-206.
+  // BUG FIX (1.5.2): previous continuous slab ewMinX→nsWestX sealed the doorway.
+  const southWallZ = ewSouthZ + t / 2
+  const secondDoorLeft = secondClassroomDoorX - doorW / 2
+  const secondDoorRight = secondClassroomDoorX + doorW / 2
   buildWallSegments(
     [
       {
-        x: (ewMinX + nsWestX) / 2,
+        x: (ewMinX + secondDoorLeft) / 2,
         y: h / 2,
-        z: ewSouthZ + t / 2,
-        width: nsWestX - ewMinX,
+        z: southWallZ,
+        width: Math.max(secondDoorLeft - ewMinX, 0.05),
         height: h,
         depth: t,
         name: 'corridor.wall.ew.south.west',
+      },
+      {
+        x: secondClassroomDoorX,
+        y: doorH + (h - doorH) / 2,
+        z: southWallZ,
+        width: doorW,
+        height: Math.max(h - doorH, 0.05),
+        depth: t,
+        name: 'corridor.wall.ew.south.second.header',
+      },
+      {
+        x: (secondDoorRight + nsWestX) / 2,
+        y: h / 2,
+        z: southWallZ,
+        width: Math.max(nsWestX - secondDoorRight, 0.05),
+        height: h,
+        depth: t,
+        name: 'corridor.wall.ew.south.mid',
       },
     ],
     materials.wallPaint,
@@ -275,45 +297,6 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     collisionMeshes,
   )
 
-  // ATA-206 doorway in south wall (between classroom area and the bend).
-  const secondDoorLeft = secondClassroomDoorX - doorW / 2
-  const secondDoorRight = secondClassroomDoorX + doorW / 2
-  const southWallZ = ewSouthZ + t / 2
-  buildWallSegments(
-    [
-      {
-        x: (nsWestX + secondDoorLeft) / 2,
-        y: h / 2,
-        z: southWallZ,
-        width: Math.max(secondDoorLeft - nsWestX, 0.05),
-        height: h,
-        depth: t,
-        name: 'corridor.wall.ew.south.mid',
-      },
-      {
-        x: (secondDoorRight + ewMaxX) / 2,
-        y: h / 2,
-        z: southWallZ,
-        width: Math.max(ewMaxX - secondDoorRight, 0.05),
-        height: h,
-        depth: t,
-        name: 'corridor.wall.ew.south.east',
-      },
-      {
-        x: secondClassroomDoorX,
-        y: doorH + (h - doorH) / 2,
-        z: southWallZ,
-        width: doorW,
-        height: h - doorH,
-        depth: t,
-        name: 'corridor.wall.ew.south.second.header',
-      },
-    ],
-    materials.wallPaint,
-    group,
-    collisionMeshes,
-  )
-
   // --- Locked rooms (north wall, classroom section + waiting) ---
   const lockedSpecs: Array<{ x: number; label: string; id: string }> = [
     { x: -9.2, label: '208', id: 'room.locked.01' },
@@ -344,45 +327,52 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     collisionMeshes.push(stub)
     entities.register(`${spec.id}.stub`, stub)
 
+    // Mount clear of the door leaf / frame on the corridor-facing wall.
     const sign = createRoomNumberSign(
       materials,
       `${spec.id}.sign`,
       spec.label,
     )
-    sign.position.set(spec.x - 0.55, 0, ewNorthZ + 0.03)
+    sign.position.set(spec.x - 0.7, 0, ewNorthZ + 0.02)
     group.add(sign)
     entities.register(`${spec.id}.sign`, sign)
   })
 
-  // ATA-204 / ATA-206 corridor-facing room signs
+  // ATA-204 / ATA-206 corridor-facing room signs (flush, clear of frames).
   const sign204 = createRoomNumberSign(materials, 'corridor.sign.ata204', 'ATA-204')
-  sign204.position.set(-0.85, 0, ewNorthZ + 0.03)
+  sign204.position.set(-0.95, 0, ewNorthZ + 0.02)
   group.add(sign204)
   entities.register('corridor.sign.ata204', sign204)
 
   const sign206 = createRoomNumberSign(materials, 'corridor.sign.ata206', 'ATA-206')
-  sign206.position.set(secondClassroomDoorX - 0.7, 0, ewSouthZ - 0.03)
+  sign206.position.set(secondClassroomDoorX + 0.85, 0, ewSouthZ - 0.02)
   sign206.rotation.y = Math.PI
   group.add(sign206)
   entities.register('corridor.sign.ata206', sign206)
 
   // --- Section B: Waiting area (against south wall, west of classrooms) ---
-  const waitingZ = ewSouthZ - 0.28
+  // Mount offset: local +Z faces into corridor after yaw π, so sit just off the wall face.
+  const southMountZ = ewSouthZ - 0.04
   const board = createNoticeboard(materials, 'corridor.noticeboard.01')
-  board.group.position.set(-8.2, 0, waitingZ)
+  board.group.position.set(-8.2, 0, southMountZ)
   board.group.rotation.y = Math.PI
   group.add(board.group)
   entities.register('corridor.noticeboard.01', board.group)
+  group.userData.noticeboard01 = board
   collisionMeshes.push(...board.collisionMeshes)
 
-  const plaque = createInfoPlaque(materials, 'corridor.plaque.01')
-  plaque.position.set(-6.6, 0, waitingZ)
+  const plaque = createInfoPlaque(
+    materials,
+    'corridor.plaque.01',
+    'ATA Building\nQuiet hours\nafter 22:00',
+  )
+  plaque.position.set(-6.6, 0, southMountZ)
   plaque.rotation.y = Math.PI
   group.add(plaque)
   entities.register('corridor.plaque.01', plaque)
 
   const bench = createCorridorBench(materials, 'corridor.bench.01', 1.8)
-  bench.group.position.set(-10.2, 0, waitingZ)
+  bench.group.position.set(-10.2, 0, ewSouthZ - 0.32)
   bench.group.rotation.y = Math.PI
   group.add(bench.group)
   entities.register('corridor.bench.01', bench.group, {
@@ -394,7 +384,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   collisionMeshes.push(...bench.collisionMeshes)
 
   const bin = createWasteBin(materials, 'corridor.bin.01')
-  bin.group.position.set(-11.2, 0, waitingZ)
+  bin.group.position.set(-11.2, 0, ewSouthZ - 0.28)
   group.add(bin.group)
   entities.register('corridor.bin.01', bin.group, {
     colliderId: 'collision:corridor.bin.01',
@@ -405,7 +395,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     materials,
     'corridor.extinguisher.01',
   )
-  extinguisher.group.position.set(-5.4, 0, waitingZ)
+  extinguisher.group.position.set(-5.4, 0, southMountZ)
   extinguisher.group.rotation.y = Math.PI
   group.add(extinguisher.group)
   entities.register('corridor.extinguisher.01', extinguisher.group, {
@@ -413,14 +403,15 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   })
   collisionMeshes.push(...extinguisher.collisionMeshes)
 
-  const clock = createCorridorClock(materials, 'corridor.clock.01')
-  clock.position.set(-7.4, 0, waitingZ)
-  clock.rotation.y = Math.PI
-  group.add(clock)
-  entities.register('corridor.clock.01', clock)
+  const clock = createCorridorClock(materials, 'corridor.clock.01', 23, 47)
+  clock.group.position.set(-7.4, 0, southMountZ)
+  clock.group.rotation.y = Math.PI
+  group.add(clock.group)
+  entities.register('corridor.clock.01', clock.group)
+  group.userData.clock01 = clock
 
   const wallSwitch = createWallSwitch(materials, 'corridor.switch.01')
-  wallSwitch.position.set(0.9, 0, ewNorthZ + 0.03)
+  wallSwitch.position.set(0.9, 0, ewNorthZ + 0.02)
   group.add(wallSwitch)
   entities.register('corridor.switch.01', wallSwitch)
 
@@ -430,11 +421,26 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     'corridor.noticeboard.02',
     1.2,
     0.85,
+    {
+      papers: [
+        {
+          title: 'Laboratory Opening Hours',
+          body: 'Mon–Fri 08:00–22:00\nSat 10:00–16:00\nSun closed',
+          paperColor: '#f7f3ea',
+        },
+        {
+          title: 'Student Workshop',
+          body: '3D prototyping\nThu 17:00 Lab 206\nBring student ID',
+          paperColor: '#eef4f8',
+        },
+      ],
+    },
   )
-  boardClass.group.position.set(-1.8, 0, waitingZ)
+  boardClass.group.position.set(-1.8, 0, southMountZ)
   boardClass.group.rotation.y = Math.PI
   group.add(boardClass.group)
   entities.register('corridor.noticeboard.02', boardClass.group)
+  group.userData.noticeboard02 = boardClass
   collisionMeshes.push(...boardClass.collisionMeshes)
 
   // Radiator on south wall near bend (flush, not in path)
@@ -442,7 +448,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     new BoxGeometry(0.9, 0.5, 0.12),
     materials.metalPainted,
   )
-  radiator.position.set(7.2, 0.28, ewSouthZ - 0.12)
+  radiator.position.set(7.2, 0.28, ewSouthZ - 0.1)
   radiator.name = 'corridor.radiator.01'
   group.add(radiator)
   entities.register('corridor.radiator.01', radiator)
@@ -454,20 +460,36 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     'corridor.noticeboard.03',
     1.1,
     0.8,
+    {
+      papers: [
+        {
+          title: 'University Announcements',
+          body: 'Library renovation\nFloor 2 closed\nuntil 12 Jan',
+          paperColor: '#f3efe6',
+        },
+        {
+          title: 'Student Project Exhibition',
+          body: 'Atrium gallery\n18–20 Dec\nOpen to public',
+          paperColor: '#eef2f7',
+        },
+      ],
+    },
   )
-  quietBoard.group.position.set(nsWestX + 0.08, 0, nsCenterZ - 1.5)
+  quietBoard.group.position.set(nsWestX + 0.04, 0, nsCenterZ - 1.5)
   quietBoard.group.rotation.y = Math.PI / 2
   group.add(quietBoard.group)
   entities.register('corridor.noticeboard.03', quietBoard.group)
+  group.userData.noticeboard03 = quietBoard
   collisionMeshes.push(...quietBoard.collisionMeshes)
 
   // --- Section D: stair approaches / signage ---
+  // Floor sign flush on west wall — NOT floating in the hallway centre.
   const floorSign = createFloorIndicator(
     materials,
     'floor.sign.main',
     config.floorLabel,
   )
-  floorSign.position.set(ewMinX + 1.6, 0, ewCenterZ)
+  floorSign.position.set(ewMinX + 0.04, 0, ewCenterZ + 0.55)
   floorSign.rotation.y = Math.PI / 2
   group.add(floorSign)
   entities.register('floor.sign.main', floorSign)
@@ -475,10 +497,9 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   const exitSign = createDirectionalSign(
     materials,
     'corridor.sign.exit.west',
-    'EXIT / STAIRS  ←',
+    'EXIT / STAIRS ←',
   )
-  // Face readable when approaching from the east (looking west).
-  exitSign.position.set(ewMinX + 2.4, 0, ewSouthZ - 0.08)
+  exitSign.position.set(ewMinX + 2.8, 0, ewSouthZ - 0.04)
   exitSign.rotation.y = Math.PI
   group.add(exitSign)
   entities.register('corridor.sign.exit.west', exitSign)
@@ -486,18 +507,19 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   const stairsEast = createDirectionalSign(
     materials,
     'corridor.sign.stairs.east',
-    'STAIRS  →',
+    'STAIRS →',
   )
-  stairsEast.position.set(nsCenterX, 0, nsSouthZ - 2.2)
+  stairsEast.position.set(nsWestX + 0.04, 0, nsSouthZ - 2.4)
+  stairsEast.rotation.y = Math.PI / 2
   group.add(stairsEast)
   entities.register('corridor.sign.stairs.east', stairsEast)
 
   const stairsCorner = createDirectionalSign(
     materials,
     'corridor.sign.stairs.corner',
-    'STAIRS  ↓',
+    'STAIRS ↓',
   )
-  stairsCorner.position.set(ewMaxX - 1.2, 0, ewNorthZ + 0.08)
+  stairsCorner.position.set(ewMaxX - 1.5, 0, ewNorthZ + 0.04)
   group.add(stairsCorner)
   entities.register('corridor.sign.stairs.corner', stairsCorner)
 
