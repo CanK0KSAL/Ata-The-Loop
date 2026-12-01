@@ -1,0 +1,49 @@
+---
+description: Project rules for ATA: The Loop development
+alwaysApply: true
+---
+
+# ATA: The Loop — Cursor Rules
+
+## Project identity
+
+- Personal university internship project: browser-based first-person psychological horror.
+- Setting: ATA university building, Warsaw.
+- Inspired by looping/observation horror (*The Exit 8*, *P.T.*) but must remain original in implementation, environment, story, and events.
+
+## Stack constraints
+
+- Allowed: Three.js, TypeScript (strict), Vite, HTML/CSS, Vitest, Web Audio / Three.js Audio (later phases).
+- Do **not** introduce React, a backend, a database, Unity, Godot, or other external game engines.
+
+## Design constraints
+
+- First-person desktop browser gameplay.
+- Realistic university interior; no retro graphics or pixelation effects.
+- No killing, weapons, or combat.
+- Modular, maintainable architecture — do not dump game systems into `main.ts`.
+- Prefer performance-friendly approaches suitable for integrated laptop GPUs.
+- Only original or properly licensed assets; update `ASSET_CREDITS.md` when assets change.
+- GitHub Pages deployment; keep Vite `base` relative (`./`) unless the deployment strategy changes intentionally.
+
+## Development process
+
+1. Work incrementally, **one milestone at a time**.
+2. Do **not** implement future roadmap phases prematurely.
+3. Explain important architectural decisions when introducing structure.
+4. Do **not** automatically commit or push unless the user explicitly asks.
+5. Do **not** download assets without verifying license first.
+6. Do **not** claim a feature works without testing it.
+7. Keep `README.md`, `docs/GAME_DESIGN.md`, and `docs/ROADMAP.md` consistent with the implementation.
+8. Stop after completing the requested milestone.
+
+## Architecture expectations
+
+- `src/main.ts` only bootstraps the app.
+- Core loop / renderer ownership lives in a dedicated module (e.g. `src/core/Game.ts`).
+- World/content modules stay separate from UI modules.
+- Prefer readable TypeScript with clear names over clever abstractions.
+
+## Current phase discipline
+
+Follow `docs/ROADMAP.md`. If the user asks only for the current milestone, do not add player movement, anomalies, audio, or the full university map early.
