@@ -31,18 +31,24 @@ Open the URL printed in the terminal (usually `http://localhost:5173`).
 | Mouse | Look around |
 | W / A / S / D | Walk |
 | Left Shift | Sprint |
+| E | Interact (doors) |
 | ESC | Pause and release the mouse |
 | Resume | Re-capture the mouse and continue |
 | F3 (development only) | Toggle collision debug overlays |
+| F4 (development only) | Cycle lighting profiles |
+| F5 (development only) | Cycle stair access (prologue / loop / dev) |
+| F6 (development only) | Teleport to arrival staircase |
+| F7 (development only) | Teleport to descent staircase |
 
 ## Current playable space
 
-Default world: **university computer classroom prototype** (Phase 1.4).
+Default world: **university floor prototype** (Phase 1.6).
 
-- Configurable layout (see `docs/CLASSROOM.md`)
-- 12 student workstations + instructor area
-- Exit door into a temporary vestibule
-- Not an exact ATA reconstruction yet — dimensions are tunable
+- ATA-204 start classroom → L-shaped corridor → ATA-206
+- Waiting-area landmarks, locked side rooms, atmospheric lighting profiles
+- Two opposite-end straight enclosed staircases (arrival west / descent south)
+- Prologue: arrival fire door locked; descent stairs open
+- See `docs/FLOOR.md` and `docs/STAIRCASES.md`
 
 ## Tests
 
@@ -68,22 +74,23 @@ src/
   core/Game.ts
   player/
   physics/
+    CollisionWorld.ts
+    WalkSurface.ts
+    ...
   world/
     UniversityFloorBuilder.ts
     CorridorBuilder.ts
     FloorConfig.ts
-    ClassroomBuilder.ts
-    SecondaryClassroomBuilder.ts
-    EntityRegistry.ts
+    architecture/StaircaseBuilder.ts
+    architecture/StaircaseConfig.ts
     lighting/
     triggers/
     props/
-    architecture/
-    furniture/
-    TestRoom.ts
+    ...
   ui/
 docs/
   FLOOR.md
+  STAIRCASES.md
   CLASSROOM.md
   COLLISION.md
   GAME_DESIGN.md
@@ -92,13 +99,14 @@ docs/
 
 ## Current status
 
-Phase **1.5.2 — Environment Bug Fixes & Signage Refinement** is complete for this milestone.
+Phase **1.6.4 — Final Staircase Ceiling & Architectural Cleanup** is complete for this milestone.
 
-- ATA-206 enter/exit works; open door leaves stay solid at rest
-- Flush signs with fitted text; noticeboards + clock (23:47) anomaly-ready
-- DEV **F4** lighting profiles; **F3** collision debug; no flashlight
+- Continuous enclosed stair ceilings (profile-derived slope); 1.6.3 traversal/physics retained
+- Stepped supports (no oversized stringer); EW east wall sealed; turn stub via side wall
+- Arrival 0→+3.4 m; descent 0→−3.4 m; fire door + infill; clock unchanged at 23:47
 
-Still deferred: staircases / loop teleport (1.6+), anomalies, audio, horror events.
+Still deferred: seamless loop teleport (1.7), anomalies, audio, horror events.  
+Automated tests do **not** replace manual visual acceptance.
 
 ## License
 

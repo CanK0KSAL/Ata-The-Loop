@@ -1,6 +1,6 @@
-# University Floor Prototype (Phase 1.5 / 1.5.1)
+# University Floor Prototype (Phase 1.5–1.6)
 
-Default playable world: a **single prototype floor** connecting the start computer classroom to a corridor network and a second accessible lecture room.
+Default playable world: a **single prototype floor** connecting the start computer classroom to a corridor network, a second lecture room, and two opposite-end staircases.
 
 This is foundation geometry for future loop / anomaly / encounter systems — **not** final horror content.
 
@@ -12,7 +12,10 @@ This is foundation geometry for future loop / anomaly / encounter systems — **
 | Spacious L-shaped corridor (~3.4 m wide, ~30 m walk) | Yes (1.5.1 redesign) |
 | Second accessible classroom (ATA-206) | Yes |
 | Locked inaccessible side rooms | Yes (stubs + locked doors) |
-| Stair connection anchors | Yes (`floor.stair.west` / `east`) — **blocked**, no stairs yet |
+| Straight enclosed staircases at opposite ends | Yes (Phase 1.6.3) — see `docs/STAIRCASES.md` |
+| EW east terminal wall (void seal) | Yes (`corridor.wall.ew.east`) |
+| Prologue / loop / dev stair access modes | Yes (fire door on arrival) |
+| Loop transition anchors | Metadata only — no teleport yet |
 | Door access modes | `interactive` / `locked` / `scripted` APIs |
 | Lighting profiles | `NORMAL` (default), `UNEASY`, `NIGHTMARE` |
 | Tone mapping | ACESFilmic + profile exposure |
@@ -26,10 +29,11 @@ This is foundation geometry for future loop / anomaly / encounter systems — **
   - **A Classroom area** — ATA-204 / ATA-206, room signs, noticeboards
   - **B Waiting area** — bench, clock, bin, extinguisher, info plaque
   - **C Quiet wing** — south bend, fewer fixtures, LOS break
-  - **D Staircase approaches** — floor sign, directional signs, recessed blockers
-- **West / east stair anchors** sealed until Phase 1.6.
+  - **D Staircase connections** — arrival (west) and descent (south)
+- **Staircase A (arrival / return)** — west end; straight flight corridor **0 → +3.4**; fire door in wall (prologue)
+- **Staircase B (descent / forward)** — short south stub; straight flight corridor **0 → −3.4**; open entrance
 
-Walking path: wake in ATA-204 → corridor → waiting landmarks → ATA-206 optional → quiet corner → stair approaches.
+Walking path: wake in ATA-204 → corridor → waiting landmarks → ATA-206 optional → short quiet stub → descent stairs. Anomaly return path uses arrival stairs (after Phase 1.7 unlocks them).
 
 ## Overexposure root cause (1.5.1)
 
@@ -46,6 +50,7 @@ Blown-out near-white walls were caused by a combination of:
 - Lower ambient/hemi; corridor point lights ~7.5–10 with limited range
 - Classroom banks reduced (~12–14)
 - Secondary corridor fixtures can shut off in **NIGHTMARE**
+- Stair fixtures on `light.stair` / `light.stair.secondary`
 
 ## Door collision (Phase 1.5.2)
 
@@ -72,7 +77,8 @@ Root cause: `corridor.wall.ew.south.west` was a continuous slab from the west en
 ### DEV control
 
 In development builds, press **F4** to cycle `NORMAL → UNEASY → NIGHTMARE`.  
-(**F3** still toggles collision debug.)
+(**F3** still toggles collision debug.)  
+(**F5–F7** stair access / teleports — see `docs/STAIRCASES.md`.)
 
 No flashlight. No automatic profile progression yet.
 
@@ -84,8 +90,11 @@ No flashlight. No automatic profile progression yet.
 - `corridor.bench.01`, `corridor.clock.01`, `corridor.bin.01`, `corridor.extinguisher.01`
 - `corridor.light.01`…
 - `classroom.start.*` aliases, `classroom.second.*`
-- `room.locked.0N.door`, `floor.stair.west` / `east`
+- `room.locked.0N.door`
+- `floor.stair.west` / `east` (aliases `arrival` / `descent`)
+- `staircase.arrival.firedoor`, `staircase.*.light.01`, `staircase.*.sign`
+- `trigger.stair.arrival` / `return` / `forward`
 
 ## Deferred
 
-Stair geometry, loop teleport, anomaly decisions, audio, horror scripting, characters, final PBR art (Phase 2).
+Loop teleport, floor progression, anomaly decisions, audio, horror scripting, characters, final PBR art (Phase 1.7+).

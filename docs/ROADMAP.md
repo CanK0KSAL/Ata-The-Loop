@@ -48,10 +48,44 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Open-door leaf solid at rest poses; mid-swing AABB compromise documented
 - Flush sign mounting + fitted text textures; noticeboard content; clock 23:47 API
 
-### 1.6 Stair Connections & Loop Teleport Hooks (next)
+### 1.6 Staircase System & Loop-Ready Floor Connections (done)
 
-- Staircase geometry or convincing transitions at west/east anchors
-- Floor-change / loop teleport plumbing (not full anomaly logic)
+- Opposite-end switchback staircases (arrival west / descent south)
+- Walk-surface stair locomotion + railing / well collision
+- Prologue fire-door access + DEV F5–F7 inspection controls
+- Transition anchors / triggers (no teleport yet)
+- See `docs/STAIRCASES.md`
+
+### 1.6.1 Staircase Geometry, Connectivity & Traversal Fix (superseded)
+
+- Elevation model and recovery fixes retained; switchback geometry abandoned in 1.6.2
+
+### 1.6.2 Staircase Rebuild & Architectural Simplification (superseded)
+
+- Straight enclosed flights retained; stringer / east-wall / turn / fake-route issues fixed in 1.6.3
+
+### 1.6.3 Definitive Staircase Repair & Traversal Validation (done)
+
+- Removed oversized stringer; stepped supports under each tread
+- Shared `StaircaseProfile` for visible + walk + samples
+- Raycast tread visibility tests; real locomotion route harness (no mid-route teleports)
+- EW east terminal wall; turn stub opens through `wall.right`
+- Walk-surface-first landing transitions; fire-door opening + infill
+- See `docs/STAIRCASES.md`
+
+### 1.6.4 Final Staircase Ceiling & Architectural Cleanup (done)
+
+- Continuous corridor / sloped flight / far / turn ceilings (no stepped floating slabs)
+- Thin AA flight ceiling proxies for collision; lights mounted to underside
+- Ceiling raycast + headroom tests; terminal seal documented as non-interactive
+- See `docs/STAIRCASES.md`
+
+### 1.7 Seamless Loop Teleport (next)
+
+- Connect descent hidden zone → arrival hidden zone
+- Preserve relative pose / yaw / pitch / ground height
+- Switch prologue access → loop access after first transition
+- Still no anomaly evaluation
 
 ## Phase 2 — University Environment Expansion
 
@@ -73,6 +107,5 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 
 Until their phase begins, do **not** implement:
 
-- Full corridor network (before 1.5+)
-- Staircases / looping floors (before Phase 2)
+- Loop teleport / floor progression (before 1.7)
 - Anomaly gameplay / audio / horror events (before Phase 3–4)

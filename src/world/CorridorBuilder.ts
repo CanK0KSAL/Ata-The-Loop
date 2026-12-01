@@ -216,22 +216,71 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     collisionMeshes,
   )
 
-  // West end (stair vestibule face) — architectural recess, not a random box.
-  buildWallSegments(
-    [
-      {
-        x: ewMinX - t / 2,
-        y: h / 2,
-        z: ewCenterZ,
-        width: t,
-        height: h,
-        depth: ewDepth + t * 2,
-        name: 'corridor.wall.ew.west',
-      },
-    ],
-    materials.wallPaint,
+  // West end — opening into Staircase A (arrival / return).
+  {
+    const openW = plan.stairOpeningWidth
+    const openH = plan.stairOpeningHeight
+    const sideDepth = Math.max((ewDepth - openW) / 2, 0.05)
+    buildWallSegments(
+      [
+        {
+          x: ewMinX - t / 2,
+          y: h / 2,
+          z: ewNorthZ + sideDepth / 2,
+          width: t,
+          height: h,
+          depth: sideDepth,
+          name: 'corridor.wall.ew.west.north',
+        },
+        {
+          x: ewMinX - t / 2,
+          y: h / 2,
+          z: ewSouthZ - sideDepth / 2,
+          width: t,
+          height: h,
+          depth: sideDepth,
+          name: 'corridor.wall.ew.west.south',
+        },
+        {
+          x: ewMinX - t / 2,
+          y: openH + (h - openH) / 2,
+          z: ewCenterZ,
+          width: t,
+          height: Math.max(h - openH, 0.05),
+          depth: openW,
+          name: 'corridor.wall.ew.west.header',
+        },
+      ],
+      materials.wallPaint,
+      group,
+      collisionMeshes,
+    )
+  }
+
+  // EW east terminal wall — seals the main hallway end at ewMaxX.
+  // The NS east wall only covers the quiet wing; this closes the exposed
+  // EW east boundary (ewNorthZ → ewSouthZ) so the player cannot walk into void.
+  addBox(
     group,
+    materials.wallPaint,
+    t,
+    h,
+    ewDepth,
+    ewMaxX + t / 2,
+    h / 2,
+    ewCenterZ,
+    'corridor.wall.ew.east',
     collisionMeshes,
+    entities,
+  )
+  addDadoBand(
+    group,
+    materials,
+    ewMaxX + t / 2 - 0.01,
+    ewCenterZ,
+    t * 0.6,
+    ewDepth,
+    'corridor.dado.ew.east',
   )
 
   // --- Shell: NS quiet wing ---
@@ -282,20 +331,52 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
         depth: nsDepth,
         name: 'corridor.wall.ns.east',
       },
-      {
-        x: nsCenterX,
-        y: h / 2,
-        z: nsSouthZ + t / 2,
-        width: nsWidth + t * 2,
-        height: h,
-        depth: t,
-        name: 'corridor.wall.ns.south',
-      },
     ],
     materials.wallPaint,
     group,
     collisionMeshes,
   )
+
+  // South end — opening into Staircase B (descent / forward).
+  {
+    const openW = plan.stairOpeningWidth
+    const openH = plan.stairOpeningHeight
+    const sideW = Math.max((nsWidth - openW) / 2, 0.05)
+    buildWallSegments(
+      [
+        {
+          x: nsWestX + sideW / 2,
+          y: h / 2,
+          z: nsSouthZ + t / 2,
+          width: sideW,
+          height: h,
+          depth: t,
+          name: 'corridor.wall.ns.south.west',
+        },
+        {
+          x: nsEastX - sideW / 2,
+          y: h / 2,
+          z: nsSouthZ + t / 2,
+          width: sideW,
+          height: h,
+          depth: t,
+          name: 'corridor.wall.ns.south.east',
+        },
+        {
+          x: nsCenterX,
+          y: openH + (h - openH) / 2,
+          z: nsSouthZ + t / 2,
+          width: openW,
+          height: Math.max(h - openH, 0.05),
+          depth: t,
+          name: 'corridor.wall.ns.south.header',
+        },
+      ],
+      materials.wallPaint,
+      group,
+      collisionMeshes,
+    )
+  }
 
   // --- Locked rooms (north wall, classroom section + waiting) ---
   const lockedSpecs: Array<{ x: number; label: string; id: string }> = [
@@ -327,25 +408,25 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     collisionMeshes.push(stub)
     entities.register(`${spec.id}.stub`, stub)
 
-    // Mount clear of the door leaf / frame on the corridor-facing wall.
+    // Mount clear of the door leaf / frame (plate ≈0.48 wide → ≥0.95 from centre).
     const sign = createRoomNumberSign(
       materials,
       `${spec.id}.sign`,
       spec.label,
     )
-    sign.position.set(spec.x - 0.7, 0, ewNorthZ + 0.02)
+    sign.position.set(spec.x - 0.95, 0, ewNorthZ + 0.02)
     group.add(sign)
     entities.register(`${spec.id}.sign`, sign)
   })
 
   // ATA-204 / ATA-206 corridor-facing room signs (flush, clear of frames).
   const sign204 = createRoomNumberSign(materials, 'corridor.sign.ata204', 'ATA-204')
-  sign204.position.set(-0.95, 0, ewNorthZ + 0.02)
+  sign204.position.set(-1.05, 0, ewNorthZ + 0.02)
   group.add(sign204)
   entities.register('corridor.sign.ata204', sign204)
 
   const sign206 = createRoomNumberSign(materials, 'corridor.sign.ata206', 'ATA-206')
-  sign206.position.set(secondClassroomDoorX + 0.85, 0, ewSouthZ - 0.02)
+  sign206.position.set(secondClassroomDoorX + 1.05, 0, ewSouthZ - 0.02)
   sign206.rotation.y = Math.PI
   group.add(sign206)
   entities.register('corridor.sign.ata206', sign206)
@@ -443,12 +524,12 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   group.userData.noticeboard02 = boardClass
   collisionMeshes.push(...boardClass.collisionMeshes)
 
-  // Radiator on south wall near bend (flush, not in path)
+  // Radiator on EW south wall west of the NS junction (was floating in the bend).
   const radiator = new Mesh(
     new BoxGeometry(0.9, 0.5, 0.12),
     materials.metalPainted,
   )
-  radiator.position.set(7.2, 0.28, ewSouthZ - 0.1)
+  radiator.position.set(5.2, 0.28, ewSouthZ - 0.08)
   radiator.name = 'corridor.radiator.01'
   group.add(radiator)
   entities.register('corridor.radiator.01', radiator)
@@ -483,14 +564,14 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   collisionMeshes.push(...quietBoard.collisionMeshes)
 
   // --- Section D: stair approaches / signage ---
-  // Floor sign flush on west wall — NOT floating in the hallway centre.
+  // Floor sign on south wall near west stair opening (not blocking the doorway).
   const floorSign = createFloorIndicator(
     materials,
     'floor.sign.main',
     config.floorLabel,
   )
-  floorSign.position.set(ewMinX + 0.04, 0, ewCenterZ + 0.55)
-  floorSign.rotation.y = Math.PI / 2
+  floorSign.position.set(ewMinX + 1.35, 0, ewSouthZ - 0.04)
+  floorSign.rotation.y = Math.PI
   group.add(floorSign)
   entities.register('floor.sign.main', floorSign)
 
@@ -523,48 +604,19 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   group.add(stairsCorner)
   entities.register('corridor.sign.stairs.corner', stairsCorner)
 
-  // Stair blockers — recessed alcove look
-  const westBlock = new Mesh(
-    new BoxGeometry(0.35, h, ewDepth - 0.2),
-    materials.wallDado,
-  )
-  westBlock.position.set(ewMinX + 0.4, h / 2, ewCenterZ)
-  westBlock.name = 'floor.stair.west.block'
-  group.add(westBlock)
-  collisionMeshes.push(westBlock)
-  entities.register('floor.stair.west.block', westBlock)
-
-  const westFrameL = new Mesh(
-    new BoxGeometry(0.2, h, 0.25),
-    materials.woodDark,
-  )
-  westFrameL.position.set(ewMinX + 0.55, h / 2, ewNorthZ + 0.35)
-  const westFrameR = westFrameL.clone()
-  westFrameR.position.z = ewSouthZ - 0.35
-  group.add(westFrameL, westFrameR)
-
+  // Legacy + Phase 1.6 anchor markers (geometry comes from StaircaseBuilder).
   const westAnchor = new Group()
   westAnchor.name = 'floor.stair.west'
   westAnchor.position.set(ewMinX + 1.0, 0, ewCenterZ)
-  westAnchor.userData.stairConnection = 'west'
+  westAnchor.userData.stairConnection = 'arrival'
   westAnchor.userData.phase = '1.6'
   group.add(westAnchor)
   entities.register('floor.stair.west', westAnchor)
 
-  const eastBlock = new Mesh(
-    new BoxGeometry(nsWidth - 0.25, h, 0.35),
-    materials.wallDado,
-  )
-  eastBlock.position.set(nsCenterX, h / 2, nsSouthZ - 0.4)
-  eastBlock.name = 'floor.stair.east.block'
-  group.add(eastBlock)
-  collisionMeshes.push(eastBlock)
-  entities.register('floor.stair.east.block', eastBlock)
-
   const eastAnchor = new Group()
   eastAnchor.name = 'floor.stair.east'
   eastAnchor.position.set(nsCenterX, 0, nsSouthZ - 1.0)
-  eastAnchor.userData.stairConnection = 'east'
+  eastAnchor.userData.stairConnection = 'descent'
   eastAnchor.userData.phase = '1.6'
   group.add(eastAnchor)
   entities.register('floor.stair.east', eastAnchor)

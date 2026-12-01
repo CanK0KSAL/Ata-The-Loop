@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   CanvasTexture,
+  CircleGeometry,
   Color,
   CylinderGeometry,
   Group,
@@ -422,9 +423,18 @@ export interface CorridorClockHandle {
   setTime: (hours: number, minutes: number) => void
   getTime: () => { hours: number; minutes: number }
   restoreTime: () => void
+  /** Hand angles in degrees clockwise from 12 (for tests). */
+  getHandAnglesDegrees: () => { hour: number; minute: number }
 }
 
-/** Wall clock with numerals, ticks, and scriptable hands. Default 23:47. */
+/**
+ * Simple circular wall clock (canvas dial + CircleGeometry).
+ *
+ * Mount convention: group.rotation.y = π on the corridor south wall so local
+ * +Z faces into the corridor. Do not rotate the group to “fix” the texture.
+ *
+ * Default 23:47 → minute 282°, hour 353.5° (clockwise from 12).
+ */
 export function createCorridorClock(
   materials: WorldMaterialLibrary,
   entityId: string,
@@ -434,73 +444,45 @@ export function createCorridorClock(
   const group = new Group()
   group.name = entityId
   const baseline = { hours, minutes }
+  const faceY = 2.35
+  const radius = 0.22
 
+  // Circular metal housing (cylinder end faces the corridor).
   const rim = new Mesh(
-    new CylinderGeometry(0.24, 0.24, 0.05, 32),
+    new CylinderGeometry(radius + 0.02, radius + 0.02, 0.035, 48),
     materials.metalDark,
   )
   rim.rotation.x = Math.PI / 2
-  rim.position.set(0, 2.35, -0.01)
+  rim.position.set(0, faceY, -0.01)
+  rim.name = `${entityId}.rim`
 
+  // Circular face only — no square plane that can leak outside the dial.
   const face = new Mesh(
-    new CylinderGeometry(0.21, 0.21, 0.035, 32),
-    materials.signPlate,
+    new CircleGeometry(radius, 64),
+    new MeshBasicMaterial({ color: '#ece8e0' }),
   )
-  face.rotation.x = Math.PI / 2
-  face.position.set(0, 2.35, 0)
+  face.position.set(0, faceY, 0.012)
   face.name = `${entityId}.face`
 
-  const hourHand = new Mesh(
-    new BoxGeometry(0.025, 0.1, 0.012),
-    materials.metalDark,
-  )
-  hourHand.position.set(0, 2.35, 0.02)
-  hourHand.name = `${entityId}.hand.hour`
-
-  const minuteHand = new Mesh(
-    new BoxGeometry(0.018, 0.14, 0.01),
-    materials.metalPainted,
-  )
-  minuteHand.position.set(0, 2.35, 0.025)
-  minuteHand.name = `${entityId}.hand.minute`
-
-  const hub = new Mesh(
-    new CylinderGeometry(0.02, 0.02, 0.02, 12),
-    materials.metalDark,
-  )
-  hub.rotation.x = Math.PI / 2
-  hub.position.set(0, 2.35, 0.03)
+  const handAnglesDegrees = (h: number, m: number) => ({
+    minute: (m / 60) * 360,
+    hour: (((h % 12) + m / 60) / 12) * 360,
+  })
 
   const applyFace = (h: number, m: number) => {
-    const texture = paintClockFace(h, m)
-    const mat = materials.signPlate.clone()
-    mat.map = texture
-    mat.roughness = 0.78
-    mat.needsUpdate = true
-    face.material = mat
-    // Hands: 12 o'clock = up = local +Y before rotation around Z through face.
-    const minuteAngle = (m / 60) * Math.PI * 2
-    const hourAngle = (((h % 12) + m / 60) / 12) * Math.PI * 2
-    // Plane is XY facing +Z after cylinder rotation; rotate hands around Z.
-    hourHand.rotation.set(0, 0, -hourAngle)
-    minuteHand.rotation.set(0, 0, -minuteAngle)
-    // Offset hand pivot: geometry centred, shift along local up after rotation.
-    hourHand.position.set(
-      Math.sin(hourAngle) * 0.045,
-      2.35 + Math.cos(hourAngle) * 0.045,
-      0.02,
-    )
-    minuteHand.position.set(
-      Math.sin(minuteAngle) * 0.065,
-      2.35 + Math.cos(minuteAngle) * 0.065,
-      0.025,
-    )
+    const prev = face.material as MeshBasicMaterial
+    prev.map?.dispose()
+    prev.dispose()
+    const angles = handAnglesDegrees(h, m)
+    const texture = paintClockFace(angles.hour, angles.minute)
+    face.material = new MeshBasicMaterial({ map: texture })
     group.userData.clockHours = h
     group.userData.clockMinutes = m
+    group.userData.handAnglesDegrees = angles
   }
 
   applyFace(hours, minutes)
-  group.add(rim, face, hourHand, minuteHand, hub)
+  group.add(rim, face)
 
   return {
     group,
@@ -510,56 +492,101 @@ export function createCorridorClock(
       minutes: group.userData.clockMinutes as number,
     }),
     restoreTime: () => applyFace(baseline.hours, baseline.minutes),
+    getHandAnglesDegrees: () =>
+      (group.userData.handAnglesDegrees as { hour: number; minute: number }) ??
+      handAnglesDegrees(
+        group.userData.clockHours as number,
+        group.userData.clockMinutes as number,
+      ),
   }
 }
 
-function paintClockFace(hours: number, minutes: number): CanvasTexture {
+/**
+ * Paint a circular dial. Transparent outside the circle so no square plate shows.
+ * Hands are drawn from the centre toward their tip only (not bidirectional).
+ */
+function paintClockFace(
+  hourAngleDeg: number,
+  minuteAngleDeg: number,
+): CanvasTexture {
   if (typeof document === 'undefined') {
     return new CanvasTexture({ width: 1, height: 1 } as HTMLCanvasElement)
   }
+  const size = 512
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 256
+  canvas.width = size
+  canvas.height = size
   const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#ece8e0'
+  const cx = size / 2
+  const cy = size / 2
+  const r = size * 0.48
+
+  ctx.clearRect(0, 0, size, size)
   ctx.beginPath()
-  ctx.arc(128, 128, 120, 0, Math.PI * 2)
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.fillStyle = '#ece8e0'
   ctx.fill()
-  ctx.strokeStyle = '#333'
-  ctx.lineWidth = 4
+  ctx.strokeStyle = '#2a2a2a'
+  ctx.lineWidth = size * 0.012
   ctx.stroke()
 
   for (let i = 0; i < 60; i += 1) {
     const a = (i / 60) * Math.PI * 2 - Math.PI / 2
-    const outer = 112
-    const inner = i % 5 === 0 ? 96 : 104
+    const outer = r * 0.92
+    const inner = i % 5 === 0 ? r * 0.78 : r * 0.86
     ctx.strokeStyle = i % 5 === 0 ? '#111' : '#666'
-    ctx.lineWidth = i % 5 === 0 ? 3 : 1
+    ctx.lineWidth = i % 5 === 0 ? size * 0.008 : size * 0.003
     ctx.beginPath()
-    ctx.moveTo(128 + Math.cos(a) * inner, 128 + Math.sin(a) * inner)
-    ctx.lineTo(128 + Math.cos(a) * outer, 128 + Math.sin(a) * outer)
+    ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner)
+    ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer)
     ctx.stroke()
   }
 
   ctx.fillStyle = '#111'
-  ctx.font = 'bold 22px sans-serif'
+  ctx.font = `bold ${Math.round(size * 0.08)}px sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   for (let n = 1; n <= 12; n += 1) {
     const a = (n / 12) * Math.PI * 2 - Math.PI / 2
     ctx.fillText(
       String(n),
-      128 + Math.cos(a) * 78,
-      128 + Math.sin(a) * 78,
+      cx + Math.cos(a) * r * 0.62,
+      cy + Math.sin(a) * r * 0.62,
     )
   }
 
-  // Keep painted hands subtle; mesh hands are primary.
-  void hours
-  void minutes
+  // Angles are clockwise from 12; canvas uses math angles from +X, so convert.
+  const toCanvas = (degClockwiseFrom12: number) =>
+    ((degClockwiseFrom12 - 90) * Math.PI) / 180
+
+  const drawHand = (
+    deg: number,
+    length: number,
+    width: number,
+    color: string,
+  ) => {
+    const a = toCanvas(deg)
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(cx, cy)
+    ctx.lineTo(cx + Math.cos(a) * length, cy + Math.sin(a) * length)
+    ctx.stroke()
+  }
+
+  drawHand(hourAngleDeg, r * 0.48, size * 0.018, '#1a1a1a')
+  drawHand(minuteAngleDeg, r * 0.72, size * 0.01, '#333')
+
+  ctx.fillStyle = '#111'
+  ctx.beginPath()
+  ctx.arc(cx, cy, size * 0.018, 0, Math.PI * 2)
+  ctx.fill()
 
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
+  texture.flipY = true
+  texture.needsUpdate = true
   return texture
 }
 

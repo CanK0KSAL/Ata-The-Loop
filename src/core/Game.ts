@@ -27,7 +27,7 @@ import { nextLightingProfile } from '../world/lighting/LightingProfiles'
  * Owns the Three.js lifecycle:
  * renderer, scene, camera, resize handling, render loop, and high-level flow.
  *
- * Default playable world is the Phase 1.5 university floor prototype.
+ * Default playable world is the Phase 1.6 university floor prototype.
  */
 export class Game {
   private readonly canvas: HTMLCanvasElement
@@ -102,6 +102,24 @@ export class Game {
           if (event.code === 'F4') {
             event.preventDefault()
             this.cycleLightingProfile()
+            return
+          }
+          // Cycle prologue → loop → dev staircase access.
+          if (event.code === 'F5') {
+            event.preventDefault()
+            this.cycleStairAccessMode()
+            return
+          }
+          // Teleport to Staircase A (arrival) vestibule.
+          if (event.code === 'F6') {
+            event.preventDefault()
+            this.devTeleportToStair('arrival')
+            return
+          }
+          // Teleport to Staircase B (descent) vestibule.
+          if (event.code === 'F7') {
+            event.preventDefault()
+            this.devTeleportToStair('descent')
           }
         }
       : null
@@ -210,12 +228,34 @@ export class Game {
     canvasSize: { width: number; height: number }
     playerLocked: boolean
     grounded: boolean
+    feet: { x: number; y: number; z: number }
+    activeWalkSurface: string | null
+    recoveryCount: number
+    lastRecovery: ReturnType<CollisionWorld['getLastRecoveryDiagnostic']>
+    worldMinY: number | null
+    lowestValidY: number | null
+    stairAccessMode: string | null
+    stairEndpoints: {
+      arrival: {
+        corridor: { x: number; y: number; z: number }
+        far: { x: number; y: number; z: number }
+        turn: { x: number; y: number; z: number } | null
+      }
+      descent: {
+        corridor: { x: number; y: number; z: number }
+        far: { x: number; y: number; z: number }
+        turn: { x: number; y: number; z: number } | null
+      }
+    } | null
     colliderCount: number
     entityCount: number
     doorCount: number
     collisionDebugVisible: boolean
     doorState: string | null
   } {
+    const feet = this.player.getCollider().getFeetPosition()
+    const toPlain = (v: { x: number; y: number; z: number } | null | undefined) =>
+      v ? { x: v.x, y: v.y, z: v.z } : null
     return {
       running: this.running,
       world: 'university-floor',
@@ -232,6 +272,27 @@ export class Game {
       },
       playerLocked: this.player.isLocked(),
       grounded: this.player.getCollider().grounded,
+      feet: { x: feet.x, y: feet.y, z: feet.z },
+      activeWalkSurface: this.collisionWorld.getActiveWalkSurfaceId(),
+      recoveryCount: this.collisionWorld.getRecoveryCount(),
+      lastRecovery: this.collisionWorld.getLastRecoveryDiagnostic(),
+      worldMinY: this.floor?.worldMinY ?? null,
+      lowestValidY: this.floor?.lowestValidY ?? null,
+      stairAccessMode: this.floor?.config.stairAccessMode ?? null,
+      stairEndpoints: this.floor
+        ? {
+            arrival: {
+              corridor: toPlain(this.floor.staircases.arrival.corridorSafe)!,
+              far: toPlain(this.floor.staircases.arrival.farSafe)!,
+              turn: toPlain(this.floor.staircases.arrival.turnSafe),
+            },
+            descent: {
+              corridor: toPlain(this.floor.staircases.descent.corridorSafe)!,
+              far: toPlain(this.floor.staircases.descent.farSafe)!,
+              turn: toPlain(this.floor.staircases.descent.turnSafe),
+            },
+          }
+        : null,
       colliderCount: this.collisionWorld.getColliderIds().length,
       entityCount: this.floor?.entities.size() ?? 0,
       doorCount: this.doorControllers.length,
@@ -261,6 +322,7 @@ export class Game {
     this.doorInteraction = new DoorInteraction(this.doorControllers, {
       interactDistance: floor.config.doorInteractDistance,
     })
+    this.syncArrivalFireDoorFromAccessMode()
 
     this.player.resetToSpawn(floor.spawnFeet)
     this.player.setLookOrientation(floor.spawnYawRadians)
@@ -276,6 +338,68 @@ export class Game {
     this.applyLightingPresentation()
     // eslint-disable-next-line no-console
     console.info(`[DEV] Lighting profile → ${next}`)
+  }
+
+  /** DEV-only: cycle staircase access modes (F5). */
+  private cycleStairAccessMode(): void {
+    if (!this.floor) {
+      return
+    }
+    const order = ['prologue', 'loop', 'dev'] as const
+    const current = this.floor.config.stairAccessMode
+    const next = order[(order.indexOf(current) + 1) % order.length]
+    this.floor.applyStairAccessMode(next)
+    this.syncArrivalFireDoorFromAccessMode()
+    // eslint-disable-next-line no-console
+    console.info(`[DEV] Stair access → ${next}`)
+  }
+
+  private syncArrivalFireDoorFromAccessMode(): void {
+    if (!this.floor) {
+      return
+    }
+    const mode = this.floor.config.stairAccessMode
+    const fireDoor = this.doorControllers.find(
+      (d) => d.build.entityId === 'staircase.arrival.firedoor',
+    )
+    if (!fireDoor) {
+      return
+    }
+    if (mode === 'prologue') {
+      fireDoor.setAccessMode('locked')
+      fireDoor.lock()
+      if (!fireDoor.isClosed()) {
+        fireDoor.slamClosed(this.player.getCollider())
+      }
+    } else {
+      fireDoor.setAccessMode('interactive')
+      fireDoor.unlock()
+    }
+  }
+
+  /** DEV-only: F6 / F7 inspect stair vestibules on valid walking surfaces. */
+  private devTeleportToStair(which: 'arrival' | 'descent'): void {
+    if (!this.floor) {
+      return
+    }
+    const stair = this.floor.staircases[which]
+    if (which === 'arrival') {
+      this.floor.applyStairAccessMode('dev')
+      this.syncArrivalFireDoorFromAccessMode()
+      const fireDoor = this.doorControllers.find(
+        (d) => d.build.entityId === 'staircase.arrival.firedoor',
+      )
+      fireDoor?.open(true)
+    }
+    this.player.teleportTo(stair.corridorSafe)
+    this.player.setLookOrientation(stair.entranceYaw)
+    const feet = this.player.getCollider().getFeetPosition()
+    // eslint-disable-next-line no-console
+    console.info(
+      `[DEV] Teleported to staircase ${which} feet=(${feet.x.toFixed(2)}, ${feet.y.toFixed(2)}, ${feet.z.toFixed(2)}) ` +
+        `grounded=${this.player.getCollider().grounded} recoveries=${this.collisionWorld.getRecoveryCount()} ` +
+        `worldMinY=${this.floor.worldMinY} lowestValid=${this.floor.lowestValidY}`,
+    )
   }
 
   private applyLightingPresentation(): void {

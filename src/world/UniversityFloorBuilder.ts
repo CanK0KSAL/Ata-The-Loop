@@ -25,13 +25,39 @@ import {
 } from './triggers/TriggerZone'
 import type { DoorBuild } from './architecture/DoorFactory'
 import type { CollisionWorld } from '../physics/CollisionWorld'
+import type { WalkSurface } from '../physics/WalkSurface'
 import type { DoorAccessMode } from './interaction/DoorController'
+import {
+  buildStaircase,
+  worldWalkSurfaceFromLocal,
+  type StaircaseBuild,
+} from './architecture/StaircaseBuilder'
+import type { StairAccessMode } from './architecture/StaircaseConfig'
 
 export interface FloorDoorSpec {
   build: DoorBuild
   access: DoorAccessMode
   locked?: boolean
   openAngle?: number
+}
+
+export interface StairConnectionInfo {
+  id: string
+  role: 'arrival' | 'descent'
+  build: StaircaseBuild
+  /** Corridor-connected landing (world). */
+  corridorSafe: Vector3
+  /** Far terminal landing (world). */
+  farSafe: Vector3
+  /** Turn-stub safe point (world), when present. */
+  turnSafe: Vector3 | null
+  /** Lower elevation landing (world). */
+  lowerSafe: Vector3
+  /** Upper elevation landing (world). */
+  upperSafe: Vector3
+  entranceYaw: number
+  lowestY: number
+  highestY: number
 }
 
 export interface UniversityFloorBuild {
@@ -42,11 +68,22 @@ export interface UniversityFloorBuild {
   lights: LightGroupRegistry
   triggers: TriggerZoneRegistry
   collisionMeshes: Object3D[]
+  walkSurfaces: WalkSurface[]
   doors: FloorDoorSpec[]
   startClassroom: ClassroomBuild
   corridor: CorridorBuild
+  staircases: {
+    arrival: StairConnectionInfo
+    descent: StairConnectionInfo
+  }
   spawnFeet: Vector3
   spawnYawRadians: number
+  /** Safe recovery feet if the player falls out of the world. */
+  recoveryFeet: Vector3
+  /** Feet Y below this triggers recovery. */
+  worldMinY: number
+  /** Lowest valid walking surface Y (before safety margin). */
+  lowestValidY: number
   /** Safe samples: spawn → classroom exit threshold (door open) → corridor → second room. */
   routeSamples: {
       toCorridor: Vector3[]
@@ -54,6 +91,10 @@ export interface UniversityFloorBuild {
       toSecondClassroom: Vector3[]
       /** Centreline samples expected clear of prop colliders. */
       corridorClearance: Vector3[]
+      stairArrivalAscent: Vector3[]
+      stairDescentAscent: Vector3[]
+      stairArrivalDescent: Vector3[]
+      stairDescentDescent: Vector3[]
     }
   stairAnchors: { id: string; position: Vector3 }[]
   /** Handles for anomaly-ready props (content / time APIs). */
@@ -67,14 +108,16 @@ export interface UniversityFloorBuild {
       setTime: (hours: number, minutes: number) => void
       getTime: () => { hours: number; minutes: number }
       restoreTime: () => void
+      getHandAnglesDegrees: () => { hour: number; minute: number }
     } | null
   }
+  applyStairAccessMode: (mode: StairAccessMode) => void
   dispose: () => void
 }
 
 /**
- * Assembles the Phase 1.5 prototype floor: start computer classroom,
- * L-shaped corridor, second lecture room, locked stubs, stair anchors.
+ * Assembles the university floor: start classroom, L-corridor, second room,
+ * opposite-end staircases (Phase 1.6).
  */
 export function buildUniversityFloor(
   overrides: Partial<FloorConfig> = {},
@@ -86,6 +129,7 @@ export function buildUniversityFloor(
   const lights = new LightGroupRegistry()
   const triggers = new TriggerZoneRegistry()
   const collisionMeshes: Object3D[] = []
+  const walkSurfaces: WalkSurface[] = []
   const doors: FloorDoorSpec[] = []
 
   const group = new Group()
@@ -180,7 +224,195 @@ export function buildUniversityFloor(
     })
   }
 
-  registerTriggers(triggers, config, plan, corridor, startClassroom, second)
+  const ewCenterZ = (plan.ewNorthZ + plan.ewSouthZ) / 2
+  const nsCenterX = (plan.nsWestX + plan.nsEastX) / 2
+
+  // --- Staircase A: arrival / return (west) — corridor at bottom, upper at +rise ---
+  const arrivalBuild = buildStaircase({
+    config: {
+      idPrefix: 'staircase.arrival',
+      role: 'arrival',
+      corridorAttach: 'corridor-at-bottom',
+      totalRise: config.floorToFloorRise,
+      wallThickness: config.wallThickness,
+      openingWidth: plan.stairOpeningWidth,
+      openingHeight: plan.stairOpeningHeight,
+      clearWidth: 1.8,
+    },
+    materials,
+    entities,
+    floorLabel: config.floorLabel,
+    includeFireDoor: true,
+    onLightCreated,
+  })
+  const arrivalYaw = -Math.PI / 2
+  arrivalBuild.group.position.set(plan.ewMinX, 0, ewCenterZ)
+  arrivalBuild.group.rotation.y = arrivalYaw
+  group.add(arrivalBuild.group)
+  collisionMeshes.push(...arrivalBuild.collisionMeshes)
+  for (const localSurface of arrivalBuild.walkSurfaces) {
+    walkSurfaces.push(
+      worldWalkSurfaceFromLocal(
+        localSurface,
+        arrivalBuild.group.position,
+        arrivalYaw,
+      ),
+    )
+  }
+
+  // --- Staircase B: descent / forward (south stub) — corridor at top, lower at −rise ---
+  const descentBuild = buildStaircase({
+    config: {
+      idPrefix: 'staircase.descent',
+      role: 'descent',
+      corridorAttach: 'corridor-at-top',
+      totalRise: config.floorToFloorRise,
+      wallThickness: config.wallThickness,
+      openingWidth: plan.stairOpeningWidth,
+      openingHeight: plan.stairOpeningHeight,
+      clearWidth: 1.8,
+    },
+    materials,
+    entities,
+    floorLabel: config.floorLabel,
+    includeFireDoor: false,
+    onLightCreated,
+  })
+  const descentYaw = 0
+  descentBuild.group.position.set(nsCenterX, 0, plan.nsSouthZ)
+  descentBuild.group.rotation.y = descentYaw
+  group.add(descentBuild.group)
+  collisionMeshes.push(...descentBuild.collisionMeshes)
+  for (const localSurface of descentBuild.walkSurfaces) {
+    walkSurfaces.push(
+      worldWalkSurfaceFromLocal(
+        localSurface,
+        descentBuild.group.position,
+        descentYaw,
+      ),
+    )
+  }
+
+  const toWorld = (stair: StaircaseBuild, local: Vector3, yaw: number): Vector3 => {
+    const cos = Math.cos(yaw)
+    const sin = Math.sin(yaw)
+    return new Vector3(
+      stair.group.position.x + local.x * cos + local.z * sin,
+      stair.group.position.y + local.y,
+      stair.group.position.z - local.x * sin + local.z * cos,
+    )
+  }
+
+  const arrivalCorridor = toWorld(
+    arrivalBuild,
+    arrivalBuild.corridorSafeLocal,
+    arrivalYaw,
+  )
+  const arrivalFar = toWorld(arrivalBuild, arrivalBuild.farSafeLocal, arrivalYaw)
+  const arrivalTurn = arrivalBuild.turnSafeLocal
+    ? toWorld(arrivalBuild, arrivalBuild.turnSafeLocal, arrivalYaw)
+    : null
+  const descentCorridor = toWorld(
+    descentBuild,
+    descentBuild.corridorSafeLocal,
+    descentYaw,
+  )
+  const descentFar = toWorld(descentBuild, descentBuild.farSafeLocal, descentYaw)
+  const descentTurn = descentBuild.turnSafeLocal
+    ? toWorld(descentBuild, descentBuild.turnSafeLocal, descentYaw)
+    : null
+
+  // Sync legacy corridor anchors to corridor-connected vestibules.
+  corridor.stairAnchors[0]!.position.copy(arrivalCorridor)
+  corridor.stairAnchors[1]!.position.copy(descentCorridor)
+  const westMarker = entities.get('floor.stair.west')
+  if (westMarker) {
+    westMarker.position.copy(arrivalCorridor)
+  }
+  const eastMarker = entities.get('floor.stair.east')
+  if (eastMarker) {
+    eastMarker.position.copy(descentCorridor)
+  }
+  if (!entities.has('floor.stair.arrival') && entities.has('floor.stair.west')) {
+    entities.registerAlias('floor.stair.arrival', 'floor.stair.west')
+  }
+  if (!entities.has('floor.stair.descent') && entities.has('floor.stair.east')) {
+    entities.registerAlias('floor.stair.descent', 'floor.stair.east')
+  }
+
+  for (const door of arrivalBuild.doors) {
+    doors.push({
+      build: door,
+      access: 'locked',
+      locked: true,
+      openAngle: Math.PI / 2,
+    })
+  }
+  for (const door of descentBuild.doors) {
+    doors.push({
+      build: door,
+      access: 'interactive',
+      locked: false,
+      openAngle: Math.PI / 2,
+    })
+  }
+
+  const staircases = {
+    arrival: {
+      id: 'floor.stair.arrival',
+      role: 'arrival' as const,
+      build: arrivalBuild,
+      corridorSafe: arrivalCorridor,
+      farSafe: arrivalFar,
+      turnSafe: arrivalTurn,
+      lowerSafe: arrivalCorridor,
+      upperSafe: arrivalFar,
+      entranceYaw: arrivalYaw,
+      lowestY: arrivalBuild.lowestLocalY,
+      highestY: arrivalBuild.highestLocalY,
+    },
+    descent: {
+      id: 'floor.stair.descent',
+      role: 'descent' as const,
+      build: descentBuild,
+      corridorSafe: descentCorridor,
+      farSafe: descentFar,
+      turnSafe: descentTurn,
+      lowerSafe: descentFar,
+      upperSafe: descentCorridor,
+      entranceYaw: descentYaw,
+      lowestY: descentBuild.lowestLocalY,
+      highestY: descentBuild.highestLocalY,
+    },
+  }
+
+  const lowestValidY = Math.min(
+    staircases.arrival.lowestY,
+    staircases.descent.lowestY,
+    0,
+  )
+  // Safety margin below the lowest valid landing — never inside a stair flight.
+  const worldMinY = lowestValidY - 1.5
+
+  const applyStairAccessMode = (mode: StairAccessMode): void => {
+    config.stairAccessMode = mode
+    // DoorController instances are owned by Game; store desired mode on door specs.
+    for (const spec of doors) {
+      if (spec.build.entityId === 'staircase.arrival.firedoor') {
+        if (mode === 'prologue') {
+          spec.access = 'locked'
+          spec.locked = true
+        } else {
+          spec.access = 'interactive'
+          spec.locked = false
+        }
+      }
+    }
+    group.userData.stairAccessMode = mode
+  }
+  applyStairAccessMode(config.stairAccessMode)
+
+  registerTriggers(triggers, config, plan, corridor, startClassroom, staircases)
 
   lights.setProfile(config.lightingProfile)
 
@@ -213,6 +445,20 @@ export function buildUniversityFloor(
     toSecond.push(world)
   }
 
+  const mapStairSamples = (
+    stair: StaircaseBuild,
+    yaw: number,
+    which: 'along' | 'ascent' | 'descent',
+  ): Vector3[] => {
+    const locals =
+      which === 'ascent'
+        ? stair.ascentSamples
+        : which === 'along'
+          ? stair.alongFlightSamples
+          : stair.descentSamples
+    return locals.map((local) => toWorld(stair, local, yaw))
+  }
+
   return {
     group,
     config,
@@ -221,18 +467,30 @@ export function buildUniversityFloor(
     lights,
     triggers,
     collisionMeshes,
+    walkSurfaces,
     doors,
     startClassroom,
     corridor,
+    staircases,
     spawnFeet,
     spawnYawRadians: startClassroom.spawnYawRadians,
+    recoveryFeet: spawnFeet.clone(),
+    worldMinY,
+    lowestValidY,
     routeSamples: {
       toCorridor: routeToCorridor,
       corridor: corridor.walkSamples.map((p) => p.clone()),
       toSecondClassroom: toSecond,
       corridorClearance: corridor.clearanceSamples.map((p) => p.clone()),
+      stairArrivalAscent: mapStairSamples(arrivalBuild, arrivalYaw, 'ascent'),
+      stairDescentAscent: mapStairSamples(descentBuild, descentYaw, 'ascent'),
+      stairArrivalDescent: mapStairSamples(arrivalBuild, arrivalYaw, 'descent'),
+      stairDescentDescent: mapStairSamples(descentBuild, descentYaw, 'descent'),
     },
-    stairAnchors: corridor.stairAnchors,
+    stairAnchors: [
+      { id: 'floor.stair.west', position: arrivalCorridor.clone() },
+      { id: 'floor.stair.east', position: descentCorridor.clone() },
+    ],
     propApis: {
       noticeboards: [
         corridor.group.userData.noticeboard01,
@@ -256,10 +514,15 @@ export function buildUniversityFloor(
             setTime: corridor.group.userData.clock01.setTime,
             getTime: corridor.group.userData.clock01.getTime,
             restoreTime: corridor.group.userData.clock01.restoreTime,
+            getHandAnglesDegrees:
+              corridor.group.userData.clock01.getHandAnglesDegrees,
           }
         : null,
     },
+    applyStairAccessMode,
     dispose: () => {
+      arrivalBuild.disposeShared?.()
+      descentBuild.disposeShared?.()
       entities.clear()
       lights.clear()
       triggers.clear()
@@ -282,6 +545,13 @@ export function registerUniversityFloorColliders(
     }
     ids.push(world.registerCollider(mesh, id))
   }
+  for (const surface of floor.walkSurfaces) {
+    if (!world.getWalkSurfaceIds().includes(surface.id)) {
+      world.registerWalkSurface(surface)
+    }
+  }
+  world.setWorldBounds({ minY: floor.worldMinY })
+  world.setRecoveryPosition(floor.recoveryFeet)
   floor.entities.bindCollisionWorld(world)
   return ids
 }
@@ -302,9 +572,11 @@ function registerTriggers(
   plan: ReturnType<typeof buildCorridorPlan>,
   corridor: CorridorBuild,
   start: ClassroomBuild,
-  second: { group: Group; config: { length: number; width: number; height: number } },
+  staircases: UniversityFloorBuild['staircases'],
 ): void {
   const halfL = start.config.length / 2
+  const arrival = staircases.arrival.corridorSafe
+  const descent = staircases.descent.corridorSafe
   const zones: TriggerZone[] = [
     {
       id: 'trigger.classroom.start.exit',
@@ -367,6 +639,42 @@ function registerTriggers(
       },
     },
     {
+      id: 'trigger.stair.arrival',
+      tags: ['progression', 'loop'],
+      bounds: {
+        minX: arrival.x - 1.2,
+        maxX: arrival.x + 1.2,
+        minY: 0,
+        maxY: 2.4,
+        minZ: arrival.z - 1.2,
+        maxZ: arrival.z + 1.2,
+      },
+    },
+    {
+      id: 'trigger.stair.return',
+      tags: ['progression', 'loop'],
+      bounds: {
+        minX: arrival.x - 1.0,
+        maxX: arrival.x + 1.0,
+        minY: 0,
+        maxY: 2.4,
+        minZ: arrival.z - 1.0,
+        maxZ: arrival.z + 1.0,
+      },
+    },
+    {
+      id: 'trigger.stair.forward',
+      tags: ['progression', 'loop'],
+      bounds: {
+        minX: descent.x - 1.2,
+        maxX: descent.x + 1.2,
+        minY: 0,
+        maxY: 2.4,
+        minZ: descent.z - 1.2,
+        maxZ: descent.z + 1.2,
+      },
+    },
+    {
       id: 'trigger.look.floor.sign',
       tags: ['look'],
       bounds: {
@@ -380,8 +688,6 @@ function registerTriggers(
     },
   ]
 
-  // Keep second room group referenced for future expansion without unused warnings.
-  void second
   void config
 
   for (const zone of zones) {

@@ -3,15 +3,18 @@ import {
   DEFAULT_CLASSROOM_CONFIG,
   type ClassroomConfig,
 } from './ClassroomConfig'
+import type { StairAccessMode } from './architecture/StaircaseConfig'
 
 /**
- * Configurable prototype university floor (Phase 1.5 / 1.5.1).
+ * Configurable prototype university floor (Phase 1.5 / 1.5.1 / 1.6).
  * Dimensions are metres.
  */
 export interface FloorConfig {
   floorLabel: string
   floorName: string
   ceilingHeight: number
+  /** Storey height used by staircases (floor slab to floor slab). */
+  floorToFloorRise: number
   wallThickness: number
   /** Clear interior corridor width (metres). Target 3.2–3.6. */
   corridorWidth: number
@@ -21,6 +24,13 @@ export interface FloorConfig {
   doorWidth: number
   doorHeight: number
   doorInteractDistance: number
+  /**
+   * Staircase entrance access:
+   * - prologue: arrival fire door locked; descent open (initial awakening)
+   * - loop: both stair routes available
+   * - dev: both unlocked for inspection
+   */
+  stairAccessMode: StairAccessMode
   startClassroom: Partial<ClassroomConfig>
   secondClassroom: Partial<ClassroomConfig>
 }
@@ -29,6 +39,7 @@ export const DEFAULT_FLOOR_CONFIG: Readonly<FloorConfig> = {
   floorLabel: '8',
   floorName: 'Floor 8',
   ceilingHeight: 3.1,
+  floorToFloorRise: 3.4,
   wallThickness: 0.18,
   corridorWidth: 3.4,
   targetCorridorWalkLength: 30,
@@ -36,6 +47,7 @@ export const DEFAULT_FLOOR_CONFIG: Readonly<FloorConfig> = {
   doorWidth: 1.0,
   doorHeight: 2.1,
   doorInteractDistance: 2.25,
+  stairAccessMode: 'prologue',
   startClassroom: {
     roomNumber: 'ATA-204',
     vestibuleDepth: 0,
@@ -85,7 +97,7 @@ export function mergeFloorConfig(
  * Layout (Phase 1.5.1):
  * - Long EW main hallway south of ATA-204
  * - One south-going quiet wing at the east end (LOS break)
- * - West stair approach + east/south stair approach
+ * - West stair (arrival / return) + south stair (descent / forward)
  * - ATA-206 on the south wall of the main hallway
  */
 export interface CorridorPlan {
@@ -99,6 +111,9 @@ export interface CorridorPlan {
   nsSouthZ: number
   westStairX: number
   eastStairZ: number
+  /** Clear width of staircase openings cut into terminal walls. */
+  stairOpeningWidth: number
+  stairOpeningHeight: number
   secondClassroomDoorX: number
   /** Named section ranges along the main EW centreline (for landmarks / tests). */
   sections: {
@@ -124,7 +139,8 @@ export function buildCorridorPlan(config: FloorConfig): CorridorPlan {
   const nsWestX = ewMaxX - cw
   const nsEastX = ewMaxX
   const nsNorthZ = ewSouthZ
-  const nsSouthZ = ewSouthZ + 10.5
+  // Short quiet-wing stub — stairs sit at the terminal, not down a long side passage.
+  const nsSouthZ = ewSouthZ + 4.0
 
   // Door must sit west of the NS wing so ATA-206 does not intersect it.
   // halfWidth≈3.2 → doorX + 3.2 < nsWestX (6.6).
@@ -141,6 +157,9 @@ export function buildCorridorPlan(config: FloorConfig): CorridorPlan {
     nsSouthZ,
     westStairX: ewMinX,
     eastStairZ: nsSouthZ,
+    // Match straight stair clear width (+ small frame allowance).
+    stairOpeningWidth: 1.9,
+    stairOpeningHeight: 2.4,
     secondClassroomDoorX,
     sections: {
       waitingMinX: -11.5,

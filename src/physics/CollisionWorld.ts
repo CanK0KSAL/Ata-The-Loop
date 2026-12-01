@@ -18,6 +18,10 @@ import {
   type Aabb,
 } from './collisionMath'
 import type { PlayerCollider } from './PlayerCollider'
+import {
+  sampleNearestWalkHeight,
+  type WalkSurface,
+} from './WalkSurface'
 
 export interface CollisionHit {
   normal: Vector3
@@ -30,6 +34,8 @@ export interface MovePlayerResult {
   grounded: boolean
   hitWall: boolean
   substeps: number
+  /** True when the player was recovered after falling below world bounds. */
+  recoveredFromFall?: boolean
 }
 
 export interface CollisionWorldOptions {
@@ -39,6 +45,27 @@ export interface CollisionWorldOptions {
   resolvePasses?: number
   /** Max ledge height the capsule may automatically step onto (metres). */
   stepHeight?: number
+  /**
+   * Vertical snap tolerance onto walk surfaces (stairs / ramps).
+   * Player sticks when within this band of the sampled height.
+   */
+  walkSurfaceSnapUp?: number
+  walkSurfaceSnapDown?: number
+}
+
+export interface WorldBoundsConfig {
+  /** Feet Y below this triggers defensive recovery. */
+  minY: number
+}
+
+export interface RecoveryDiagnostic {
+  reason: string
+  feetBefore: { x: number; y: number; z: number }
+  grounded: boolean
+  activeWalkSurfaceId: string | null
+  recoveryDestination: { x: number; y: number; z: number } | null
+  recoveryCount: number
+  worldMinY: number | null
 }
 
 interface ColliderEntry {
@@ -54,18 +81,30 @@ interface ColliderEntry {
  * for reliable wall/floor resting contact on axis-aligned level geometry.
  * Player body still uses Three.js `Capsule`.
  *
+ * Walk surfaces (stair ramps) provide continuous ground height without a
+ * single blocking AABB that would seal the whole stair volume.
+ *
  * Register meshes once (or mark dirty when doors move). Bounds are refreshed
  * lazily — never rebuilt every frame.
  */
 export class CollisionWorld {
   private readonly colliders = new Map<string, ColliderEntry>()
+  private readonly walkSurfaces = new Map<string, WalkSurface>()
   private readonly options: Required<CollisionWorldOptions>
   private dirty = true
   private nextId = 1
+  private worldBounds: WorldBoundsConfig | null = null
+  private recoveryFeet: Vector3 | null = null
+  private recoveryCount = 0
+  private lastActiveWalkSurfaceId: string | null = null
+  private lastRecoveryDiagnostic: RecoveryDiagnostic | null = null
 
   private readonly scratchOffset = new Vector3()
   private readonly scratchNormal = new Vector3()
+  private readonly scratchVelocity = new Vector3()
   private readonly worldBox = new Box3()
+  private readonly scratchFeet = new Vector3()
+  private readonly scratchPredictFeet = new Vector3()
 
   constructor(options: CollisionWorldOptions = {}) {
     this.options = {
@@ -74,6 +113,8 @@ export class CollisionWorld {
       contactEpsilon: options.contactEpsilon ?? DEFAULT_CONTACT_EPSILON,
       resolvePasses: options.resolvePasses ?? 4,
       stepHeight: options.stepHeight ?? 0.35,
+      walkSurfaceSnapUp: options.walkSurfaceSnapUp ?? 0.42,
+      walkSurfaceSnapDown: options.walkSurfaceSnapDown ?? 0.45,
     }
   }
 
@@ -115,7 +156,104 @@ export class CollisionWorld {
 
   clear(): void {
     this.colliders.clear()
+    this.walkSurfaces.clear()
+    this.recoveryCount = 0
+    this.lastActiveWalkSurfaceId = null
     this.dirty = true
+  }
+
+  /** Register a continuous walkable height field (stair flights, etc.). */
+  registerWalkSurface(surface: WalkSurface): void {
+    if (this.walkSurfaces.has(surface.id)) {
+      throw new Error(`Walk surface id already registered: ${surface.id}`)
+    }
+    this.walkSurfaces.set(surface.id, surface)
+  }
+
+  removeWalkSurface(id: string): boolean {
+    return this.walkSurfaces.delete(id)
+  }
+
+  getWalkSurfaceIds(): string[] {
+    return [...this.walkSurfaces.keys()]
+  }
+
+  /**
+   * Sample walk height nearest to `preferY` (defaults to +∞ for legacy “highest”).
+   */
+  sampleWalkHeight(x: number, z: number, preferY = Number.POSITIVE_INFINITY): number | null {
+    return sampleNearestWalkHeight(this.walkSurfaces.values(), x, z, preferY)
+  }
+
+  getActiveWalkSurfaceId(): string | null {
+    return this.lastActiveWalkSurfaceId
+  }
+
+  getRecoveryCount(): number {
+    return this.recoveryCount
+  }
+
+  getLastRecoveryDiagnostic(): RecoveryDiagnostic | null {
+    return this.lastRecoveryDiagnostic
+      ? { ...this.lastRecoveryDiagnostic, feetBefore: { ...this.lastRecoveryDiagnostic.feetBefore } }
+      : null
+  }
+
+  resetRecoveryCount(): void {
+    this.recoveryCount = 0
+  }
+
+  /**
+   * Nearby collider ids whose AABBs overlap an expanded query box around a point.
+   * Useful for route-test failure diagnostics.
+   */
+  findNearbyColliderIds(
+    point: Vector3,
+    radius = 0.8,
+    maxResults = 8,
+  ): string[] {
+    this.ensureSynced()
+    const hits: Array<{ id: string; dist: number }> = []
+    for (const entry of this.colliders.values()) {
+      const cx = (entry.aabb.minX + entry.aabb.maxX) * 0.5
+      const cy = (entry.aabb.minY + entry.aabb.maxY) * 0.5
+      const cz = (entry.aabb.minZ + entry.aabb.maxZ) * 0.5
+      const dx = Math.max(entry.aabb.minX - point.x, 0, point.x - entry.aabb.maxX)
+      const dy = Math.max(entry.aabb.minY - point.y, 0, point.y - entry.aabb.maxY)
+      const dz = Math.max(entry.aabb.minZ - point.z, 0, point.z - entry.aabb.maxZ)
+      const dist = Math.hypot(dx, dy, dz)
+      if (dist <= radius) {
+        hits.push({ id: entry.id, dist })
+      } else {
+        // Also accept centre proximity for thin walls.
+        const centreDist = Math.hypot(cx - point.x, cy - point.y, cz - point.z)
+        if (centreDist <= radius * 2.5) {
+          hits.push({ id: entry.id, dist: centreDist })
+        }
+      }
+    }
+    hits.sort((a, b) => a.dist - b.dist)
+    return hits.slice(0, maxResults).map((h) => h.id)
+  }
+
+  /**
+   * Defensive out-of-world recovery. If feet drop below `minY`, teleport to the
+   * recovery position. This is a safety net — missing geometry should still be fixed.
+   */
+  setWorldBounds(bounds: WorldBoundsConfig | null): void {
+    this.worldBounds = bounds
+  }
+
+  getWorldBounds(): WorldBoundsConfig | null {
+    return this.worldBounds ? { ...this.worldBounds } : null
+  }
+
+  setRecoveryPosition(feet: Vector3 | null): void {
+    this.recoveryFeet = feet ? feet.clone() : null
+  }
+
+  getRecoveryPosition(): Vector3 | null {
+    return this.recoveryFeet?.clone() ?? null
   }
 
   getColliderIds(): string[] {
@@ -172,6 +310,8 @@ export class CollisionWorld {
       const horizontalX = velocity.x * subDt
       const horizontalZ = velocity.z * subDt
       const verticalY = velocity.y * subDt
+      // Preserve intended planar speed before collision resolution mutates velocity.
+      const intendedHorizSpeed = Math.hypot(velocity.x, velocity.z)
 
       // Vertical first keeps floor contact predictable.
       if (verticalY !== 0) {
@@ -187,6 +327,16 @@ export class CollisionWorld {
         const beforeY = player.capsule.start.y
         const beforeZ = player.capsule.start.z
         const beforeEndY = player.capsule.end.y
+        const beforeFeetY = player.getFeetPosition(this.scratchFeet).y
+
+        // Walk-surface-aware elevation: raise/lower onto the continuous profile
+        // before treating a connected landing AABB lip as a horizontal blocker.
+        this.prepareWalkSurfaceElevation(
+          player,
+          horizontalX,
+          horizontalZ,
+          beforeFeetY,
+        )
 
         player.translate(this.scratchOffset.set(horizontalX, 0, horizontalZ))
         let blocked = false
@@ -199,17 +349,24 @@ export class CollisionWorld {
           }
         })
 
-        // Small ledge step-up for platforms / future stair treads.
+        // Small ledge step-up for platforms / discrete treads.
+        // Use intended horizontal speed — not the post-resolve (possibly zeroed) velocity.
         if (
           blocked &&
-          player.grounded &&
+          (player.grounded || grounded) &&
           this.options.stepHeight > 0 &&
-          Math.hypot(velocity.x, velocity.z) > 0.05
+          intendedHorizSpeed > 0.05
         ) {
           player.capsule.start.set(beforeX, beforeY, beforeZ)
           player.capsule.end.set(beforeX, beforeEndY, beforeZ)
 
           player.translate(this.scratchOffset.set(0, this.options.stepHeight, 0))
+          this.prepareWalkSurfaceElevation(
+            player,
+            horizontalX,
+            horizontalZ,
+            beforeFeetY + this.options.stepHeight,
+          )
           player.translate(this.scratchOffset.set(horizontalX, 0, horizontalZ))
 
           let stepFailed = false
@@ -222,6 +379,12 @@ export class CollisionWorld {
           if (stepFailed) {
             player.capsule.start.set(beforeX, beforeY, beforeZ)
             player.capsule.end.set(beforeX, beforeEndY, beforeZ)
+            this.prepareWalkSurfaceElevation(
+              player,
+              horizontalX,
+              horizontalZ,
+              beforeFeetY,
+            )
             player.translate(this.scratchOffset.set(horizontalX, 0, horizontalZ))
             this.resolvePasses(player, velocity, (g, w) => {
               if (g) grounded = true
@@ -238,6 +401,10 @@ export class CollisionWorld {
           if (w) hitWall = true
         })
       }
+
+      if (this.applyWalkSurface(player, velocity)) {
+        grounded = true
+      }
     }
 
     player.grounded = grounded
@@ -245,7 +412,12 @@ export class CollisionWorld {
       velocity.y = 0
     }
 
-    return { grounded, hitWall, substeps: steps }
+    const recoveredFromFall = this.recoverIfBelowWorld(player, velocity)
+    if (recoveredFromFall) {
+      grounded = player.grounded
+    }
+
+    return { grounded, hitWall, substeps: steps, recoveredFromFall }
   }
 
   /**
@@ -366,6 +538,16 @@ export class CollisionWorld {
     this.ensureSynced()
     player.grounded = false
 
+    const feet = player.getFeetPosition(this.scratchFeet)
+    const surfaceY = this.sampleWalkHeight(feet.x, feet.z, feet.y)
+    if (surfaceY !== null && Math.abs(surfaceY - feet.y) < 1.2) {
+      player.setFeetPosition(feet.x, surfaceY, feet.z)
+      player.grounded = true
+      this.scratchVelocity.set(0, 0, 0)
+      this.resolvePasses(player, this.scratchVelocity, () => undefined)
+      return
+    }
+
     for (let i = 0; i < 10; i += 1) {
       const hit = this.resolveCapsule(player.capsule)
       if (!hit) {
@@ -382,6 +564,188 @@ export class CollisionWorld {
         player.grounded = true
       }
     }
+  }
+
+  /**
+   * Before horizontal AABB resolution, align feet with a reachable walk surface
+   * under the predicted XZ so landing lips do not block continuous stair travel.
+   */
+  private prepareWalkSurfaceElevation(
+    player: PlayerCollider,
+    horizontalX: number,
+    horizontalZ: number,
+    preferY: number,
+  ): void {
+    if (this.walkSurfaces.size === 0) {
+      return
+    }
+
+    const feet = player.getFeetPosition(this.scratchPredictFeet)
+    // Look ahead by the step plus a fraction of the capsule radius so landing
+    // seams are detected before the AABB lip is reached.
+    const lead = player.radius * 0.55
+    const horiz = Math.hypot(horizontalX, horizontalZ)
+    const leadX = horiz > 1e-8 ? (horizontalX / horiz) * lead : 0
+    const leadZ = horiz > 1e-8 ? (horizontalZ / horiz) * lead : 0
+    const predictX = feet.x + horizontalX + leadX
+    const predictZ = feet.z + horizontalZ + leadZ
+
+    const sampled = this.pickWalkSurface(predictX, predictZ, preferY)
+    if (!sampled) {
+      return
+    }
+
+    const dy = sampled.y - preferY
+    const maxUp = Math.max(this.options.walkSurfaceSnapUp, this.options.stepHeight)
+    const maxDown = this.options.walkSurfaceSnapDown
+    if (dy > maxUp || dy < -maxDown) {
+      return
+    }
+
+    // Only pre-adjust when the change is meaningful (landing / ramp seam).
+    if (Math.abs(dy) < 0.002) {
+      return
+    }
+
+    player.setFeetPosition(feet.x, sampled.y, feet.z)
+  }
+
+  private pickWalkSurface(
+    x: number,
+    z: number,
+    preferY: number,
+  ): { id: string; y: number } | null {
+    let bestId: string | null = null
+    let bestY: number | null = null
+    let bestDist = Infinity
+
+    // Prefer staying on the active surface when it still supports this XZ.
+    if (this.lastActiveWalkSurfaceId) {
+      const active = this.walkSurfaces.get(this.lastActiveWalkSurfaceId)
+      const y = active?.sampleHeight(x, z) ?? null
+      if (y !== null) {
+        const dist = Math.abs(y - preferY)
+        if (
+          dist <= Math.max(this.options.walkSurfaceSnapUp, this.options.walkSurfaceSnapDown) + 0.05
+        ) {
+          bestId = this.lastActiveWalkSurfaceId
+          bestY = y
+          bestDist = dist
+        }
+      }
+    }
+
+    for (const surface of this.walkSurfaces.values()) {
+      const y = surface.sampleHeight(x, z)
+      if (y === null) {
+        continue
+      }
+      const dist = Math.abs(y - preferY)
+      if (dist < bestDist) {
+        bestDist = dist
+        bestY = y
+        bestId = surface.id
+      }
+    }
+
+    if (bestId === null || bestY === null) {
+      return null
+    }
+    return { id: bestId, y: bestY }
+  }
+
+  /**
+   * Snap the capsule onto a registered walk surface when close enough.
+   * Returns true when the player remains supported after collision correction.
+   */
+  private applyWalkSurface(player: PlayerCollider, velocity: Vector3): boolean {
+    if (this.walkSurfaces.size === 0) {
+      this.lastActiveWalkSurfaceId = null
+      return false
+    }
+
+    const feet = player.getFeetPosition(this.scratchFeet)
+    const picked = this.pickWalkSurface(feet.x, feet.z, feet.y)
+    if (!picked) {
+      this.lastActiveWalkSurfaceId = null
+      return false
+    }
+
+    const dy = picked.y - feet.y
+    if (dy > this.options.walkSurfaceSnapUp || dy < -this.options.walkSurfaceSnapDown) {
+      this.lastActiveWalkSurfaceId = null
+      return false
+    }
+
+    player.setFeetPosition(feet.x, picked.y, feet.z)
+    // Clear residual penetrations against adjacent rail / wall AABBs.
+    this.resolvePasses(player, velocity, () => undefined)
+
+    // Re-validate support after collision correction — do not claim grounded
+    // solely because a pre-resolve sample existed.
+    const after = player.getFeetPosition(this.scratchFeet)
+    const confirmed = this.pickWalkSurface(after.x, after.z, after.y)
+    if (!confirmed) {
+      this.lastActiveWalkSurfaceId = null
+      return false
+    }
+    const confirmDy = confirmed.y - after.y
+    if (
+      confirmDy > this.options.walkSurfaceSnapUp ||
+      confirmDy < -this.options.walkSurfaceSnapDown
+    ) {
+      this.lastActiveWalkSurfaceId = null
+      return false
+    }
+
+    if (Math.abs(confirmDy) > 0.001) {
+      player.setFeetPosition(after.x, confirmed.y, after.z)
+    }
+
+    this.lastActiveWalkSurfaceId = confirmed.id
+    if (velocity.y < 0) {
+      velocity.y = 0
+    }
+    player.grounded = true
+    return true
+  }
+
+  private recoverIfBelowWorld(
+    player: PlayerCollider,
+    velocity: Vector3,
+  ): boolean {
+    if (!this.worldBounds || !this.recoveryFeet) {
+      return false
+    }
+
+    const feet = player.getFeetPosition(this.scratchFeet)
+    if (feet.y >= this.worldBounds.minY) {
+      return false
+    }
+
+    const dest = this.recoveryFeet
+    this.lastRecoveryDiagnostic = {
+      reason: 'below-world-bounds',
+      feetBefore: { x: feet.x, y: feet.y, z: feet.z },
+      grounded: player.grounded,
+      activeWalkSurfaceId: this.lastActiveWalkSurfaceId,
+      recoveryDestination: { x: dest.x, y: dest.y, z: dest.z },
+      recoveryCount: this.recoveryCount + 1,
+      worldMinY: this.worldBounds.minY,
+    }
+
+    this.recoveryCount += 1
+    // DEV diagnostics — never use recovery as a loop mechanic.
+    // eslint-disable-next-line no-console
+    console.warn(
+      `[recovery] #${this.recoveryCount} feet=(${feet.x.toFixed(2)}, ${feet.y.toFixed(2)}, ${feet.z.toFixed(2)}) ` +
+        `minY=${this.worldBounds.minY} surface=${this.lastActiveWalkSurfaceId ?? 'none'} ` +
+        `grounded=${player.grounded} dest=(${dest.x.toFixed(2)}, ${dest.y.toFixed(2)}, ${dest.z.toFixed(2)}) ` +
+        `reason=below-world-bounds`,
+    )
+
+    this.resetPlayerToSpawn(player, this.recoveryFeet, velocity)
+    return true
   }
 
   private resolvePasses(

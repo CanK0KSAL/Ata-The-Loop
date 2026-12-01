@@ -7,6 +7,7 @@ Phase 1.3 introduces a reusable static collision world for ATA: The Loop.
 | Piece | Role |
 | --- | --- |
 | `CollisionWorld` | Registers meshes, syncs world AABBs when dirty, resolves capsule movement |
+| `WalkSurface` | Continuous height fields for stair flights / ramps |
 | `PlayerCollider` | Physical Three.js `Capsule` body (independent from camera head bob) |
 | `collisionMath` | Substeps, ground normals, velocity sliding, capsule–AABB tests |
 | `CollisionDebug` | DEV-only F3 wireframe overlays |
@@ -17,9 +18,14 @@ Three.js `Capsule` + `Octree` triangle queries were evaluated. Resting contact a
 
 - Player body: Three.js `Capsule`
 - World solids: world-space AABBs derived from registered meshes
-- Response: penetration resolution + velocity sliding + fixed substeps
+- Stair flights **and stair landings**: **walk surfaces** (height sampling) — not thick floor AABBs that create vertical lips at seams
+- Response: predict walk height before horizontal resolve, then penetration resolution + velocity sliding + fixed substeps + walk-surface snap
+- Landing transitions: `prepareWalkSurfaceElevation` raises/lowers the capsule onto a reachable connected surface before AABB lips are treated as walls
+- Step-up uses the **intended** horizontal speed (not the post-resolve zeroed velocity)
+- `applyWalkSurface` re-validates support after collision correction before reporting grounded
+- Recovery diagnostics: `getLastRecoveryDiagnostic()` (never treat recovery as successful traversal)
 
-This stays engine-light (no external physics library) and fits corridors, classrooms, furniture boxes, and future door AABBs. Irregular meshes can still be registered; their bounds are conservative AABBs.
+This stays engine-light (no external physics library) and fits corridors, classrooms, furniture boxes, doors, and stairwells. Irregular meshes can still be registered; their bounds are conservative AABBs.
 
 ## Player body
 
@@ -74,6 +80,25 @@ collisionWorld.teleportPlayer(playerCollider, feetPosition, velocity, {
 ```
 
 `teleportPlayer` is the hook future loop transitions should use. It can preserve camera look (handled by `PlayerController`) while resetting velocity and settling onto the floor.
+
+### Walk surfaces (Phase 1.6)
+
+```ts
+collisionWorld.registerWalkSurface(surface)
+collisionWorld.sampleWalkHeight(x, z)
+```
+
+Each frame substep, if the player’s XZ lies on a surface and feet are within snap tolerance, feet Y is set to the sampled height and the body is marked grounded. Visible stair treads may remain individual meshes.
+
+### Out-of-world recovery
+
+```ts
+collisionWorld.setWorldBounds({ minY: lowestValidY - 1.5 }) // ≈ −4.9 after 1.6.1
+collisionWorld.setRecoveryPosition(spawnFeet)
+```
+
+`minY` must sit **below** the lowest valid stair landing (descent far landing ≈ −3.4).  
+If feet drop below `minY`, `movePlayer` resets to the recovery position and increments a DEV-visible counter. Fix missing geometry first; this is only a safety net — never the loop mechanic.
 
 ## Debug
 

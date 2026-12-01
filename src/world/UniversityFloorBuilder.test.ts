@@ -12,6 +12,7 @@ import {
 } from './FloorConfig'
 import { CollisionWorld } from '../physics/CollisionWorld'
 import { PlayerCollider } from '../physics/PlayerCollider'
+import { traverseRoute } from '../physics/locomotionHarness'
 import { DoorController } from './interaction/DoorController'
 import { LIGHTING_PROFILES } from './lighting/LightingProfiles'
 
@@ -74,6 +75,8 @@ describe('UniversityFloorBuilder', () => {
     expect(groups).toContain('light.corridor.secondary')
     expect(groups).toContain('light.classroom.start')
     expect(groups).toContain('light.classroom.second')
+    expect(groups).toContain('light.stair')
+    expect(groups).toContain('light.stair.secondary')
 
     expect(floor.lights.getProfile().id).toBe('NORMAL')
     const normalCorridor = floor.lights.getLightsInGroup('light.corridor')[0]!.intensity
@@ -109,6 +112,22 @@ describe('UniversityFloorBuilder', () => {
       expect(anchor.position.length()).toBeGreaterThan(1)
       expect(floor.entities.has(anchor.id)).toBe(true)
     }
+    expect(floor.entities.has('floor.stair.arrival')).toBe(true)
+    expect(floor.entities.has('floor.stair.descent')).toBe(true)
+    expect(floor.staircases.arrival.corridorSafe.x).toBeLessThan(-10)
+    expect(floor.staircases.descent.corridorSafe.z).toBeGreaterThan(8)
+    expect(floor.staircases.arrival.farSafe.y).toBeCloseTo(3.4, 1)
+    expect(floor.staircases.descent.farSafe.y).toBeCloseTo(-3.4, 1)
+    expect(floor.lowestValidY).toBeCloseTo(-3.4, 1)
+    expect(floor.worldMinY).toBeLessThan(floor.lowestValidY - 1)
+    // Opposite ends of the corridor route.
+    const dx =
+      floor.staircases.arrival.corridorSafe.x -
+      floor.staircases.descent.corridorSafe.x
+    const dz =
+      floor.staircases.arrival.corridorSafe.z -
+      floor.staircases.descent.corridorSafe.z
+    expect(Math.hypot(dx, dz)).toBeGreaterThan(18)
     floor.dispose()
   })
 
@@ -399,12 +418,11 @@ describe('UniversityFloorBuilder', () => {
       floor.corridor.openings.secondClassroomDoor.z) / 2
 
     const floorSign = floor.entities.require('floor.sign.main')
-    floorSign.getWorldPosition(new Vector3())
     const floorPos = new Vector3()
     floorSign.getWorldPosition(floorPos)
-    // Must sit near the west wall, not in the hallway middle.
-    expect(floorPos.x).toBeLessThan(floor.corridor.stairAnchors[0].position.x + 0.5)
-    expect(Math.abs(floorPos.z - planZ)).toBeLessThan(2.5)
+    // Near the west stair approach on the south wall — not hallway centre.
+    expect(floorPos.x).toBeLessThan(-10)
+    expect(Math.abs(floorPos.z - planZ)).toBeLessThan(3.5)
 
     const exitSign = floor.entities.require('corridor.sign.exit.west')
     const exitPos = new Vector3()
@@ -418,6 +436,366 @@ describe('UniversityFloorBuilder', () => {
       Math.abs(ataPos.x - floor.corridor.openings.secondClassroomDoor.x),
     ).toBeGreaterThan(0.5)
 
+    floor.dispose()
+  })
+
+  it('locks the arrival fire door in prologue and unlocks in loop/dev', () => {
+    const floor = buildUniversityFloor({ stairAccessMode: 'prologue' })
+    const world = new CollisionWorld()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+
+    const fireSpec = floor.doors.find(
+      (d) => d.build.entityId === 'staircase.arrival.firedoor',
+    )!
+    expect(fireSpec.locked).toBe(true)
+    const fireDoor = new DoorController(fireSpec.build, world, {
+      access: fireSpec.access,
+      locked: fireSpec.locked,
+      openAngle: fireSpec.openAngle,
+    })
+    expect(fireDoor.isLocked()).toBe(true)
+    expect(fireDoor.canPlayerOperate()).toBe(false)
+
+    floor.applyStairAccessMode('dev')
+    expect(
+      floor.doors.find((d) => d.build.entityId === 'staircase.arrival.firedoor')
+        ?.locked,
+    ).toBe(false)
+
+    floor.dispose()
+  })
+
+  it('registers the EW east terminal wall (void seal)', () => {
+    const floor = buildUniversityFloor()
+    expect(floor.entities.has('corridor.wall.ew.east')).toBe(true)
+    const plan = buildCorridorPlan(floor.config)
+    const wall = floor.entities.require('corridor.wall.ew.east')
+    const pos = new Vector3()
+    wall.getWorldPosition(pos)
+    expect(pos.x).toBeGreaterThan(plan.ewMaxX)
+    expect(pos.z).toBeCloseTo((plan.ewNorthZ + plan.ewSouthZ) / 2, 1)
+    floor.dispose()
+  })
+
+  it('ROUTE 1: staircase B full round trip with turn stub (real locomotion)', () => {
+    const floor = buildUniversityFloor({ stairAccessMode: 'dev' })
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    const velocity = new Vector3()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+    world.resetRecoveryCount()
+
+    const stair = floor.staircases.descent
+    expect(stair.turnSafe).not.toBeNull()
+    expect(stair.build.treadMeshes).toHaveLength(20)
+
+    const approach = stair.corridorSafe.clone()
+    approach.z -= 1.2
+
+    const flight = floor.routeSamples.stairDescentDescent
+    const q1 = flight[Math.floor(flight.length * 0.25)]!
+    const mid = flight[Math.floor(flight.length * 0.5)]!
+    const q3 = flight[Math.floor(flight.length * 0.75)]!
+
+    const result = traverseRoute(player, world, velocity, {
+      routeName: 'ROUTE1-stair-B-roundtrip',
+      initialSpawn: approach,
+      waypoints: [
+        stair.corridorSafe.clone(),
+        q1.clone(),
+        mid.clone(),
+        q3.clone(),
+        stair.farSafe.clone(),
+        stair.turnSafe!.clone(),
+        stair.farSafe.clone(),
+        mid.clone(),
+        stair.corridorSafe.clone(),
+      ],
+      maxSecondsPerWaypoint: 18,
+      horizontalTolerance: 0.25,
+      verticalTolerance: 0.2,
+    })
+
+    expect(result.failureMessage ?? 'ok').toBe('ok')
+    expect(result.success).toBe(true)
+    expect(result.waypointsReached).toBe(result.waypointsTotal)
+    expect(result.recoveryCount).toBe(0)
+    expect(result.usedIntermediateTeleport).toBe(false)
+    expect(result.usedActualLocomotion).toBe(true)
+    expect(result.minFeetY).toBeLessThan(-3.0)
+    expect(result.final.y).toBeGreaterThan(-0.35)
+
+    floor.dispose()
+  })
+
+  it('ROUTE 2: staircase A full round trip through open fire door', () => {
+    const floor = buildUniversityFloor({ stairAccessMode: 'dev' })
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    const velocity = new Vector3()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+    world.resetRecoveryCount()
+
+    const fireSpec = floor.doors.find(
+      (d) => d.build.entityId === 'staircase.arrival.firedoor',
+    )!
+    const fireDoor = new DoorController(fireSpec.build, world, {
+      access: 'interactive',
+      locked: false,
+      openAngle: fireSpec.openAngle,
+    })
+
+    const stair = floor.staircases.arrival
+    const along = floor.routeSamples.stairArrivalDescent
+    const mid = along[Math.floor(along.length * 0.5)]!
+    const corridorApproach = stair.corridorSafe.clone()
+    // Step slightly into the main corridor past the fire-door threshold.
+    corridorApproach.x += 1.1
+
+    const result = traverseRoute(player, world, velocity, {
+      routeName: 'ROUTE2-stair-A-roundtrip',
+      initialSpawn: stair.farSafe.clone(),
+      afterSpawn: () => {
+        fireDoor.open(true)
+      },
+      waypoints: [
+        mid.clone(),
+        stair.corridorSafe.clone(),
+        corridorApproach,
+        stair.corridorSafe.clone(),
+        mid.clone(),
+        stair.farSafe.clone(),
+        ...(stair.turnSafe ? [stair.turnSafe.clone()] : []),
+      ],
+      maxSecondsPerWaypoint: 20,
+      horizontalTolerance: 0.25,
+      verticalTolerance: 0.22,
+    })
+
+    expect(result.failureMessage ?? 'ok').toBe('ok')
+    expect(result.success).toBe(true)
+    expect(result.recoveryCount).toBe(0)
+    expect(result.usedIntermediateTeleport).toBe(false)
+    expect(result.maxFeetY).toBeGreaterThan(3.0)
+    expect(result.final.y).toBeGreaterThan(3.0)
+
+    floor.dispose()
+  })
+
+  it('ROUTE 3: full university navigation spawn → corridor → B → return', () => {
+    const floor = buildUniversityFloor({ stairAccessMode: 'dev' })
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    const velocity = new Vector3()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+    world.resetRecoveryCount()
+
+    const doors = floor.doors.map(
+      (spec) =>
+        new DoorController(spec.build, world, {
+          access: spec.access,
+          locked: spec.locked,
+          openAngle: spec.openAngle,
+        }),
+    )
+    const classroomDoor = doors.find(
+      (d) => d.build.entityId === 'classroom.door.main',
+    )!
+
+    const corridorSamples = floor.routeSamples.corridor
+    const midCorridor =
+      corridorSamples[Math.floor(corridorSamples.length * 0.45)] ??
+      corridorSamples[0]!
+    const stair = floor.staircases.descent
+    const flightMid =
+      floor.routeSamples.stairDescentDescent[
+        Math.floor(floor.routeSamples.stairDescentDescent.length * 0.5)
+      ]!
+
+    const result = traverseRoute(player, world, velocity, {
+      routeName: 'ROUTE3-university-nav',
+      initialSpawn: floor.spawnFeet.clone(),
+      afterSpawn: () => {
+        classroomDoor.open(true)
+      },
+      waypoints: [
+        ...floor.routeSamples.toCorridor.slice(1),
+        midCorridor.clone(),
+        stair.corridorSafe.clone(),
+        flightMid.clone(),
+        stair.farSafe.clone(),
+        flightMid.clone(),
+        stair.corridorSafe.clone(),
+      ],
+      maxSecondsPerWaypoint: 22,
+      horizontalTolerance: 0.28,
+      verticalTolerance: 0.22,
+    })
+
+    expect(result.failureMessage ?? 'ok').toBe('ok')
+    expect(result.success).toBe(true)
+    expect(result.recoveryCount).toBe(0)
+    expect(result.usedIntermediateTeleport).toBe(false)
+    expect(result.minFeetY).toBeLessThan(-3.0)
+
+    floor.dispose()
+  })
+
+  it('ROUTE 4: EW east terminal wall blocks movement with zero recovery', () => {
+    const floor = buildUniversityFloor()
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    const velocity = new Vector3()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+    world.resetRecoveryCount()
+
+    const plan = buildCorridorPlan(floor.config)
+    const spawn = new Vector3(
+      plan.ewMaxX - 1.6,
+      0,
+      (plan.ewNorthZ + plan.ewSouthZ) / 2,
+    )
+    expect(world.isPositionSafe(player, spawn)).toBe(true)
+
+    world.teleportPlayer(player, spawn, velocity)
+    // Walk directly toward the former void (+X).
+    for (let i = 0; i < 180; i += 1) {
+      velocity.set(2.4, 0, 0)
+      world.movePlayer(player, velocity, 1 / 60)
+    }
+    const feet = player.getFeetPosition()
+    expect(feet.x).toBeLessThan(plan.ewMaxX + 0.15)
+    expect(feet.y).toBeGreaterThan(-0.2)
+    expect(world.getRecoveryCount()).toBe(0)
+    // Standing contact may report ungrounded for one frame while pressed into a wall.
+    expect(Math.abs(feet.y)).toBeLessThan(0.15)
+
+    floor.dispose()
+  })
+
+  it('ROUTE 5: prologue fire door blocks A; DEV unlock allows passage', () => {
+    const floor = buildUniversityFloor({ stairAccessMode: 'prologue' })
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    const velocity = new Vector3()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+    world.resetRecoveryCount()
+
+    const fireSpec = floor.doors.find(
+      (d) => d.build.entityId === 'staircase.arrival.firedoor',
+    )!
+    const fireDoor = new DoorController(fireSpec.build, world, {
+      access: fireSpec.access,
+      locked: fireSpec.locked,
+      openAngle: fireSpec.openAngle,
+    })
+    expect(fireDoor.isLocked()).toBe(true)
+
+    const stair = floor.staircases.arrival
+    const outside = stair.corridorSafe.clone()
+    outside.x += 1.4
+    world.teleportPlayer(player, outside, velocity)
+
+    // Attempt entry while locked — must not reach far landing / deep vestibule.
+    for (let i = 0; i < 200; i += 1) {
+      const feet = player.getFeetPosition()
+      const dx = stair.corridorSafe.x - feet.x
+      const dz = stair.corridorSafe.z - feet.z
+      velocity.set(dx * 3, 0, dz * 3)
+      const speed = Math.hypot(velocity.x, velocity.z)
+      if (speed > 2.4) {
+        velocity.multiplyScalar(2.4 / speed)
+      }
+      world.movePlayer(player, velocity, 1 / 60)
+    }
+    expect(player.getFeetPosition().x).toBeGreaterThan(stair.corridorSafe.x - 0.15)
+    expect(world.getRecoveryCount()).toBe(0)
+
+    floor.applyStairAccessMode('dev')
+    fireDoor.setAccessMode('interactive')
+    fireDoor.unlock()
+    fireDoor.open(true)
+
+    const opened = traverseRoute(player, world, velocity, {
+      routeName: 'ROUTE5-dev-enter-A',
+      initialSpawn: outside,
+      waypoints: [stair.corridorSafe.clone()],
+      maxSecondsPerWaypoint: 10,
+    })
+    expect(opened.success, opened.failureMessage).toBe(true)
+    expect(opened.recoveryCount).toBe(0)
+
+    floor.dispose()
+  })
+
+  it('keeps recovery threshold below the descent lower landing', () => {
+    const floor = buildUniversityFloor()
+    expect(floor.worldMinY).toBeLessThan(-4.5)
+    expect(floor.lowestValidY).toBeCloseTo(-3.4, 1)
+
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    const velocity = new Vector3()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+    world.resetRecoveryCount()
+
+    world.teleportPlayer(
+      player,
+      floor.staircases.descent.farSafe.clone(),
+      velocity,
+    )
+    world.movePlayer(player, velocity, 1 / 60)
+    expect(world.getRecoveryCount()).toBe(0)
+    expect(player.getFeetPosition().y).toBeGreaterThan(floor.worldMinY)
+
+    // Genuine invalid fall still recovers.
+    player.setFeetPosition(0, -12, 0)
+    const result = world.movePlayer(player, velocity, 1 / 60)
+    expect(result.recoveredFromFall).toBe(true)
+    expect(world.getRecoveryCount()).toBe(1)
+
+    floor.dispose()
+  })
+
+  it('exposes a clear staircase entrance without threshold barriers', () => {
+    const floor = buildUniversityFloor({ stairAccessMode: 'dev' })
+    const world = new CollisionWorld()
+    const player = new PlayerCollider()
+    floor.group.updateMatrixWorld(true)
+    registerUniversityFloorColliders(world, floor)
+
+    expect(floor.entities.has('floor.stair.west.block')).toBe(false)
+    expect(floor.entities.has('floor.stair.east.block')).toBe(false)
+
+    const entrance = floor.staircases.descent.corridorSafe.clone()
+    expect(world.isPositionSafe(player, entrance)).toBe(true)
+
+    // Approach from the corridor side of the terminal opening.
+    const fromCorridor = entrance.clone()
+    fromCorridor.z -= 0.6
+    fromCorridor.y = 0
+    expect(world.isPositionSafe(player, fromCorridor)).toBe(true)
+
+    floor.dispose()
+  })
+
+  it('registers staircase lighting groups and trigger ids', () => {
+    const floor = buildUniversityFloor()
+    expect(floor.lights.getGroupIds()).toContain('light.stair')
+    expect(floor.lights.getGroupIds()).toContain('light.stair.secondary')
+    expect(floor.triggers.get('trigger.stair.arrival')).toBeTruthy()
+    expect(floor.triggers.get('trigger.stair.return')).toBeTruthy()
+    expect(floor.triggers.get('trigger.stair.forward')).toBeTruthy()
+    expect(floor.entities.has('staircase.arrival.firedoor')).toBe(true)
+    expect(floor.entities.has('staircase.arrival.light.01')).toBe(true)
+    expect(floor.entities.has('staircase.descent.light.01')).toBe(true)
     floor.dispose()
   })
 
@@ -439,10 +817,19 @@ describe('UniversityFloorBuilder', () => {
     expect(floor.propApis.clock).toBeTruthy()
     const clock = floor.propApis.clock!
     expect(clock.getTime()).toEqual({ hours: 23, minutes: 47 })
+    const angles = clock.getHandAnglesDegrees()
+    expect(angles.minute).toBeCloseTo(282, 0)
+    expect(angles.hour).toBeCloseTo(353.5, 0)
     clock.setTime(3, 15)
     expect(clock.getTime()).toEqual({ hours: 3, minutes: 15 })
     clock.restoreTime()
     expect(clock.getTime()).toEqual({ hours: 23, minutes: 47 })
+
+    // Face plane points local +Z; south-wall mount uses yaw π → into corridor.
+    const clockObj = floor.entities.require('corridor.clock.01')
+    expect(clockObj.rotation.y).toBeCloseTo(Math.PI, 5)
+    const face = clockObj.getObjectByName('corridor.clock.01.face')
+    expect(face).toBeTruthy()
 
     floor.dispose()
   })
