@@ -209,6 +209,27 @@ export class PlayerController {
   }
 
   /**
+   * Intentional spatial-loop relocation.
+   * Applies mapped look + velocity; settles onto walk surfaces without zeroing speed.
+   */
+  relocateForLoop(
+    feetPosition: Vector3,
+    options: {
+      yawRadians: number
+      pitchRadians: number
+      velocity: Vector3
+    },
+  ): void {
+    this.world.teleportPlayer(this.body, feetPosition, this.velocity, {
+      resetVelocity: false,
+      settle: true,
+    })
+    this.velocity.copy(options.velocity)
+    this.setLookOrientation(options.yawRadians, options.pitchRadians)
+    this.syncCameraFromBody()
+  }
+
+  /**
    * Set camera look (YXZ). Yaw `0` faces −Z; pitch is clamped to settings.
    */
   setLookOrientation(yawRadians: number, pitchRadians = 0): void {
@@ -220,6 +241,10 @@ export class PlayerController {
 
   getLookYaw(): number {
     return this.camera.rotation.y
+  }
+
+  getLookPitch(): number {
+    return this.camera.rotation.x
   }
 
   update(deltaSeconds: number): void {

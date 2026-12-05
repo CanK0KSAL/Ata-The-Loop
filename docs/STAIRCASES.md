@@ -78,12 +78,13 @@ Lowest valid walk (B far landing) = **−3.4**
 Valid traversal must produce **zero** recovery events.  
 Diagnostics: feet before recover, active walk surface, grounded, destination (`CollisionWorld.getLastRecoveryDiagnostic` / `__ATA_GAME__`).
 
-## Future loop contract (Phase 1.7 — not implemented)
+## Spatial loop (Phase 1.7 — implemented)
 
 - Prologue: wake in ATA-204 once; locked fire door on A; walk corridor → descend B.
-- Loop: concealed B→A transfer at turn-stub anchors; continue into corridor from A.
-- No classroom re-spawn as the loop mechanic.
-- Forward / return decision = which staircase the player chooses.
+- Forward transfer: B turn stub (`y≈−3.4`) → A corridor vestibule (`y=0`); fire door opens.
+- `terminal.seal` stays beyond the activation plane (non-interactive).
+- Return-via-A decision gameplay deferred to Phase 1.8.
+- See `docs/LOOP_SYSTEM.md`.
 
 ## Clock
 

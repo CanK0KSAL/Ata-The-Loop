@@ -80,12 +80,17 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Ceiling raycast + headroom tests; terminal seal documented as non-interactive
 - See `docs/STAIRCASES.md`
 
-### 1.7 Seamless Loop Teleport (next)
+### 1.7 Seamless Spatial Loop System (done)
 
-- Connect descent hidden zone → arrival hidden zone
-- Preserve relative pose / yaw / pitch / ground height
-- Switch prologue access → loop access after first transition
-- Still no anomaly evaluation
+- Prologue → LOOP_ACTIVE; B turn stub → A corridor vestibule forward transfer
+- Directional plane crossing, destination validation, trigger rearming
+- Typed `LoopTransitionEvent`; emergency recovery kept separate
+- Real locomotion integration routes; see `docs/LOOP_SYSTEM.md`
+
+### 1.8 Loop Progression & Anomaly Decision (next)
+
+- Floor rules: no anomaly → B; anomaly → return via A
+- Still no full horror encounters / audio
 
 ## Phase 2 — University Environment Expansion
 

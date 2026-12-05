@@ -31,7 +31,8 @@ You are alone in a familiar university interior that no longer behaves reliably.
 5. Survive increasingly disturbing psychological events.
 6. Reach Floor 0 and leave the building.
 
-**Phase 1.5 does not implement this decision loop yet** — only the walkable floor foundation and hooks.
+**Phase 1.7 implements the spatial loop only** (B→A concealed transfer, repeatable corridor).  
+Anomaly judgment / correct-route scoring remains Phase 1.8+.
 
 ## Design pillars
 

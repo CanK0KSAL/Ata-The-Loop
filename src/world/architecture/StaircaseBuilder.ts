@@ -720,9 +720,9 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
       )
       ceilingMeshes.push(turnCeil)
     }
-    // Decorative structural seal — NOT an interactive DoorController door.
-    // Closes the unfinished stub for Phase 1.6; future 1.7 loop transition
-    // uses the reachable hiddenTransition anchor inside this enclosed bay.
+    // Protective structural seal beyond the Phase 1.7 forward transition plane.
+    // NOT an interactive DoorController door — does not open. The loop
+    // activation plane sits earlier in the stub; this panel only blocks void.
     const seal = new Mesh(
       new BoxGeometry(0.08, 2.1, stubW * 0.7),
       materials.woodDark,

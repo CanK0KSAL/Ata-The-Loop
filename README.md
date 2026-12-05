@@ -99,14 +99,14 @@ docs/
 
 ## Current status
 
-Phase **1.6.4 — Final Staircase Ceiling & Architectural Cleanup** is complete for this milestone.
+Phase **1.7 — Seamless Spatial Loop System** is complete for this milestone.
 
-- Continuous enclosed stair ceilings (profile-derived slope); 1.6.3 traversal/physics retained
-- Stepped supports (no oversized stringer); EW east wall sealed; turn stub via side wall
-- Arrival 0→+3.4 m; descent 0→−3.4 m; fire door + infill; clock unchanged at 23:47
+- Prologue ATA-204 → corridor → Stair B → concealed transfer → Stair A vestibule → same corridor
+- Modular `gameplay/loop` controller; directional crossing; no classroom respawn on loops
+- Staircase/ceiling baseline from 1.6.4 retained; clock unchanged at 23:47
 
-Still deferred: seamless loop teleport (1.7), anomalies, audio, horror events.  
-Automated tests do **not** replace manual visual acceptance.
+Still deferred: anomaly judgment (1.8), floor countdown, audio, horror events.  
+Automated tests do **not** replace manual visual acceptance. See `docs/LOOP_SYSTEM.md`.
 
 ## License
 

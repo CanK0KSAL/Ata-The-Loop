@@ -22,6 +22,7 @@ import { CollisionDebug } from '../physics/CollisionDebug'
 import { DoorController } from '../world/interaction/DoorController'
 import { DoorInteraction } from '../world/interaction/DoorInteraction'
 import { nextLightingProfile } from '../world/lighting/LightingProfiles'
+import { LoopController } from '../gameplay/loop/LoopController'
 
 /**
  * Owns the Three.js lifecycle:
@@ -44,6 +45,7 @@ export class Game {
   private floor: UniversityFloorBuild | null = null
   private doorControllers: DoorController[] = []
   private doorInteraction: DoorInteraction | null = null
+  private loopController: LoopController | null = null
 
   private animationFrameId: number | null = null
   private running = false
@@ -209,9 +211,30 @@ export class Game {
     this.floor?.dispose()
     this.doorControllers = []
     this.doorInteraction = null
+    this.loopController = null
     this.collisionWorld.clear()
     this.timer.dispose()
     this.renderer.dispose()
+  }
+
+  getLoopController(): LoopController | null {
+    return this.loopController
+  }
+
+  /**
+   * Full gameplay restart (Start again / explicit reset).
+   * Pause/resume must not call this — loop state survives pause.
+   */
+  restartGameplay(): void {
+    if (!this.floor || !this.loopController) {
+      return
+    }
+    this.loopController.resetToPrologue()
+    this.syncArrivalFireDoorFromAccessMode()
+    this.player.resetToSpawn(this.floor.spawnFeet)
+    this.player.setLookOrientation(this.floor.spawnYawRadians)
+    this.loopController.notifyExternalReposition()
+    this.applyLightingPresentation()
   }
 
   /** Development helper for manual verification — not used by gameplay. */
@@ -252,10 +275,12 @@ export class Game {
     doorCount: number
     collisionDebugVisible: boolean
     doorState: string | null
+    loop: Record<string, unknown> | null
   } {
     const feet = this.player.getCollider().getFeetPosition()
     const toPlain = (v: { x: number; y: number; z: number } | null | undefined) =>
       v ? { x: v.x, y: v.y, z: v.z } : null
+    const vel = this.player.getVelocity()
     return {
       running: this.running,
       world: 'university-floor',
@@ -298,6 +323,12 @@ export class Game {
       doorCount: this.doorControllers.length,
       collisionDebugVisible: this.collisionDebug?.isVisible() ?? false,
       doorState: this.doorControllers[0]?.getState() ?? null,
+      loop: this.loopController
+        ? {
+            ...this.loopController.getDebugSnapshot(),
+            velocity: { x: vel.x, y: vel.y, z: vel.z },
+          }
+        : null,
     }
   }
 
@@ -324,8 +355,19 @@ export class Game {
     })
     this.syncArrivalFireDoorFromAccessMode()
 
+    this.loopController = new LoopController({
+      floor,
+      world: this.collisionWorld,
+      player: this.player,
+      getArrivalFireDoor: () =>
+        this.doorControllers.find(
+          (d) => d.build.entityId === 'staircase.arrival.firedoor',
+        ),
+    })
+
     this.player.resetToSpawn(floor.spawnFeet)
     this.player.setLookOrientation(floor.spawnYawRadians)
+    this.loopController.notifyExternalReposition()
   }
 
   /** DEV-only: cycle lighting profiles (F4). */
@@ -393,6 +435,7 @@ export class Game {
     }
     this.player.teleportTo(stair.corridorSafe)
     this.player.setLookOrientation(stair.entranceYaw)
+    this.loopController?.notifyExternalReposition()
     const feet = this.player.getCollider().getFeetPosition()
     // eslint-disable-next-line no-console
     console.info(
@@ -435,6 +478,11 @@ export class Game {
 
   private update(deltaSeconds: number): void {
     this.player.update(deltaSeconds)
+
+    // Intentional loop after locomotion — before render (no invalid intermediate frame).
+    if (this.player.isLocked()) {
+      this.loopController?.update(deltaSeconds)
+    }
 
     const playerBody = this.player.getCollider()
     for (const door of this.doorControllers) {
