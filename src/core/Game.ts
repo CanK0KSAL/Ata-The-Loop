@@ -15,6 +15,9 @@ import {
 import { StartScreen } from '../ui/StartScreen'
 import { PauseOverlay } from '../ui/PauseOverlay'
 import { InteractionPrompt } from '../ui/InteractionPrompt'
+import { SubtitleOverlay } from '../ui/SubtitleOverlay'
+import { EndingScreen } from '../ui/EndingScreen'
+import { AudioSettings } from '../ui/AudioSettings'
 import { PlayerController } from '../player/PlayerController'
 import { DEFAULT_PLAYER_SETTINGS } from '../player/PlayerSettings'
 import { CollisionWorld } from '../physics/CollisionWorld'
@@ -22,13 +25,12 @@ import { CollisionDebug } from '../physics/CollisionDebug'
 import { DoorController } from '../world/interaction/DoorController'
 import { DoorInteraction } from '../world/interaction/DoorInteraction'
 import { nextLightingProfile } from '../world/lighting/LightingProfiles'
-import { LoopController } from '../gameplay/loop/LoopController'
+import { GameSession } from '../gameplay/session/GameSession'
+import type { LoopController } from '../gameplay/loop/LoopController'
 
 /**
- * Owns the Three.js lifecycle:
- * renderer, scene, camera, resize handling, render loop, and high-level flow.
- *
- * Default playable world is the Phase 1.6 university floor prototype.
+ * Owns the Three.js lifecycle and high-level flow.
+ * Gameplay systems live in GameSession.
  */
 export class Game {
   private readonly canvas: HTMLCanvasElement
@@ -39,13 +41,16 @@ export class Game {
   private readonly startScreen: StartScreen
   private readonly pauseOverlay: PauseOverlay
   private readonly interactionPrompt: InteractionPrompt
+  private readonly subtitleOverlay: SubtitleOverlay
+  private readonly endingScreen: EndingScreen
+  private readonly audioSettings: AudioSettings
   private readonly collisionWorld: CollisionWorld
   private readonly player: PlayerController
   private readonly collisionDebug: CollisionDebug | null
   private floor: UniversityFloorBuild | null = null
   private doorControllers: DoorController[] = []
   private doorInteraction: DoorInteraction | null = null
-  private loopController: LoopController | null = null
+  private session: GameSession | null = null
 
   private animationFrameId: number | null = null
   private running = false
@@ -64,8 +69,6 @@ export class Game {
     })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.outputColorSpace = SRGBColorSpace
-    // ACES + controlled exposure: primary fix for blown-out near-white walls
-    // under overlapping untonemapped point lights.
     this.renderer.toneMapping = ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 0.9
     this.renderer.setClearColor(new Color(0x0a0c10))
@@ -85,6 +88,9 @@ export class Game {
     this.startScreen = new StartScreen()
     this.pauseOverlay = new PauseOverlay()
     this.interactionPrompt = new InteractionPrompt()
+    this.subtitleOverlay = new SubtitleOverlay()
+    this.endingScreen = new EndingScreen()
+    this.audioSettings = new AudioSettings()
 
     this.collisionDebug = import.meta.env.DEV
       ? new CollisionDebug(this.scene, this.collisionWorld)
@@ -100,25 +106,21 @@ export class Game {
             }
             return
           }
-          // Cycle NORMAL → UNEASY → NIGHTMARE for lighting verification.
           if (event.code === 'F4') {
             event.preventDefault()
             this.cycleLightingProfile()
             return
           }
-          // Cycle prologue → loop → dev staircase access.
           if (event.code === 'F5') {
             event.preventDefault()
             this.cycleStairAccessMode()
             return
           }
-          // Teleport to Staircase A (arrival) vestibule.
           if (event.code === 'F6') {
             event.preventDefault()
             this.devTeleportToStair('arrival')
             return
           }
-          // Teleport to Staircase B (descent) vestibule.
           if (event.code === 'F7') {
             event.preventDefault()
             this.devTeleportToStair('descent')
@@ -139,11 +141,37 @@ export class Game {
 
     this.startScreen.onStart(() => {
       this.pauseOverlay.hide()
+      this.endingScreen.hide()
+      void this.session?.beginPlay()
       this.player.requestLock()
     })
 
     this.pauseOverlay.onResume(() => {
+      this.session?.resume()
       this.player.requestLock()
+    })
+
+    this.endingScreen.onPlayAgainClick(() => {
+      this.endingScreen.hide()
+      this.restartGameplay()
+      void this.session?.beginPlay()
+      this.player.requestLock()
+    })
+
+    this.endingScreen.onMenuClick(() => {
+      this.endingScreen.hide()
+      this.restartGameplay()
+      this.startScreen.show()
+    })
+
+    this.audioSettings.onChange(() => {
+      if (!this.session) {
+        return
+      }
+      this.session.audio.setMaster(this.audioSettings.getMaster())
+      this.session.audio.setSfx(this.audioSettings.getSfx())
+      this.session.audio.setAmbience(this.audioSettings.getAmbience())
+      this.session.thoughts.setEnabled(this.audioSettings.subtitlesEnabled())
     })
 
     this.player.onLock(() => {
@@ -152,14 +180,24 @@ export class Game {
 
     this.player.onUnlock(() => {
       this.interactionPrompt.hide()
-      if (this.player.hasStarted() && !this.startScreen.isVisible()) {
+      if (
+        this.player.hasStarted() &&
+        !this.startScreen.isVisible() &&
+        !this.endingScreen.isVisible()
+      ) {
+        this.session?.pause()
         this.pauseOverlay.show()
       }
     })
 
     this.player.onLockError(() => {
       this.interactionPrompt.hide()
-      if (this.player.hasStarted() && !this.startScreen.isVisible()) {
+      if (
+        this.player.hasStarted() &&
+        !this.startScreen.isVisible() &&
+        !this.endingScreen.isVisible()
+      ) {
+        this.session?.pause()
         this.pauseOverlay.show()
       }
     })
@@ -203,22 +241,30 @@ export class Game {
 
   dispose(): void {
     this.stop()
+    this.session?.dispose()
     this.player.dispose()
     this.startScreen.dispose()
     this.pauseOverlay.dispose()
     this.interactionPrompt.dispose()
+    this.subtitleOverlay.dispose()
+    this.endingScreen.dispose()
+    this.audioSettings.dispose()
     this.collisionDebug?.dispose()
     this.floor?.dispose()
     this.doorControllers = []
     this.doorInteraction = null
-    this.loopController = null
+    this.session = null
     this.collisionWorld.clear()
     this.timer.dispose()
     this.renderer.dispose()
   }
 
   getLoopController(): LoopController | null {
-    return this.loopController
+    return this.session?.loop ?? null
+  }
+
+  getSession(): GameSession | null {
+    return this.session
   }
 
   /**
@@ -226,57 +272,20 @@ export class Game {
    * Pause/resume must not call this — loop state survives pause.
    */
   restartGameplay(): void {
-    if (!this.floor || !this.loopController) {
+    if (!this.floor || !this.session) {
       return
     }
-    this.loopController.resetToPrologue()
+    this.endingScreen.hide()
+    this.session.restart()
     this.syncArrivalFireDoorFromAccessMode()
     this.player.resetToSpawn(this.floor.spawnFeet)
     this.player.setLookOrientation(this.floor.spawnYawRadians)
-    this.loopController.notifyExternalReposition()
+    this.session.notifyExternalReposition()
     this.applyLightingPresentation()
   }
 
   /** Development helper for manual verification — not used by gameplay. */
-  getDebugInfo(): {
-    running: boolean
-    world: string
-    floorLabel: string
-    lightingProfile: string
-    sceneObjects: number
-    drawCalls: number
-    triangles: number
-    geometries: number
-    textures: number
-    canvasSize: { width: number; height: number }
-    playerLocked: boolean
-    grounded: boolean
-    feet: { x: number; y: number; z: number }
-    activeWalkSurface: string | null
-    recoveryCount: number
-    lastRecovery: ReturnType<CollisionWorld['getLastRecoveryDiagnostic']>
-    worldMinY: number | null
-    lowestValidY: number | null
-    stairAccessMode: string | null
-    stairEndpoints: {
-      arrival: {
-        corridor: { x: number; y: number; z: number }
-        far: { x: number; y: number; z: number }
-        turn: { x: number; y: number; z: number } | null
-      }
-      descent: {
-        corridor: { x: number; y: number; z: number }
-        far: { x: number; y: number; z: number }
-        turn: { x: number; y: number; z: number } | null
-      }
-    } | null
-    colliderCount: number
-    entityCount: number
-    doorCount: number
-    collisionDebugVisible: boolean
-    doorState: string | null
-    loop: Record<string, unknown> | null
-  } {
+  getDebugInfo(): Record<string, unknown> {
     const feet = this.player.getCollider().getFeetPosition()
     const toPlain = (v: { x: number; y: number; z: number } | null | undefined) =>
       v ? { x: v.x, y: v.y, z: v.z } : null
@@ -323,12 +332,41 @@ export class Game {
       doorCount: this.doorControllers.length,
       collisionDebugVisible: this.collisionDebug?.isVisible() ?? false,
       doorState: this.doorControllers[0]?.getState() ?? null,
-      loop: this.loopController
-        ? {
-            ...this.loopController.getDebugSnapshot(),
-            velocity: { x: vel.x, y: vel.y, z: vel.z },
-          }
-        : null,
+      session: this.session?.getDebugSnapshot() ?? null,
+      loop: this.session?.loop.getDebugSnapshot() ?? null,
+      velocity: { x: vel.x, y: vel.y, z: vel.z },
+    }
+  }
+
+  /** DEV controls — never score legitimate decisions. */
+  getDevApi(): Record<string, unknown> {
+    return {
+      setSeed: (seed: number) => this.session?.setSeed(seed),
+      forceNormal: () => this.session?.forceNormalAttempt(),
+      forceAnomaly: (id: string) => this.session?.forceAnomaly(id),
+      setFloor: (floor: number) => {
+        const snap = this.session?.progression.getSnapshot()
+        if (!snap || !this.session) {
+          return
+        }
+        // Direct floor preview for lighting/narrative — does not score.
+        for (let i = 0; i < 20 && this.session.progression.getSnapshot().floor > floor; i++) {
+          // no-op path; use sync helpers instead
+        }
+        void snap
+        this.session.atmosphere.syncFromProgress(floor, 0)
+        this.session.narrative.syncFromFloor(floor, false)
+        this.applyLightingPresentation()
+      },
+      previewThought: (id: string) => this.session?.thoughts.tryTrigger(id, 100),
+      previewAtmosphere: (id: Parameters<
+        NonNullable<GameSession['atmosphere']>['preview']
+      >[0]) => {
+        this.session?.atmosphere.preview(id)
+        this.applyLightingPresentation()
+      },
+      restart: () => this.restartGameplay(),
+      snapshot: () => this.getDebugInfo(),
     }
   }
 
@@ -355,22 +393,29 @@ export class Game {
     })
     this.syncArrivalFireDoorFromAccessMode()
 
-    this.loopController = new LoopController({
+    this.session = new GameSession(
       floor,
-      world: this.collisionWorld,
-      player: this.player,
-      getArrivalFireDoor: () =>
-        this.doorControllers.find(
-          (d) => d.build.entityId === 'staircase.arrival.firedoor',
-        ),
-    })
+      this.collisionWorld,
+      this.player,
+      this.doorControllers,
+      this.subtitleOverlay,
+      () => this.applyLightingPresentation(),
+    )
+    this.session.narrative.applyNoticeboards()
 
     this.player.resetToSpawn(floor.spawnFeet)
     this.player.setLookOrientation(floor.spawnYawRadians)
-    this.loopController.notifyExternalReposition()
+    this.session.notifyExternalReposition()
+
+    if (import.meta.env.DEV) {
+      const w = window as Window & {
+        __ATA_GAME__?: Game
+        __ATA_DEV__?: Record<string, unknown>
+      }
+      w.__ATA_DEV__ = this.getDevApi()
+    }
   }
 
-  /** DEV-only: cycle lighting profiles (F4). */
   private cycleLightingProfile(): void {
     if (!this.floor) {
       return
@@ -382,7 +427,6 @@ export class Game {
     console.info(`[DEV] Lighting profile → ${next}`)
   }
 
-  /** DEV-only: cycle staircase access modes (F5). */
   private cycleStairAccessMode(): void {
     if (!this.floor) {
       return
@@ -419,7 +463,6 @@ export class Game {
     }
   }
 
-  /** DEV-only: F6 / F7 inspect stair vestibules on valid walking surfaces. */
   private devTeleportToStair(which: 'arrival' | 'descent'): void {
     if (!this.floor) {
       return
@@ -435,7 +478,7 @@ export class Game {
     }
     this.player.teleportTo(stair.corridorSafe)
     this.player.setLookOrientation(stair.entranceYaw)
-    this.loopController?.notifyExternalReposition()
+    this.session?.notifyExternalReposition()
     const feet = this.player.getCollider().getFeetPosition()
     // eslint-disable-next-line no-console
     console.info(
@@ -477,19 +520,35 @@ export class Game {
   }
 
   private update(deltaSeconds: number): void {
-    this.player.update(deltaSeconds)
+    const paused = this.session?.getUiState() === 'PAUSED'
+    const victory = this.session?.getUiState() === 'VICTORY'
 
-    // Intentional loop after locomotion — before render (no invalid intermediate frame).
-    if (this.player.isLocked()) {
-      this.loopController?.update(deltaSeconds)
+    if (!paused && !victory) {
+      this.player.update(deltaSeconds)
     }
 
     const playerBody = this.player.getCollider()
+    const vel = this.player.getVelocity()
+    const horizontalSpeed = Math.hypot(vel.x, vel.z)
+
+    if (this.player.isLocked() && !paused && !victory) {
+      this.session?.update(deltaSeconds, playerBody, horizontalSpeed, false)
+    } else if (this.session && !paused) {
+      this.session.thoughts.update(deltaSeconds)
+    }
+
+    if (victory && !this.endingScreen.isVisible()) {
+      this.endingScreen.show()
+      if (this.player.isLocked()) {
+        document.exitPointerLock?.()
+      }
+    }
+
     for (const door of this.doorControllers) {
       door.update(deltaSeconds, playerBody)
     }
 
-    if (this.player.isLocked() && this.doorInteraction) {
+    if (this.player.isLocked() && this.doorInteraction && !paused && !victory) {
       const prompt = this.doorInteraction.update(this.camera, playerBody)
       if (prompt) {
         this.interactionPrompt.show(prompt)

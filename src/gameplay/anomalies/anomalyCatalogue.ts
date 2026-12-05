@@ -1,0 +1,93 @@
+import type { AnomalyDefinition } from './AnomalyDefinition'
+
+function findDoor(ctx: { doors: { build: { entityId: string } }[] }, id: string) {
+  return ctx.doors.find((d) => d.build.entityId === id) as
+    | import('../../world/interaction/DoorController').DoorController
+    | undefined
+}
+
+export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
+  {
+    // Teaching anomaly: open ATA-206 door — obvious from the corridor.
+    id: 'the_uninvited',
+    category: 'door',
+    difficulty: 'teaching',
+    requiresAudio: false,
+    apply(ctx) {
+      findDoor(ctx, 'classroom.second.door.main')?.open(true)
+    },
+    restore(ctx) {
+      findDoor(ctx, 'classroom.second.door.main')?.slamClosed(ctx.player)
+    },
+  },
+  {
+    id: 'time_is_wrong',
+    category: 'visual',
+    difficulty: 'easy',
+    requiresAudio: false,
+    apply(ctx) {
+      ctx.floor.propApis.clock?.setTime(3, 17)
+    },
+    restore(ctx) {
+      ctx.floor.propApis.clock?.restoreTime()
+    },
+  },
+  {
+    id: 'impossible_change',
+    category: 'landmark',
+    difficulty: 'easy',
+    requiresAudio: false,
+    apply(ctx) {
+      const sign = ctx.floor.entities.get('floor.sign.main')
+      if (sign) {
+        sign.visible = false
+      }
+    },
+    restore(ctx) {
+      const sign = ctx.floor.entities.get('floor.sign.main')
+      if (sign) {
+        sign.visible = true
+      }
+    },
+  },
+  {
+    id: 'occupied_room',
+    category: 'room',
+    difficulty: 'medium',
+    requiresAudio: false,
+    apply(ctx) {
+      const board =
+        ctx.floor.entities.get('classroom.second.whiteboard') ??
+        ctx.floor.entities.get('classroom.start.whiteboard')
+      if (board) {
+        board.userData._anomalyYaw = board.rotation.y
+        board.rotation.y += 0.4
+        board.updateMatrixWorld(true)
+      }
+    },
+    restore(ctx) {
+      const board =
+        ctx.floor.entities.get('classroom.second.whiteboard') ??
+        ctx.floor.entities.get('classroom.start.whiteboard')
+      if (board && typeof board.userData._anomalyYaw === 'number') {
+        board.rotation.y = board.userData._anomalyYaw
+        delete board.userData._anomalyYaw
+        board.updateMatrixWorld(true)
+      }
+    },
+  },
+  {
+    id: 'closing_door',
+    category: 'door',
+    difficulty: 'medium',
+    requiresAudio: false,
+    apply(ctx) {
+      findDoor(ctx, 'classroom.second.door.main')?.open(true)
+      ctx.floor.group.userData._closingDoorAnomaly = true
+    },
+    restore(ctx) {
+      ctx.floor.group.userData._closingDoorAnomaly = false
+      findDoor(ctx, 'classroom.second.door.main')?.slamClosed(ctx.player)
+    },
+  },
+]

@@ -51,6 +51,10 @@ export class StartScreen {
     return !this.root.classList.contains('start-screen--hidden')
   }
 
+  show(): void {
+    this.root.classList.remove('start-screen--hidden')
+  }
+
   hide(): void {
     if (!this.isVisible()) {
       return

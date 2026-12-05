@@ -104,6 +104,12 @@ export interface UniversityFloorBuild {
       setContent: (content: import('./props/CorridorProps').NoticeboardContent) => void
       restoreContent: () => void
     }>
+    floorSigns: Array<{
+      id: string
+      setFloorLabel: (label: string) => void
+      getFloorLabel: () => string
+      getDisplayText: () => string
+    }>
     clock: {
       setTime: (hours: number, minutes: number) => void
       getTime: () => { hours: number; minutes: number }
@@ -111,6 +117,8 @@ export interface UniversityFloorBuild {
       getHandAnglesDegrees: () => { hour: number; minute: number }
     } | null
   }
+  /** Sync all physical floor plaques to the authoritative logical floor. */
+  setLogicalFloorLabel: (floor: number) => void
   applyStairAccessMode: (mode: StairAccessMode) => void
   dispose: () => void
 }
@@ -459,6 +467,36 @@ export function buildUniversityFloor(
     return locals.map((local) => toWorld(stair, local, yaw))
   }
 
+  const floorSignApis = [
+    corridor.group.userData.floorSignMain,
+    corridor.group.userData.floorSignDescent,
+    arrivalBuild.group.userData.floorSign,
+    descentBuild.group.userData.floorSign,
+  ]
+    .filter(Boolean)
+    .map(
+      (sign: {
+        group: { name: string }
+        setFloorLabel: (label: string) => void
+        getFloorLabel: () => string
+        getDisplayText: () => string
+      }) => ({
+        id: sign.group.name,
+        setFloorLabel: sign.setFloorLabel,
+        getFloorLabel: sign.getFloorLabel,
+        getDisplayText: sign.getDisplayText,
+      }),
+    )
+
+  const setLogicalFloorLabel = (floorNumber: number): void => {
+    const label = String(Math.max(0, Math.floor(floorNumber)))
+    config.floorLabel = label
+    config.floorName = floorNumber === 0 ? 'Ground floor' : `Floor ${label}`
+    for (const sign of floorSignApis) {
+      sign.setFloorLabel(label)
+    }
+  }
+
   return {
     group,
     config,
@@ -509,6 +547,7 @@ export function buildUniversityFloor(
             restoreContent: board.restoreContent,
           }),
         ),
+      floorSigns: floorSignApis,
       clock: corridor.group.userData.clock01
         ? {
             setTime: corridor.group.userData.clock01.setTime,
@@ -519,6 +558,7 @@ export function buildUniversityFloor(
           }
         : null,
     },
+    setLogicalFloorLabel,
     applyStairAccessMode,
     dispose: () => {
       arrivalBuild.disposeShared?.()

@@ -189,12 +189,20 @@ export function createCorridorBench(
   return { group, collisionMeshes: [collider] }
 }
 
+export interface FloorIndicatorApi {
+  group: Group
+  setFloorLabel: (floorLabel: string) => void
+  getFloorLabel: () => string
+  /** Presentation text drawn on the plaque (for tests). */
+  getDisplayText: () => string
+}
+
 /** Wall-mounted floor indicator — flush plaque, not a hallway obstruction. */
 export function createFloorIndicator(
   materials: WorldMaterialLibrary,
   entityId: string,
   floorLabel: string,
-): Group {
+): FloorIndicatorApi {
   const group = new Group()
   group.name = entityId
 
@@ -205,25 +213,53 @@ export function createFloorIndicator(
   plate.position.set(0, 1.55, 0)
   plate.name = `${entityId}.plate`
 
-  const fitted = createFittedTextTexture({
-    text: `FLOOR\n${floorLabel}`,
-    width: 256,
-    height: 320,
-    padding: 24,
-    maxFontSize: 64,
-    minFontSize: 22,
-    background: '#222222',
-    fillStyle: '#ece8e0',
-  })
   // Unlit face — readable under all lighting profiles without glare.
-  const labelMat = new MeshBasicMaterial({ map: fitted.texture })
+  const labelMat = new MeshBasicMaterial()
   const label = new Mesh(new PlaneGeometry(0.4, 0.5), labelMat)
   label.position.set(0, 1.55, 0.018)
   label.name = `${entityId}.label`
 
   group.add(plate, label)
-  group.userData.floorLabel = floorLabel
-  return group
+
+  let currentLabel = ''
+  let displayText = ''
+
+  const setFloorLabel = (next: string) => {
+    const normalized = String(next)
+    if (normalized === currentLabel && labelMat.map) {
+      return
+    }
+    const fitted = createFittedTextTexture({
+      text: `FLOOR\n${normalized}`,
+      width: 256,
+      height: 320,
+      padding: 24,
+      maxFontSize: 64,
+      minFontSize: 22,
+      background: '#222222',
+      fillStyle: '#ece8e0',
+    })
+    const previous = labelMat.map
+    labelMat.map = fitted.texture
+    labelMat.needsUpdate = true
+    previous?.dispose()
+    currentLabel = normalized
+    displayText = `FLOOR\n${normalized}`
+    group.userData.floorLabel = normalized
+    group.userData.displayText = displayText
+  }
+
+  setFloorLabel(floorLabel)
+
+  group.userData.setFloorLabel = setFloorLabel
+  group.userData.getFloorLabel = () => currentLabel
+
+  return {
+    group,
+    setFloorLabel,
+    getFloorLabel: () => currentLabel,
+    getDisplayText: () => displayText,
+  }
 }
 
 /** Directional strip sign with fitted text on both faces. */

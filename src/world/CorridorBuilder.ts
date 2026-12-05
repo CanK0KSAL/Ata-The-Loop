@@ -564,16 +564,29 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   collisionMeshes.push(...quietBoard.collisionMeshes)
 
   // --- Section D: stair approaches / signage ---
-  // Floor sign on south wall near west stair opening (not blocking the doorway).
-  const floorSign = createFloorIndicator(
+  // Floor sign on south wall near west stair opening (arrival / A approach).
+  const floorSignMain = createFloorIndicator(
     materials,
     'floor.sign.main',
     config.floorLabel,
   )
-  floorSign.position.set(ewMinX + 1.35, 0, ewSouthZ - 0.04)
-  floorSign.rotation.y = Math.PI
-  group.add(floorSign)
-  entities.register('floor.sign.main', floorSign)
+  floorSignMain.group.position.set(ewMinX + 1.35, 0, ewSouthZ - 0.04)
+  floorSignMain.group.rotation.y = Math.PI
+  group.add(floorSignMain.group)
+  entities.register('floor.sign.main', floorSignMain.group)
+  group.userData.floorSignMain = floorSignMain
+
+  // Floor sign near descent / B stair so both arrival directions show the number.
+  const floorSignDescent = createFloorIndicator(
+    materials,
+    'floor.sign.descent',
+    config.floorLabel,
+  )
+  floorSignDescent.group.position.set(nsWestX + 0.04, 0, nsSouthZ - 1.55)
+  floorSignDescent.group.rotation.y = Math.PI / 2
+  group.add(floorSignDescent.group)
+  entities.register('floor.sign.descent', floorSignDescent.group)
+  group.userData.floorSignDescent = floorSignDescent
 
   const exitSign = createDirectionalSign(
     materials,

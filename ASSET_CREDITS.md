@@ -12,7 +12,11 @@ All third-party assets used in **ATA: The Loop** must be listed here with source
 | Neutral materials / lights | Created for this project | Original | Three.js built-in materials and lights only |
 | Favicon | Created for this project | Original | Simple SVG mark in `public/favicon.svg` |
 
-No external 3D models, textures, fonts, or audio files are included in Phase 1.1.
+No external 3D models, textures, fonts, or audio files are included through Phase 1.8.
+
+### Audio (Phase 1.8)
+
+No licensed recordings are bundled. `AudioManifest` entries are unavailable placeholders. Future additions under `public/assets/audio/` must be listed here with source, author, license, and attribution before commit. See `docs/AUDIO_DISCOVERY.md`.
 
 ## Libraries (runtime)
 

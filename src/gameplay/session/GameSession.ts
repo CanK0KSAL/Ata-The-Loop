@@ -1,0 +1,263 @@
+import type { CollisionWorld } from '../../physics/CollisionWorld'
+import type { DoorController } from '../../world/interaction/DoorController'
+import type { UniversityFloorBuild } from '../../world/UniversityFloorBuilder'
+import type { LightingProfileId } from '../../world/lighting/LightingProfiles'
+import { LoopController, type LoopPlayerHandle } from '../loop/LoopController'
+import type { LoopTransitionEvent } from '../loop/LoopState'
+import { ProgressionController } from '../progression/ProgressionController'
+import { ThoughtController } from '../narrative/ThoughtController'
+import { NarrativeDirector } from '../narrative/NarrativeDirector'
+import { AtmosphereDirector } from '../atmosphere/AtmosphereDirector'
+import { AnomalyDirector } from '../anomalies/AnomalyDirector'
+import { EncounterDirector } from '../encounters/EncounterDirector'
+import { AudioManager } from '../audio/AudioManager'
+import { FootstepSystem } from '../audio/FootstepSystem'
+import { DoorAudioBinding } from '../audio/DoorAudioBinding'
+import { describeBaseline } from '../anomalies/WorldBaseline'
+import type { ThoughtPresenter } from '../narrative/ThoughtController'
+import type { StairSide } from '../loop/LoopConfig'
+
+export type SessionUiState =
+  | 'START_SCREEN'
+  | 'PLAYING'
+  | 'PAUSED'
+  | 'VICTORY'
+
+/**
+ * Orchestrates progression, narrative, anomalies, atmosphere, encounters, audio.
+ */
+export class GameSession {
+  readonly progression = new ProgressionController()
+  readonly loop: LoopController
+  readonly thoughts: ThoughtController
+  readonly narrative: NarrativeDirector
+  readonly atmosphere: AtmosphereDirector
+  readonly anomalies: AnomalyDirector
+  readonly encounters: EncounterDirector
+  readonly audio: AudioManager
+  readonly footsteps: FootstepSystem
+  readonly doorAudio: DoorAudioBinding
+
+  private uiState: SessionUiState = 'START_SCREEN'
+  private seed = 0xa7a17
+  private readonly floor: UniversityFloorBuild
+  private readonly world: CollisionWorld
+  private readonly doors: DoorController[]
+
+  constructor(
+    floor: UniversityFloorBuild,
+    world: CollisionWorld,
+    player: LoopPlayerHandle,
+    doors: DoorController[],
+    thoughtPresenter: ThoughtPresenter,
+    onLighting?: (id: LightingProfileId) => void,
+  ) {
+    this.floor = floor
+    this.world = world
+    this.doors = doors
+    this.thoughts = new ThoughtController(thoughtPresenter)
+    this.narrative = new NarrativeDirector(floor, this.thoughts)
+    this.atmosphere = new AtmosphereDirector(floor, onLighting)
+    this.anomalies = new AnomalyDirector(
+      {
+        floor,
+        world,
+        doors,
+        player: player.getCollider(),
+      },
+      this.seed,
+    )
+    this.encounters = new EncounterDirector(floor, () => this.doors)
+    this.audio = new AudioManager()
+    this.footsteps = new FootstepSystem(this.audio)
+    this.doorAudio = new DoorAudioBinding(doors, this.audio)
+
+    this.loop = new LoopController({
+      floor,
+      world,
+      player,
+      getArrivalFireDoor: () =>
+        this.doors.find((d) => d.build.entityId === 'staircase.arrival.firedoor'),
+      afterTransition: (e) => this.onLoopTransition(e),
+      returnEnabled: false,
+    })
+    this.syncFloorSigns(8)
+  }
+
+  getUiState(): SessionUiState {
+    return this.uiState
+  }
+
+  async beginPlay(): Promise<void> {
+    this.uiState = 'PLAYING'
+    await this.audio.startFromUserGesture()
+    this.narrative.onPrologueStart()
+  }
+
+  pause(): void {
+    this.uiState = 'PAUSED'
+    this.thoughts.pause()
+    this.encounters.pause()
+    void this.audio.pause()
+  }
+
+  resume(): void {
+    this.uiState = 'PLAYING'
+    this.thoughts.resume()
+    this.encounters.resume()
+    void this.audio.resume()
+  }
+
+  restart(): void {
+    this.anomalies.reset()
+    this.encounters.reset()
+    this.progression.reset()
+    this.narrative.reset()
+    this.atmosphere.reset()
+    this.thoughts.reset()
+    this.audio.reset()
+    this.footsteps.reset()
+    this.doorAudio.reset()
+    this.loop.resetToPrologue()
+    this.syncFloorSigns(8)
+    this.uiState = 'PLAYING'
+    this.narrative.applyNoticeboards()
+    this.narrative.onPrologueStart()
+  }
+
+  update(
+    deltaSeconds: number,
+    player: import('../../physics/PlayerCollider').PlayerCollider,
+    horizontalSpeed: number,
+    sprinting: boolean,
+  ): void {
+    if (this.uiState !== 'PLAYING') {
+      return
+    }
+    this.loop.update(deltaSeconds)
+    this.encounters.setAttemptId(this.progression.getSnapshot().attemptId)
+    this.encounters.update(deltaSeconds, player)
+    this.thoughts.update(deltaSeconds)
+    this.footsteps.update(player, horizontalSpeed, sprinting)
+    this.doorAudio.update()
+  }
+
+  notifyExternalReposition(): void {
+    this.loop.notifyExternalReposition()
+  }
+
+  getDebugSnapshot(): Record<string, unknown> {
+    const prog = this.progression.getSnapshot()
+    const narr = this.narrative.getDebug()
+    const atmo = this.atmosphere.getDebug()
+    return {
+      uiState: this.uiState,
+      seed: this.seed,
+      progression: prog,
+      narrative: narr,
+      atmosphere: atmo,
+      baseline: describeBaseline(
+        Number(narr.highestStage),
+        String(atmo.profile),
+        this.floor.lights.getProfile().id,
+      ),
+      anomaly: this.anomalies.getDebug(),
+      encounters: this.encounters.getDebug(),
+      audio: this.audio.getDebug(),
+      loop: this.loop.getDebugSnapshot(),
+      recoveryCount: this.world.getRecoveryCount(),
+    }
+  }
+
+  dispose(): void {
+    this.audio.dispose()
+    this.thoughts.reset()
+    this.anomalies.reset()
+    this.encounters.reset()
+  }
+
+  setSeed(seed: number): void {
+    this.seed = seed
+    this.anomalies.setSeed(seed)
+  }
+
+  forceNormalAttempt(): void {
+    this.anomalies.forceNormalNext()
+  }
+
+  forceAnomaly(id: string): void {
+    this.anomalies.forceAnomaly(id)
+  }
+
+  /** DEV/tests: set current attempt anomaly without scoring or new attempt id. */
+  overrideCurrentAnomaly(id: string | null): void {
+    const result = this.anomalies.applySpecific(id)
+    this.progression.setCurrentAnomaly(result.present, result.id)
+  }
+
+  /** Queue force for the next prepareNextObservation (after upcoming transition). */
+  queueNormalNextAttempt(): void {
+    this.anomalies.forceNormalNext()
+  }
+
+  queueAnomalyNextAttempt(id: string): void {
+    this.anomalies.forceAnomaly(id)
+  }
+
+  private onLoopTransition(event: LoopTransitionEvent): void {
+    const scored = this.progression.scoreTransition(event.direction)
+
+    if (!scored) {
+      return
+    }
+
+    if (scored.result === 'unscored') {
+      this.syncFloorSigns(8)
+      this.narrative.onFirstLoop()
+      this.prepareNextObservation()
+      return
+    }
+
+    this.syncFloorSigns(scored.floor)
+    this.narrative.onScoredDecision(
+      scored.result,
+      scored.decision,
+      scored.floor,
+      this.progression.getSnapshot().incorrectCount,
+    )
+    this.atmosphere.syncFromProgress(
+      scored.floor,
+      this.progression.getSnapshot().incorrectCount,
+    )
+
+    if (scored.victory) {
+      this.anomalies.restoreActive()
+      this.encounters.cancelAttempt()
+      this.syncFloorSigns(0)
+      this.narrative.onFinalSequence()
+      this.progression.markVictory()
+      this.uiState = 'VICTORY'
+      return
+    }
+
+    this.prepareNextObservation()
+  }
+
+  private prepareNextObservation(): void {
+    this.anomalies.restoreActive()
+    this.encounters.cancelAttempt()
+    const { present, id, teaching } = this.anomalies.beginAttempt()
+    this.progression.beginAttempt(present, id)
+    this.encounters.setAttemptId(this.progression.getSnapshot().attemptId)
+    this.loop.setReturnEnabled(true)
+    if (teaching && present) {
+      this.narrative.onTeachingAnomaly()
+    }
+  }
+
+  private syncFloorSigns(logicalFloor: number): void {
+    this.floor.setLogicalFloorLabel(logicalFloor)
+  }
+}
+
+export type { StairSide }

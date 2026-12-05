@@ -87,30 +87,31 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Typed `LoopTransitionEvent`; emergency recovery kept separate
 - Real locomotion integration routes; see `docs/LOOP_SYSTEM.md`
 
-### 1.8 Loop Progression & Anomaly Decision (next)
+### 1.8 Core Gameplay, Psychological Horror Foundation & Narrative (done — Week 1 close pending manual acceptance)
 
-- Floor rules: no anomaly → B; anomaly → return via A
-- Still no full horror encounters / audio
+- Bidirectional loop + entry-relative FORWARD/RETURN scoring
+- Floor 8→0 progression, onboarding, anomalies, noticeboards, thoughts
+- Atmosphere profiles, encounter scheduler, audio/footstep infrastructure
+- Floor 0 ending + restart; see `docs/GAMEPLAY_SYSTEM.md`
 
-## Phase 2 — University Environment Expansion
+### 1.8.1 Player Onboarding, Dynamic Floor Signage & Clarity (done — corrective)
 
-- Broader ATA-inspired interior route suitable for looping
-- Stronger lighting mood pass across floor states
-- Encounter scripting foundation
+- Logical floor drives all physical floor plaques (both stair approaches)
+- Clearer contextual internal thoughts + pause-menu rules reminder
+- Teaching anomaly: obvious open ATA-206 door (`the_uninvited`)
 
-## Phase 3 — Anomalies & Loop Gameplay
+## Phase 2 — Visual Environment Pass (Week 2)
 
-- Anomaly definition format using entity ids
-- Loop evaluation and escalation
-- Restore / mutate object states via `EntityRegistry`
+- Full PBR / texture / lighting polish
+- Detailed environmental deterioration art
+- Performance-focused visual polish
 
-## Phase 4 — Atmosphere, Audio & Release
+## Later content milestones
 
-- Audio, pacing, credits, GitHub Pages release polish
+- Licensed horror sound library selection + sound-driven encounters
+- Complex scripted horror sequences; final narrative pacing / exit scene
+- Release and deployment polish
 
 ## Explicit deferrals
 
-Until their phase begins, do **not** implement:
-
-- Loop teleport / floor progression (before 1.7)
-- Anomaly gameplay / audio / horror events (before Phase 3–4)
+Do **not** treat Week 1 as artistically finished. Deferred: full material overhaul, complete audio library, final cinematic ending.

@@ -25,9 +25,40 @@
       >
         <p class="pause-overlay__title">Paused</p>
         <p class="pause-overlay__hint">Press ESC to pause · Click Resume to continue</p>
+        <div class="pause-overlay__rules" id="pause-rules">
+          <p class="pause-overlay__rules-title">If you get stuck</p>
+          <p class="pause-overlay__rules-body">
+            If the floor feels normal, keep going downstairs.<br />
+            If something unnatural has changed, turn back the way you came.<br />
+            Reach the ground floor.
+          </p>
+        </div>
         <button type="button" id="resume-button" class="start-screen__button">
           Resume
         </button>
+      </div>
+      <div
+        id="subtitle-overlay"
+        class="subtitle-overlay subtitle-overlay--hidden"
+        aria-live="polite"
+      >
+        <p class="subtitle-overlay__text"></p>
+      </div>
+      <div
+        id="ending-screen"
+        class="ending-screen ending-screen--hidden"
+        aria-live="polite"
+      >
+        <p class="ending-screen__title">Ground floor</p>
+        <p class="ending-screen__body">You reached Floor 0. The building is quiet.</p>
+        <div class="ending-screen__actions">
+          <button type="button" id="ending-play-again" class="start-screen__button">
+            Play Again
+          </button>
+          <button type="button" id="ending-menu" class="start-screen__button">
+            Return to Menu
+          </button>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

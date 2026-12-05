@@ -1,4 +1,4 @@
-# Spatial Loop System (Phase 1.7)
+# Spatial Loop System (Phase 1.7 / 1.8)
 
 ## Overview
 
@@ -65,29 +65,38 @@ After success: disarm → require leaving source region → rearm. Secondary coo
 
 Intentional loop ≠ recovery. Recovery still uses `worldMinY ≈ −4.9`. After `LOOP_ACTIVE`, recovery checkpoint prefers A corridor safe.
 
-## Future return route (Phase 1.8+ — not shipped)
+## Return route (Phase 1.8 — shipped)
 
-Contract: walking back through Staircase A should become the “anomaly detected” choice. Forward frames are designed so an inverse mapping can be added without rewriting detection. **Return activation is not implemented in 1.7.**
+Complementary mapping using the same `mapPoseAcrossFrames` maths:
 
-`LoopTransitionEvent` (`direction: 'forward' | 'return'`) is the subscription boundary for future progression/anomalies.
+| Frame | Role | Ground Y | Forward |
+| --- | --- | --- | --- |
+| `loop.source.arrival.return` | Into A vestibule from corridor | `0` | Toward stair (−corridor exit) |
+| `loop.dest.descent.corridor` | B corridor landing | `0` | Out into NS wing |
+
+Return is enabled after the first successful intentional transfer. Logical FORWARD/RETURN depends on **entry side** (see `docs/GAMEPLAY_SYSTEM.md`), not permanent A/B labels.
+
+### Door presentation status
+
+Preferred natural door-mediated concealment was investigated. **Reliable visual concealment without compromising the accepted remap was not claimed this milestone.** The working coordinate remap remains the transition. Opening/closing doors never scores; only plane crossing scores. Documented limitation: short remap can still feel abrupt.
 
 ## DEV
 
 | API | Notes |
 | --- | --- |
-| `__ATA_GAME__.getDebugInfo().loop` | State, counts, frames, reject reason |
-| `__ATA_GAME__.restartGameplay()` | Full prologue reset |
+| `__ATA_GAME__.getDebugInfo().loop` / `.session` | Loop + progression/anomaly/narrative |
+| `__ATA_DEV__` | Seed / force anomaly / preview / restart |
 | F6 / F7 | External reposition → `notifyExternalReposition()` (not counted) |
 
 ## Tests
 
 - Pure frame maths: `LoopTransition.test.ts`
 - Controller arming / reject / reset: `LoopController.test.ts`
-- Real locomotion routes A–H: `LoopIntegration.test.ts`
+- Real locomotion routes: `LoopIntegration.test.ts`
+- Full gameplay routes: `GameplayIntegration.test.ts`
 
 ## Known limitations
 
-- Return transition not active.
-- No anomaly / floor countdown.
+- Transition remains instantaneous coordinate remap (no wormhole mesh / fade).
+- Door-mediated presentation deferred pending reliable occlusion architecture.
 - Concealment relies on matching materials/lighting in short stubs; manual visual check required.
-- Transition is instantaneous coordinate remap (no architectural “wormhole” mesh between buildings).

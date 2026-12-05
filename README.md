@@ -42,13 +42,12 @@ Open the URL printed in the terminal (usually `http://localhost:5173`).
 
 ## Current playable space
 
-Default world: **university floor prototype** (Phase 1.6).
+Default world: **university floor prototype** with Phase **1.8** gameplay.
 
-- ATA-204 start classroom → L-shaped corridor → ATA-206
-- Waiting-area landmarks, locked side rooms, atmospheric lighting profiles
-- Two opposite-end straight enclosed staircases (arrival west / descent south)
-- Prologue: arrival fire door locked; descent stairs open
-- See `docs/FLOOR.md` and `docs/STAIRCASES.md`
+- ATA-204 awakening → corridor → Stair B → spatial loop → observation attempts
+- Entry-relative FORWARD/RETURN decisions; Floor 8→0; anomalies; noticeboard story
+- Internal-thought subtitles; atmosphere profiles; audio infrastructure (silent until assets)
+- See `docs/GAMEPLAY_SYSTEM.md`, `docs/FLOOR.md`, `docs/STAIRCASES.md`, `docs/LOOP_SYSTEM.md`
 
 ## Tests
 
@@ -72,41 +71,26 @@ Vite `base` is `./` for relative asset paths on GitHub Pages project sites.
 ```text
 src/
   core/Game.ts
-  player/
-  physics/
-    CollisionWorld.ts
-    WalkSurface.ts
-    ...
-  world/
-    UniversityFloorBuilder.ts
-    CorridorBuilder.ts
-    FloorConfig.ts
-    architecture/StaircaseBuilder.ts
-    architecture/StaircaseConfig.ts
-    lighting/
-    triggers/
-    props/
-    ...
-  ui/
+  gameplay/
+    session/ GameSession
+    loop/ progression/ anomalies/ narrative/
+    atmosphere/ encounters/ audio/
+  player/ physics/ world/ ui/
 docs/
-  FLOOR.md
-  STAIRCASES.md
-  CLASSROOM.md
-  COLLISION.md
-  GAME_DESIGN.md
-  ROADMAP.md
+  GAMEPLAY_SYSTEM.md ANOMALY_SYSTEM.md NARRATIVE_SYSTEM.md
+  ATMOSPHERE_SYSTEM.md AUDIO_SYSTEM.md AUDIO_DISCOVERY.md
+  LOOP_SYSTEM.md FLOOR.md STAIRCASES.md …
 ```
 
 ## Current status
 
-Phase **1.7 — Seamless Spatial Loop System** is complete for this milestone.
+Phase **1.8 — Core Gameplay / Psychological Horror Foundation** closes Week 1 engineering scope (pending **manual** acceptance).
 
-- Prologue ATA-204 → corridor → Stair B → concealed transfer → Stair A vestibule → same corridor
-- Modular `gameplay/loop` controller; directional crossing; no classroom respawn on loops
-- Staircase/ceiling baseline from 1.6.4 retained; clock unchanged at 23:47
+- Bidirectional loop; Floor 8→0; anomalies; narrative noticeboards; thought subtitles
+- Atmosphere + encounter + audio foundations (no licensed horror library yet)
+- Automated tests do **not** replace manual desktop acceptance
 
-Still deferred: anomaly judgment (1.8), floor countdown, audio, horror events.  
-Automated tests do **not** replace manual visual acceptance. See `docs/LOOP_SYSTEM.md`.
+Deferred to Week 2+: full visual decay art pass, sound discovery, final cinematic ending.
 
 ## License
 

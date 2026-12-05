@@ -756,14 +756,15 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
 
   // Signage + lights (mounted to ceiling underside — not mid-air).
   const floorSign = createFloorIndicator(materials, id('sign'), floorLabel)
-  floorSign.position.set(
+  floorSign.group.position.set(
     -wellW / 2 + 0.08,
     corridorY,
     config.corridorLandingDepth * 0.5,
   )
-  floorSign.rotation.y = Math.PI / 2
-  group.add(floorSign)
-  entities.register(id('sign'), floorSign)
+  floorSign.group.rotation.y = Math.PI / 2
+  group.add(floorSign.group)
+  entities.register(id('sign'), floorSign.group)
+  group.userData.floorSign = floorSign
 
   const dirSign = createDirectionalSign(
     materials,

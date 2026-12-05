@@ -132,3 +132,123 @@ body {
   opacity: 0;
   visibility: hidden;
 }
+
+.subtitle-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  z-index: 9;
+  transform: translateX(-50%);
+  max-width: min(40rem, 90vw);
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.subtitle-overlay--hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.subtitle-overlay__text {
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: clamp(1.02rem, 2.35vw, 1.22rem);
+  font-style: italic;
+  letter-spacing: 0.015em;
+  line-height: 1.5;
+  color: rgba(242, 236, 226, 0.95);
+  text-shadow:
+    0 0 8px rgba(0, 0, 0, 0.55),
+    0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.pause-overlay__rules {
+  margin: 0.35rem 0 1.1rem;
+  max-width: 28rem;
+  text-align: center;
+}
+
+.pause-overlay__rules-title {
+  margin: 0 0 0.45rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #7a7a7a;
+}
+
+.pause-overlay__rules-body {
+  margin: 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+  color: #b8b8b8;
+  text-transform: none;
+}
+
+.ending-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  background: rgba(8, 8, 10, 0.9);
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+.ending-screen--hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ending-screen__title {
+  margin: 0;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #f2f2f2;
+}
+
+.ending-screen__body {
+  margin: 0 0 1rem;
+  max-width: 28rem;
+  text-align: center;
+  color: #9a9a9a;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+
+.ending-screen__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+.audio-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 1rem;
+  min-width: 16rem;
+  color: #b0b0b0;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.audio-settings__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.audio-settings__row input[type='range'] {
+  width: 8rem;
+}
