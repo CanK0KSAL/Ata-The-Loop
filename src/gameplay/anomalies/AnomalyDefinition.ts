@@ -21,6 +21,8 @@ export interface AnomalyContext {
   world: CollisionWorld
   doors: DoorController[]
   player: PlayerCollider
+  /** Live gameplay camera (observation-reactive anomalies). */
+  camera?: import('three').PerspectiveCamera | null
   /** Deterministic salt for multi-target anomalies (set by AnomalyDirector). */
   selectionSalt?: number
   /** DEV-only apply options for the current applySpecific call. */

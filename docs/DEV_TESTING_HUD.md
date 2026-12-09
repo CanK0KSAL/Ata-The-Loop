@@ -53,6 +53,7 @@ __ATA_DEV__.anomaly.apply('still_working')  // empty classrooms: monitors activa
 __ATA_DEV__.anomaly.apply('the_missing_room')
 __ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.start' })
 __ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.second' })
+__ATA_DEV__.anomaly.apply('the_watcher')    // lone corridor chair (observation-reactive)
 __ATA_DEV__.anomaly.apply(null)             // normal baseline, no score
 __ATA_DEV__.forceAnomaly('time_is_wrong')   // queue next beginAttempt
 __ATA_DEV__.forceNormal()                   // queue next beginAttempt normal
@@ -66,7 +67,7 @@ When `the_audience` is active, F8 shows:
 ANOMALY: The Audience
 TARGETS: ATA-204 and ATA-206
 CLUE: All student chairs face their room entrances
-CHAIRS: ATA-204: 12 chairs; ATA-206: 12 chairs
+DIAG: ATA-204: 12 chairs; ATA-206: 12 chairs
 CORRECT ROUTE: RETURN — STAIRWELL <entry side>
 ```
 
@@ -76,13 +77,33 @@ When `still_working` is active, F8 shows live per-room diagnostics:
 ANOMALY: Still Working
 TARGETS: ATA-204 and ATA-206
 CLUE: Computer monitors activate in empty classrooms
-CHAIRS: ATA-204: 0/12 (WAITING, …) · ATA-206: 1/12 (ACTIVATING, stage 1, t=0.4s, prox=1, lane=1) | pending:k
+DIAG: ATA-204: 0/12 (WAITING, …) · ATA-206: 1/12 (ACTIVATING, stage 1, t=0.4s, prox=1, lane=1) | pending:k
 CORRECT ROUTE: RETURN — STAIRWELL <entry side>
 ```
 
 `__ATA_DEV__.anomaly.apply('still_working')` arms WAITING rooms only — it does not skip the approach choreography.
 
 When `the_missing_room` is active, F8 shows the live target (ATA-204 or ATA-206) and insert/collider/door diagnostics.
+
+When `the_watcher` is active, F8 shows live encounter diagnostics:
+
+```text
+ANOMALY: The Watcher
+TARGETS: Corridor chair (classroom-section-center)
+CLUE: A lone chair in the corridor changes when unobserved
+PHASE: WAITING_FOR_FIRST_LOOK_AWAY
+OBSERVED: No
+POTENTIALLY VISIBLE: No
+OCCLUDED: No
+LOOK-AWAY TIME: 0.40s
+DISTANCE: 3.20m
+ROTATION CHANGE: pending
+POSITION CHANGE: pending
+COLLIDER: Active
+CORRECT ROUTE: RETURN — STAIRWELL <entry side>
+```
+
+`the_watcher` rejects apply if every authored spawn is player-occupied (no teleport).
 
 ## Environment previews (no progression change)
 

@@ -30,6 +30,7 @@ Ordinary darkness, story documents, aged walls, and permanent deterioration are 
 | `the_uninvited` | `classroom.second.door.main` | Closed | Forced open | Former teaching; retained as easy door cue |
 | `the_audience` | ATA-204 + ATA-206 student chairs (24 total) | Face whiteboards | All face their room doorways (+ both doors open) | Phase 2.3.1; one anomaly / one decision; eligible ~decay 0.14–0.66; desks unchanged; atomic rollback |
 | `the_missing_room` | ATA-204 **or** ATA-206 doorway (one/attempt) | Accessible classroom | Open door → solid wall insert + collider | Phase 2.3.3; spatial; eligible ~decay ≥0.34 (Floors 5–1); occupancy-safe; atomic rollback |
+| `the_watcher` | Corridor chair `anomaly.the_watcher.chair` | Empty corridor (no lone chair) | Chair appears; rotates / optionally approaches while unobserved | Phase 2.3.4; scripted/observation-reactive; eligible ~decay ≥0.34; evidence persists |
 | `time_is_wrong` | corridor clock | Baseline 23:47 | 03:17 | Easy visual; no audio |
 | `impossible_change` | `floor.sign.main` | Visible plaque | Sign hidden | Easy; approach-dependent |
 | `occupied_room` | ATA-206 whiteboard | Default yaw | Rotated +0.4 rad | Subtle; room entry helps |
@@ -70,14 +71,30 @@ Optional `canApply` / `isEligible` on catalogue entries:
 - **Thought:** Optional `I was just in there.` near ATA-204 sealed door (once).
 - **Restore:** Remove collider + mesh geometry; restore captured door open/closed + access/lock.
 
+### The Watcher (2.3.4)
+
+- **ID:** `the_watcher` — one scored anomaly; one anomaly-owned corridor chair.
+- **Entity:** `anomaly.the_watcher.chair` / collider `collision:anomaly.the_watcher.chair` via `ChairFactory` (local +Z forward).
+- **Initial placement:** Authored EW corridor poses (primary near classroom-section centreline, offset clear of the waiting bench). Occupancy-safe alternate poses.
+- **Initial orientation:** Sideways to corridor travel (±Z facing) so the later turn is unmistakable.
+- **Evidence:** The lone chair itself is already anomalous; orientation / approach reinforce it. Chair remains until attempt restore.
+- **Observation:** `ObservationQuery` — FOV cone (vertical FOV + aspect), expanded potential pad, unobserved margin, multi-point samples, structural occlusion rays (throttled in encounter; fresh check before each transform).
+- **Hysteresis:** ~0.45 s sustained observation; ~0.75 s sustained look-away; ≥~2 m separation before changes.
+- **State machine:** `WAITING_FOR_FIRST_OBSERVATION` → … → `FIRST_CHANGE_APPLIED` → … → optional `SECOND_CHANGE_APPLIED` / `COMPLETE` / `CANCELLED`.
+- **First change:** Instant yaw toward recorded player XZ while confidently unobserved (no visible interpolation).
+- **Second change:** Optional ~1.1 m approach toward recorded player if destination is safe, in-corridor, ≥2 m from player, and unobserved; otherwise skipped.
+- **Intensity cap:** At most one rotation + one position change per attempt.
+- **Eligibility:** `canApply` (valid unoccupied spawn); `isEligible` when applied decay ≥ 0.34.
+- **Audio:** Silent; optional hooks `onOrientationChange` / `onPositionChange` for a later pass.
+- **Restore:** Remove chair mesh + collider + entity registration; clear encounter state. Does not touch classroom furniture or peak decay.
+
 ## Remaining Phase 2.3 candidates (not implemented yet)
 
-- Chair orientation change when unobserved (`the_watcher`)
 - Player-directed whiteboard writing (`you_heard_it`)
 - Sequential lights reacting to movement (`behind_you`)
 - Multi-door open state (`they_are_all_open`)
 
-Weak catalogue entries will be rebalanced as stronger replacements land.
+Weak catalogue entries will be rebalanced as stronger replacements land after Phase 2.3.7.
 
 ## API
 

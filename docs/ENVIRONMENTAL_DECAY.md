@@ -59,8 +59,7 @@ F8 testing HUD shows active detail counts and material variant.
 | THE AUDIENCE (`the_audience`) | **Implemented (2.3.1)** | ATA-204 + ATA-206 (24 chairs) face their doorways; collider sync; decay preserved |
 | STILL WORKING (`still_working`) | **Implemented (2.3.2)** | ATA-204 + ATA-206 (24 monitors) activate; screen mats only; decay preserved |
 | THE MISSING ROOM (`the_missing_room`) | **Implemented (2.3.3)** | One classroom doorway sealed; insert uses shared `wallPaint` (tracks decay) |
-| THE MISSING ROOM | Not yet | Door + sealed wall; high collision risk |
-| THE WATCHER | Not yet | LOS / unobserved chair turn |
+| THE WATCHER (`the_watcher`) | **Implemented (2.3.4)** | Anomaly-owned corridor chair; shared chair materials track decay |
 | YOU HEARD IT | Not yet | Whiteboard writing silhouette |
 | BEHIND YOU | Not yet | Must not confuse with decay dimming |
 | THEY ARE ALL OPEN | Not yet | Multi-door encounter timing |

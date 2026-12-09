@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Vector3, type PerspectiveCamera } from 'three'
 import type { DoorController } from '../../world/interaction/DoorController'
 import type { PlayerCollider } from '../../physics/PlayerCollider'
 import type { UniversityFloorBuild } from '../../world/UniversityFloorBuilder'
@@ -12,6 +12,12 @@ import {
   getMissingRoomState,
   updateMissingRoomEncounter,
 } from '../anomalies/theMissingRoom'
+import {
+  cancelTheWatcherEncounter,
+  getWatcherDiagnostics,
+  getWatcherRuntime,
+  updateTheWatcherEncounter,
+} from '../anomalies/theWatcher'
 import type { AnomalyContext } from '../anomalies/AnomalyDefinition'
 
 interface ScheduledAction {
@@ -46,6 +52,7 @@ export class EncounterDirector {
   private readonly floor: UniversityFloorBuild
   private readonly getDoors: () => DoorController[]
   private world: CollisionWorld | null = null
+  private camera: PerspectiveCamera | null = null
   private playerRef: PlayerCollider | null = null
 
   constructor(
@@ -59,6 +66,11 @@ export class EncounterDirector {
   /** Optional collision world for anomaly context helpers. */
   bindWorld(world: CollisionWorld): void {
     this.world = world
+  }
+
+  /** Live camera for observation-reactive anomalies (The Watcher). */
+  bindCamera(camera: PerspectiveCamera): void {
+    this.camera = camera
   }
 
   setStillWorkingHooks(hooks: StillWorkingEncounterUiHook | null): void {
@@ -104,6 +116,7 @@ export class EncounterDirector {
         this.fired.delete(key)
       }
     }
+    cancelTheWatcherEncounter(this.floor)
   }
 
   reset(): void {
@@ -141,6 +154,7 @@ export class EncounterDirector {
       world: this.world,
       doors: this.getDoors(),
       player,
+      camera: this.camera,
     }
   }
 
@@ -200,6 +214,14 @@ export class EncounterDirector {
       }
     }
 
+    // The Watcher — unobserved chair orientation / approach.
+    if (getWatcherRuntime(this.floor)) {
+      const ctx = this.anomalyContext(player)
+      if (ctx) {
+        updateTheWatcherEncounter(ctx, player, this.camera, deltaSeconds)
+      }
+    }
+
     const next: ScheduledAction[] = []
     for (const action of this.actions) {
       if (action.attemptId !== this.attemptId) {
@@ -219,12 +241,16 @@ export class EncounterDirector {
     const still = getStillWorkingState(this.floor)
       ? getStillWorkingDiagnostics(this.floor)
       : null
+    const watcher = getWatcherRuntime(this.floor)
+      ? getWatcherDiagnostics(this.floor, this.playerRef ?? undefined)
+      : null
     return {
       queued: this.actions.map((a) => a.id),
       fired: [...this.fired],
       paused: this.paused,
       attemptId: this.attemptId,
       stillWorking: still,
+      theWatcher: watcher,
       playerPresent: this.playerRef !== null,
     }
   }

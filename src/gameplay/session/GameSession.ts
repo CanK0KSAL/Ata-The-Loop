@@ -18,6 +18,11 @@ import {
   formatMissingRoomDiagnostics,
   getMissingRoomState,
 } from '../anomalies/theMissingRoom'
+import {
+  formatWatcherDiagnostics,
+  getWatcherRuntime,
+  THE_WATCHER_ID,
+} from '../anomalies/theWatcher'
 import type { AnomalyDevApplyOptions } from '../anomalies/AnomalyDefinition'
 import { EncounterDirector } from '../encounters/EncounterDirector'
 import { AudioManager } from '../audio/AudioManager'
@@ -251,6 +256,16 @@ export class GameSession {
         getMissingRoomState(this.floor)?.label ?? snap.anomalyTarget
       snap.anomalyDiagnostics = formatMissingRoomDiagnostics(
         this.anomalies.getContext(),
+      )
+    }
+    if (prog.anomalyId === THE_WATCHER_ID || getWatcherRuntime(this.floor)) {
+      const runtime = getWatcherRuntime(this.floor)
+      snap.anomalyTarget = runtime
+        ? `Corridor chair (${runtime.spawn.label})`
+        : 'Corridor chair'
+      snap.anomalyDiagnostics = formatWatcherDiagnostics(
+        this.floor,
+        this.anomalies.getContext().player,
       )
     }
     return snap

@@ -447,7 +447,7 @@ describe('The Audience (the_audience) — both classrooms', () => {
     expect(text).toContain('ANOMALY: The Audience')
     expect(text).toContain('TARGETS: ATA-204 and ATA-206')
     expect(text).toContain('CLUE: All student chairs face their room entrances')
-    expect(text).toContain('CHAIRS: ATA-204: 12 chairs; ATA-206: 12 chairs')
+    expect(text).toContain('DIAG: ATA-204: 12 chairs; ATA-206: 12 chairs')
     expect(text).toContain('CORRECT ROUTE: RETURN — STAIRWELL A')
   })
 })

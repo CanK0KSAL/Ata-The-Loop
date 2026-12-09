@@ -164,6 +164,14 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Eligible ~Floors 5–1 via persistent decay; DEV target selection supported
 - DEV: `__ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.start' })`
 
+#### 2.3.4 The Watcher (implemented — pending manual visual acceptance)
+
+- Anomaly id `the_watcher`: lone corridor chair (`anomaly.the_watcher.chair`) reacts when unobserved
+- First change: rotate to face recorded player position; optional second: safe approach (~1.1 m)
+- Observation FOV + occlusion utility; hysteresis; max two authored changes; silent (audio hooks ready)
+- Eligible ~Floors 5–1 via persistent decay (≥0.34); does not remove classroom chairs
+- DEV: `__ATA_DEV__.anomaly.apply('the_watcher')`
+
 ### 2.4 Lighting and shadows
 
 ### 2.5 Architecture and furniture art

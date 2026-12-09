@@ -575,6 +575,7 @@ export class Game {
       this.subtitleOverlay,
       () => this.applyLightingPresentation(),
     )
+    this.session.encounters.bindCamera(this.camera)
     this.session.narrative.applyNoticeboards()
 
     this.player.resetToSpawn(floor.spawnFeet)

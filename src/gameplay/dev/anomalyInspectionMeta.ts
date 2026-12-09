@@ -64,6 +64,13 @@ const META: Record<string, AnomalyInspectionMeta> = {
     clue: 'The classroom doorway opens onto a solid wall',
     diagnostics: 'Doorway wall insert + collider',
   },
+  the_watcher: {
+    id: 'the_watcher',
+    displayName: 'The Watcher',
+    target: 'Corridor chair (anomaly.the_watcher.chair)',
+    clue: 'A lone chair in the corridor changes when unobserved',
+    diagnostics: 'Observation-reactive orientation + optional approach',
+  },
 }
 
 export function getAnomalyInspectionMeta(

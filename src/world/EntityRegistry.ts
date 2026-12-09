@@ -79,6 +79,14 @@ export class EntityRegistry {
     }
   }
 
+  /** Remove a temporary entity registration (anomaly-owned props). */
+  unregister(id: string): boolean {
+    const removed = this.entities.delete(id)
+    this.originals.delete(id)
+    this.colliderIds.delete(id)
+    return removed
+  }
+
   has(id: string): boolean {
     return this.entities.has(id)
   }

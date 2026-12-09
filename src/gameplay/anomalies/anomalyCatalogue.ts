@@ -20,6 +20,13 @@ import {
   restoreTheMissingRoom,
   THE_MISSING_ROOM_ID,
 } from './theMissingRoom'
+import {
+  applyTheWatcher,
+  canApplyTheWatcher,
+  isTheWatcherEligible,
+  restoreTheWatcher,
+  THE_WATCHER_ID,
+} from './theWatcher'
 
 function findDoor(ctx: { doors: { build: { entityId: string } }[] }, id: string) {
   return ctx.doors.find((d) => d.build.entityId === id) as
@@ -89,6 +96,22 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
     },
     restore(ctx) {
       restoreTheMissingRoom(ctx)
+    },
+  },
+  {
+    id: THE_WATCHER_ID,
+    category: 'scripted',
+    difficulty: 'medium',
+    requiresAudio: false,
+    canApply: canApplyTheWatcher,
+    isEligible: isTheWatcherEligible,
+    apply(ctx) {
+      if (!applyTheWatcher(ctx)) {
+        throw new Error('the_watcher prerequisites failed')
+      }
+    },
+    restore(ctx) {
+      restoreTheWatcher(ctx)
     },
   },
   {
