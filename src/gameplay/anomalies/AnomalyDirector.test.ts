@@ -72,7 +72,15 @@ describe('AnomalyDirector', () => {
   it('excludes audio-required anomalies from available pool', () => {
     const { director } = setup()
     expect(director.getAvailable().every((a) => !a.requiresAudio)).toBe(true)
-    expect(ANOMALY_CATALOGUE.length).toBeGreaterThanOrEqual(4)
+    expect(ANOMALY_CATALOGUE.length).toBeGreaterThanOrEqual(5)
+    expect(ANOMALY_CATALOGUE.some((a) => a.id === 'the_audience')).toBe(true)
+  })
+
+  it('applySpecific respects canApply and does not mark failed anomalies active', () => {
+    const { director } = setup()
+    const miss = director.applySpecific('missing_anomaly_xyz')
+    expect(miss.present).toBe(false)
+    expect(director.getActiveId()).toBeNull()
   })
 
   it('forceNormal skips anomaly', () => {

@@ -134,7 +134,14 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Distinct presentation fingerprints across Floors 8→1
 - See `docs/ENVIRONMENTAL_DECAY.md`
 
-### 2.3 Strong visual and environmental anomalies (next)
+### 2.3 Strong visual and environmental anomalies (in progress)
+
+#### 2.3.1 The Audience (implemented — pending manual visual acceptance)
+
+- Anomaly id `the_audience`: ATA-204 + ATA-206 student chairs face their doorways (one coordinated event)
+- Both classroom doors open as presentation aids; chairs remain the primary clue
+- Eligible via persistent decay band (~Floors 7–3); atomic restore syncs transforms + colliders
+- DEV: `__ATA_DEV__.anomaly.apply('the_audience')`
 
 ### 2.4 Lighting and shadows
 

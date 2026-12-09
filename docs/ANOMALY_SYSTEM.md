@@ -27,6 +27,7 @@ Ordinary darkness, story documents, aged walls, and permanent deterioration are 
 | ID | Target | Normal | Anomalous | Notes |
 | --- | --- | --- | --- | --- |
 | `the_uninvited` | `classroom.second.door.main` | Closed | Forced open | Teaching; obvious from corridor |
+| `the_audience` | ATA-204 + ATA-206 student chairs (24 total) | Face whiteboards | All face their room doorways (+ both doors open) | Phase 2.3.1; one anomaly / one decision; eligible ~decay 0.14–0.66; desks unchanged; atomic rollback |
 | `time_is_wrong` | corridor clock | Baseline 23:47 | 03:17 | Easy visual; no audio |
 | `impossible_change` | `floor.sign.main` | Visible plaque | Sign hidden | Easy; approach-dependent |
 | `occupied_room` | ATA-206 whiteboard | Default yaw | Rotated +0.4 rad | Subtle; room entry helps |
@@ -38,16 +39,25 @@ Decay materials and stains do not change anomaly truth. Anomaly restore leaves p
 
 Late-stage deterioration can make some visual clues harder (darker walls / dimmer secondary lights). Plaques and notice text remain MeshBasic / high-contrast where possible.
 
-## Recommendations for Phase 2.3 (not implemented now)
+`the_audience` mutates chair transforms/colliders in **both** ATA-204 and ATA-206 as a single attempt anomaly. Restore returns every chair + both door presentation states and must preserve material decay / detail state.
 
-- All classroom chairs facing the doorway  
-- Unexpected multi-monitor activation  
-- Impossible solid wall behind a classroom door  
-- Chair orientation change when unobserved  
-- Player-directed whiteboard writing  
-- Sequential lights reacting to movement  
+## Eligibility hooks
 
-Current catalogue is too subtle for mid/late floors; prioritize large-silhouette spatial contradictions over small prop tweaks.
+Optional `canApply` / `isEligible` on catalogue entries:
+
+- `canApply` — hard prerequisites (entities exist). Failure → never apply, never mark active.
+- `isEligible` — stage/decay band for **random** selection. DEV `applySpecific` may bypass eligibility but not `canApply`.
+
+## Remaining Phase 2.3 candidates (not implemented yet)
+
+- Unexpected multi-monitor activation (`still_working`)
+- Impossible solid wall behind a classroom door (`the_missing_room`)
+- Chair orientation change when unobserved (`the_watcher`)
+- Player-directed whiteboard writing (`you_heard_it`)
+- Sequential lights reacting to movement (`behind_you`)
+- Multi-door open state (`they_are_all_open`)
+
+Weak catalogue entries will be rebalanced as stronger replacements land.
 
 ## API
 

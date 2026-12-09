@@ -29,6 +29,8 @@ export interface DevInspectionSnapshot {
   anomalyDisplayName: string
   anomalyTarget: string
   anomalyClue: string
+  /** Optional DEV diagnostics (chair counts, etc.). */
+  anomalyDiagnostics: string | null
   entrySide: StairSide | null
   /** Null during unscored prologue — no scored answer yet. */
   correctRoute: CorrectRouteInfo | null
@@ -147,6 +149,9 @@ export function buildDevInspectionSnapshot(
     anomalyClue: prog.anomalyPresent
       ? (meta?.clue ?? '(unknown)')
       : 'No anomaly — baseline observation',
+    anomalyDiagnostics: prog.anomalyPresent
+      ? (meta?.diagnostics ?? null)
+      : null,
     entrySide: prog.entrySide,
     correctRoute,
     prologueHint,
@@ -180,10 +185,13 @@ export function formatDevInspectionLines(
   lines.push(`FLOOR: ${snap.logicalFloor}  ATTEMPT: ${snap.attemptId}`)
 
   if (snap.anomalyPresent && snap.anomalyId) {
-    lines.push(`ANOMALY: ${snap.anomalyId}`)
-    lines.push(`NAME: ${snap.anomalyDisplayName}`)
-    lines.push(`TARGET: ${snap.anomalyTarget}`)
+    lines.push(`ANOMALY: ${snap.anomalyDisplayName}`)
+    lines.push(`ID: ${snap.anomalyId}`)
+    lines.push(`TARGETS: ${snap.anomalyTarget}`)
     lines.push(`CLUE: ${snap.anomalyClue}`)
+    if (snap.anomalyDiagnostics) {
+      lines.push(`CHAIRS: ${snap.anomalyDiagnostics}`)
+    }
   } else {
     lines.push('ANOMALY: NONE')
     lines.push(`CLUE: ${snap.anomalyClue}`)

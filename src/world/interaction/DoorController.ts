@@ -192,6 +192,19 @@ export class DoorController {
     return this.close(player, true)
   }
 
+  /**
+   * Anomaly/script restore: always return the leaf to closed, even if the
+   * player currently occupies the doorway volume.
+   */
+  forceClosed(): void {
+    this.targetAngle = 0
+    this.currentAngle = 0
+    this.build.hinge.rotation.y = 0
+    this.state = 'closed'
+    this.build.group.updateMatrixWorld(true)
+    this.syncLeafCollider(true)
+  }
+
   /** Restore angle/lock/access captured at construction. */
   restoreDefaultState(player?: PlayerCollider): void {
     this.access = this.defaults.access

@@ -8,6 +8,8 @@ export interface AnomalyInspectionMeta {
   displayName: string
   target: string
   clue: string
+  /** Optional DEV-only detail (e.g. chair counts per room). */
+  diagnostics?: string
 }
 
 const META: Record<string, AnomalyInspectionMeta> = {
@@ -40,6 +42,13 @@ const META: Record<string, AnomalyInspectionMeta> = {
     displayName: 'Closing Door',
     target: 'classroom.second.door.main + proximity slam',
     clue: 'ATA-206 door open; slams when approached',
+  },
+  the_audience: {
+    id: 'the_audience',
+    displayName: 'The Audience',
+    target: 'ATA-204 and ATA-206',
+    clue: 'All student chairs face their room entrances',
+    diagnostics: 'ATA-204: 12 chairs; ATA-206: 12 chairs',
   },
 }
 

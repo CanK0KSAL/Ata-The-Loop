@@ -52,19 +52,17 @@ __ATA_DEV__.hud.snapshot()  // VARIANT, DECAY, DETAILS n/m
 
 F8 testing HUD shows active detail counts and material variant.
 
-## Phase 2.3 anomaly candidates (assessment only)
+## Phase 2.3 anomaly status
 
-| Candidate | Entities / APIs | Collision | Visibility | Notes |
-| --- | --- | --- | --- | --- |
-| THE AUDIENCE | Classroom chair meshes in builders; need addressable chair IDs | None if rotate in place | Both entries if ATA-206 open / visible through door | Requires chair entity IDs (may need registry work) |
-| STILL WORKING | Monitor `screen` materials; classroom PC groups | None | Room approach | Easy; emissive spike on existing screens |
-| THE MISSING ROOM | Door + wall segment; CollisionWorld register/remove | **High** — must seal walk + restore | Corridor face-on | Hardest; temporary collider + hide room |
-| THE WATCHER | Single chair entity + player LOS / behind-camera check | None | Timing-sensitive | Needs observation helper |
-| YOU HEARD IT | Whiteboard canvas / text texture API | None | Classroom entry | Strong silhouette; good teaching replacement |
-| BEHIND YOU | LightGroupRegistry setGroupEnabled | None | Whole floor | Must not be confused with baseline decay dimming |
-| THEY ARE ALL OPEN | DoorController open/slam on multiple doors | Door leaf colliders | Corridor | EncounterDirector timing |
-
-Do not implement these in 2.2.2. Keep current catalogue until 2.3 acceptance.
+| Candidate | Status | Notes |
+| --- | --- | --- |
+| THE AUDIENCE (`the_audience`) | **Implemented (2.3.1)** | ATA-204 + ATA-206 (24 chairs) face their doorways; collider sync; decay preserved |
+| STILL WORKING | Not yet | Monitor emissive spike |
+| THE MISSING ROOM | Not yet | Door + sealed wall; high collision risk |
+| THE WATCHER | Not yet | LOS / unobserved chair turn |
+| YOU HEARD IT | Not yet | Whiteboard writing silhouette |
+| BEHIND YOU | Not yet | Must not confuse with decay dimming |
+| THEY ARE ALL OPEN | Not yet | Multi-door encounter timing |
 
 ## Limitations
 

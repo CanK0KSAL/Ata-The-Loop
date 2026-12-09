@@ -48,9 +48,20 @@ SCORED ANSWER: (not yet — complete first descent)
 __ATA_DEV__.anomaly.list()
 __ATA_DEV__.anomaly.active()
 __ATA_DEV__.anomaly.apply('time_is_wrong')  // current attempt, no score
+__ATA_DEV__.anomaly.apply('the_audience')   // ATA-204 + ATA-206 chairs face doorways
 __ATA_DEV__.anomaly.apply(null)             // normal baseline, no score
 __ATA_DEV__.forceAnomaly('time_is_wrong')   // queue next beginAttempt
 __ATA_DEV__.forceNormal()                   // queue next beginAttempt normal
+```
+
+When `the_audience` is active, F8 shows:
+
+```text
+ANOMALY: The Audience
+TARGETS: ATA-204 and ATA-206
+CLUE: All student chairs face their room entrances
+CHAIRS: ATA-204: 12 chairs; ATA-206: 12 chairs
+CORRECT ROUTE: RETURN — STAIRWELL <entry side>
 ```
 
 ## Environment previews (no progression change)

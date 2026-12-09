@@ -1,4 +1,11 @@
 import type { AnomalyDefinition } from './AnomalyDefinition'
+import {
+  applyTheAudience,
+  canApplyTheAudience,
+  isTheAudienceEligible,
+  restoreTheAudience,
+  THE_AUDIENCE_ID,
+} from './theAudience'
 
 function findDoor(ctx: { doors: { build: { entityId: string } }[] }, id: string) {
   return ctx.doors.find((d) => d.build.entityId === id) as
@@ -18,6 +25,22 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
     },
     restore(ctx) {
       findDoor(ctx, 'classroom.second.door.main')?.slamClosed(ctx.player)
+    },
+  },
+  {
+    id: THE_AUDIENCE_ID,
+    category: 'visual',
+    difficulty: 'medium',
+    requiresAudio: false,
+    canApply: canApplyTheAudience,
+    isEligible: isTheAudienceEligible,
+    apply(ctx) {
+      if (!applyTheAudience(ctx)) {
+        throw new Error('the_audience prerequisites failed')
+      }
+    },
+    restore(ctx) {
+      restoreTheAudience(ctx)
     },
   },
   {

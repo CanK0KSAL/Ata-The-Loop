@@ -17,6 +17,10 @@ export interface AnomalyDefinition {
   category: AnomalyCategory
   difficulty: 'teaching' | 'easy' | 'medium'
   requiresAudio: boolean
+  /** When false, exclude from random selection (DEV applySpecific may still force). */
+  isEligible?: (ctx: AnomalyContext) => boolean
+  /** Hard prerequisites — if false, must not apply or score as active. */
+  canApply?: (ctx: AnomalyContext) => boolean
   apply: (ctx: AnomalyContext) => void
   restore: (ctx: AnomalyContext) => void
 }

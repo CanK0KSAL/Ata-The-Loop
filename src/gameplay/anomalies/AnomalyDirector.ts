@@ -68,7 +68,15 @@ export class AnomalyDirector {
     if (!chosen) {
       return { present: false, id: null, teaching: false }
     }
-    chosen.apply(this.ctx)
+    // DEV may force past isEligible, but never past hard canApply failures.
+    if (chosen.canApply && !chosen.canApply(this.ctx)) {
+      return { present: false, id: null, teaching: false }
+    }
+    try {
+      chosen.apply(this.ctx)
+    } catch {
+      return { present: false, id: null, teaching: false }
+    }
     this.active = chosen
     return {
       present: true,
@@ -86,7 +94,12 @@ export class AnomalyDirector {
   }
 
   getAvailable(): AnomalyDefinition[] {
-    return ANOMALY_CATALOGUE.filter((a) => !a.requiresAudio)
+    return ANOMALY_CATALOGUE.filter(
+      (a) =>
+        !a.requiresAudio &&
+        (!a.canApply || a.canApply(this.ctx)) &&
+        (!a.isEligible || a.isEligible(this.ctx)),
+    )
   }
 
   restoreActive(): void {
@@ -119,8 +132,13 @@ export class AnomalyDirector {
       chosen = null
       this.forceNormal = false
     } else if (this.forcedId) {
-      chosen = ANOMALY_CATALOGUE.find((a) => a.id === this.forcedId) ?? null
+      const forced =
+        ANOMALY_CATALOGUE.find((a) => a.id === this.forcedId) ?? null
       this.forcedId = null
+      // Forced IDs bypass isEligible but still require canApply.
+      if (forced && (!forced.canApply || forced.canApply(this.ctx))) {
+        chosen = forced
+      }
     } else if (options.teaching) {
       chosen =
         ANOMALY_CATALOGUE.find((a) => a.difficulty === 'teaching') ??
@@ -153,7 +171,20 @@ export class AnomalyDirector {
     }
 
     if (chosen) {
-      chosen.apply(this.ctx)
+      if (chosen.canApply && !chosen.canApply(this.ctx)) {
+        chosen = null
+      }
+    }
+
+    if (chosen) {
+      try {
+        chosen.apply(this.ctx)
+      } catch {
+        chosen = null
+      }
+    }
+
+    if (chosen) {
       this.active = chosen
       this.recent = [...this.recent.filter((id) => id !== chosen!.id), chosen.id].slice(
         -4,
