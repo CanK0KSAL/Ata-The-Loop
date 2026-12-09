@@ -157,6 +157,13 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Slow staggered per-monitor timeline (~3.8 s/room); independent room state machines
 - Teaching thought deferred until first monitor lights
 
+#### 2.3.3 The Missing Room (implemented — pending manual visual acceptance)
+
+- Anomaly id `the_missing_room`: one classroom doorway sealed by a solid wall insert
+- Targets ATA-204 or ATA-206 (one per attempt); occupancy-safe; real collider
+- Eligible ~Floors 5–1 via persistent decay; DEV target selection supported
+- DEV: `__ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.start' })`
+
 ### 2.4 Lighting and shadows
 
 ### 2.5 Architecture and furniture art

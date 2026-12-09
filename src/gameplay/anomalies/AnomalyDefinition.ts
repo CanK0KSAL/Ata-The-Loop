@@ -9,12 +9,22 @@ export type AnomalyCategory =
   | 'landmark'
   | 'room'
   | 'scripted'
+  | 'spatial'
+
+export interface AnomalyDevApplyOptions {
+  /** Explicit classroom target for the_missing_room (and similar). */
+  target?: 'classroom.start' | 'classroom.second'
+}
 
 export interface AnomalyContext {
   floor: UniversityFloorBuild
   world: CollisionWorld
   doors: DoorController[]
   player: PlayerCollider
+  /** Deterministic salt for multi-target anomalies (set by AnomalyDirector). */
+  selectionSalt?: number
+  /** DEV-only apply options for the current applySpecific call. */
+  devApplyOptions?: AnomalyDevApplyOptions
 }
 
 export interface AnomalyDefinition {

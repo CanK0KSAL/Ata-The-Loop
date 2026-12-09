@@ -29,6 +29,7 @@ Ordinary darkness, story documents, aged walls, and permanent deterioration are 
 | `still_working` | ATA-204 + ATA-206 student monitors (24) | Dim idle screens | Cascading activation + soft fill lights; both doors open | **Teaching** (2.3.2); proximity banks; eligible ~decay 0.14–0.66; atomic restore |
 | `the_uninvited` | `classroom.second.door.main` | Closed | Forced open | Former teaching; retained as easy door cue |
 | `the_audience` | ATA-204 + ATA-206 student chairs (24 total) | Face whiteboards | All face their room doorways (+ both doors open) | Phase 2.3.1; one anomaly / one decision; eligible ~decay 0.14–0.66; desks unchanged; atomic rollback |
+| `the_missing_room` | ATA-204 **or** ATA-206 doorway (one/attempt) | Accessible classroom | Open door → solid wall insert + collider | Phase 2.3.3; spatial; eligible ~decay ≥0.34 (Floors 5–1); occupancy-safe; atomic rollback |
 | `time_is_wrong` | corridor clock | Baseline 23:47 | 03:17 | Easy visual; no audio |
 | `impossible_change` | `floor.sign.main` | Visible plaque | Sign hidden | Easy; approach-dependent |
 | `occupied_room` | ATA-206 whiteboard | Default yaw | Rotated +0.4 rad | Subtle; room entry helps |
@@ -60,9 +61,17 @@ Optional `canApply` / `isEligible` on catalogue entries:
 - `canApply` — hard prerequisites (entities exist). Failure → never apply, never mark active.
 - `isEligible` — stage/decay band for **random** selection. DEV `applySpecific` may bypass eligibility but not `canApply`.
 
+### The Missing Room (2.3.3)
+
+- **ID:** `the_missing_room` — one scored anomaly; one target classroom per attempt.
+- **Targets:** `classroom.start` (ATA-204, preferred) or `classroom.second` (ATA-206).
+- **Presentation:** Door forced open + scripted access; anomaly-owned wall insert just inside the doorway (shared `wallPaint`, physical UVs); real `collision:missing_room.insert`.
+- **Safety:** Rejects apply if the player occupies the target (explicit DEV target never silently swaps).
+- **Thought:** Optional `I was just in there.` near ATA-204 sealed door (once).
+- **Restore:** Remove collider + mesh geometry; restore captured door open/closed + access/lock.
+
 ## Remaining Phase 2.3 candidates (not implemented yet)
 
-- Impossible solid wall behind a classroom door (`the_missing_room`)
 - Chair orientation change when unobserved (`the_watcher`)
 - Player-directed whiteboard writing (`you_heard_it`)
 - Sequential lights reacting to movement (`behind_you`)

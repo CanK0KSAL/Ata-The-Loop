@@ -55,6 +55,13 @@ export const THOUGHTS: ThoughtDef[] = [
     durationMs: 2800,
   },
   {
+    id: 'missing_room.memory',
+    text: 'I was just in there.',
+    minStage: 8,
+    once: 'session',
+    durationMs: 3200,
+  },
+  {
     id: 'success.return',
     text: 'It worked...',
     minStage: 8,

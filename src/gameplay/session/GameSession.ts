@@ -14,6 +14,11 @@ import {
   formatStillWorkingDiagnostics,
   setStillWorkingTeachingHintPending,
 } from '../anomalies/stillWorking'
+import {
+  formatMissingRoomDiagnostics,
+  getMissingRoomState,
+} from '../anomalies/theMissingRoom'
+import type { AnomalyDevApplyOptions } from '../anomalies/AnomalyDefinition'
 import { EncounterDirector } from '../encounters/EncounterDirector'
 import { AudioManager } from '../audio/AudioManager'
 import { FootstepSystem } from '../audio/FootstepSystem'
@@ -91,6 +96,11 @@ export class GameSession {
         if (!this.thoughts.getDeliveredIds().includes('still_working.who')) {
           this.thoughts.tryTrigger('still_working.who', 8)
         }
+      },
+    })
+    this.encounters.setMissingRoomHooks({
+      onMemoryThought: () => {
+        this.thoughts.tryTrigger('missing_room.memory', 10)
       },
     })
     this.audio = new AudioManager()
@@ -236,6 +246,13 @@ export class GameSession {
       )
       snap.anomalyDiagnostics = `${formatStillWorkingDiagnostics(this.floor)} | pending:${queued.length}`
     }
+    if (prog.anomalyId === 'the_missing_room') {
+      snap.anomalyTarget =
+        getMissingRoomState(this.floor)?.label ?? snap.anomalyTarget
+      snap.anomalyDiagnostics = formatMissingRoomDiagnostics(
+        this.anomalies.getContext(),
+      )
+    }
     return snap
   }
 
@@ -260,10 +277,22 @@ export class GameSession {
   }
 
   /** DEV/tests: set current attempt anomaly without scoring or new attempt id. */
-  overrideCurrentAnomaly(id: string | null): void {
+  overrideCurrentAnomaly(
+    id: string | null,
+    options?: AnomalyDevApplyOptions,
+  ): {
+    present: boolean
+    id: string | null
+    rejectedReason?: string
+  } {
     this.encounters.cancelAttempt()
-    const result = this.anomalies.applySpecific(id)
+    const result = this.anomalies.applySpecific(id, options)
     this.progression.setCurrentAnomaly(result.present, result.id)
+    return {
+      present: result.present,
+      id: result.id,
+      rejectedReason: result.rejectedReason,
+    }
   }
 
   /** Queue force for the next prepareNextObservation (after upcoming transition). */

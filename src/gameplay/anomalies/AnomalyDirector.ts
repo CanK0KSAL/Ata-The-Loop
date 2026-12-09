@@ -1,5 +1,9 @@
 import { ANOMALY_CATALOGUE } from './anomalyCatalogue'
-import type { AnomalyContext, AnomalyDefinition } from './AnomalyDefinition'
+import type {
+  AnomalyContext,
+  AnomalyDefinition,
+  AnomalyDevApplyOptions,
+} from './AnomalyDefinition'
 
 function mulberry32(seed: number): () => number {
   let t = seed >>> 0
@@ -24,12 +28,20 @@ export class AnomalyDirector {
   private scoredAttemptsStarted = 0
   private consecutiveNormal = 0
   private consecutiveAnomaly = 0
+  private selectionSalt = 0
 
   private readonly ctx: AnomalyContext
 
   constructor(ctx: AnomalyContext, seed = 0xa7a17) {
     this.ctx = ctx
     this.rng = mulberry32(seed)
+  }
+
+  private nextSelectionSalt(): number {
+    this.selectionSalt =
+      (this.selectionSalt + 1 + Math.floor(this.rng() * 97)) >>> 0
+    this.ctx.selectionSalt = this.selectionSalt
+    return this.selectionSalt
   }
 
   setSeed(seed: number): void {
@@ -54,13 +66,19 @@ export class AnomalyDirector {
   /**
    * Replace the active anomaly on the current attempt (DEV/tests).
    * Does not advance selection counters.
+   * Optional `options.target` selects classroom for multi-target anomalies.
    */
-  applySpecific(id: string | null): {
+  applySpecific(
+    id: string | null,
+    options?: AnomalyDevApplyOptions,
+  ): {
     present: boolean
     id: string | null
     teaching: boolean
+    rejectedReason?: string
   } {
     this.restoreActive()
+    this.ctx.devApplyOptions = undefined
     if (id === null) {
       return { present: false, id: null, teaching: false }
     }
@@ -68,15 +86,29 @@ export class AnomalyDirector {
     if (!chosen) {
       return { present: false, id: null, teaching: false }
     }
+    this.ctx.devApplyOptions = options
+    this.nextSelectionSalt()
     // DEV may force past isEligible, but never past hard canApply failures.
     if (chosen.canApply && !chosen.canApply(this.ctx)) {
-      return { present: false, id: null, teaching: false }
+      const reason =
+        options?.target && id === 'the_missing_room'
+          ? `target ${options.target} unavailable or occupied`
+          : 'canApply failed'
+      this.ctx.devApplyOptions = undefined
+      return {
+        present: false,
+        id: null,
+        teaching: false,
+        rejectedReason: reason,
+      }
     }
     try {
       chosen.apply(this.ctx)
     } catch {
+      this.ctx.devApplyOptions = undefined
       return { present: false, id: null, teaching: false }
     }
+    this.ctx.devApplyOptions = undefined
     this.active = chosen
     return {
       present: true,
@@ -91,6 +123,10 @@ export class AnomalyDirector {
 
   getActiveId(): string | null {
     return this.active?.id ?? null
+  }
+
+  getContext(): AnomalyContext {
+    return this.ctx
   }
 
   getAvailable(): AnomalyDefinition[] {
@@ -177,6 +213,8 @@ export class AnomalyDirector {
     }
 
     if (chosen) {
+      this.ctx.devApplyOptions = undefined
+      this.nextSelectionSalt()
       try {
         chosen.apply(this.ctx)
       } catch {

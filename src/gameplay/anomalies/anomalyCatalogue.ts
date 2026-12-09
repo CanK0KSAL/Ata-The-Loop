@@ -13,6 +13,13 @@ import {
   restoreStillWorking,
   STILL_WORKING_ID,
 } from './stillWorking'
+import {
+  applyTheMissingRoom,
+  canApplyTheMissingRoom,
+  isTheMissingRoomEligible,
+  restoreTheMissingRoom,
+  THE_MISSING_ROOM_ID,
+} from './theMissingRoom'
 
 function findDoor(ctx: { doors: { build: { entityId: string } }[] }, id: string) {
   return ctx.doors.find((d) => d.build.entityId === id) as
@@ -66,6 +73,22 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
     },
     restore(ctx) {
       restoreTheAudience(ctx)
+    },
+  },
+  {
+    id: THE_MISSING_ROOM_ID,
+    category: 'spatial',
+    difficulty: 'medium',
+    requiresAudio: false,
+    canApply: canApplyTheMissingRoom,
+    isEligible: isTheMissingRoomEligible,
+    apply(ctx) {
+      if (!applyTheMissingRoom(ctx)) {
+        throw new Error('the_missing_room prerequisites failed')
+      }
+    },
+    restore(ctx) {
+      restoreTheMissingRoom(ctx)
     },
   },
   {

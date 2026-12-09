@@ -57,6 +57,13 @@ const META: Record<string, AnomalyInspectionMeta> = {
     clue: 'Computer monitors activate in empty classrooms',
     diagnostics: 'ATA-204: 12 monitors; ATA-206: 12 monitors',
   },
+  the_missing_room: {
+    id: 'the_missing_room',
+    displayName: 'The Missing Room',
+    target: 'ATA-204 or ATA-206 (one per attempt)',
+    clue: 'The classroom doorway opens onto a solid wall',
+    diagnostics: 'Doorway wall insert + collider',
+  },
 }
 
 export function getAnomalyInspectionMeta(

@@ -8,6 +8,10 @@ import {
   getStillWorkingState,
   updateStillWorkingEncounter,
 } from '../anomalies/stillWorking'
+import {
+  getMissingRoomState,
+  updateMissingRoomEncounter,
+} from '../anomalies/theMissingRoom'
 import type { AnomalyContext } from '../anomalies/AnomalyDefinition'
 
 interface ScheduledAction {
@@ -22,6 +26,10 @@ export type StillWorkingEncounterUiHook = {
   onFirstMonitorActivated?: (roomLabel: string) => void
 }
 
+export type MissingRoomEncounterUiHook = {
+  onMemoryThought?: () => void
+}
+
 /**
  * Lightweight gameplay-time encounter scheduler.
  * Owns attempt-scoped delayed actions (closing_door slam, still_working banks).
@@ -33,6 +41,7 @@ export class EncounterDirector {
   private attemptId = 0
   private readonly scratch = new Vector3()
   private stillWorkingHooks: StillWorkingEncounterUiHook | null = null
+  private missingRoomHooks: MissingRoomEncounterUiHook | null = null
 
   private readonly floor: UniversityFloorBuild
   private readonly getDoors: () => DoorController[]
@@ -54,6 +63,10 @@ export class EncounterDirector {
 
   setStillWorkingHooks(hooks: StillWorkingEncounterUiHook | null): void {
     this.stillWorkingHooks = hooks
+  }
+
+  setMissingRoomHooks(hooks: MissingRoomEncounterUiHook | null): void {
+    this.missingRoomHooks = hooks
   }
 
   /** @deprecated use setStillWorkingHooks */
@@ -174,6 +187,16 @@ export class EncounterDirector {
           this.stillWorkingHooks ?? undefined,
           deltaSeconds,
         )
+      }
+    }
+
+    // The Missing Room — sparse ATA-204 memory thought near the sealed door.
+    if (getMissingRoomState(this.floor)) {
+      const ctx = this.anomalyContext(player)
+      if (ctx) {
+        updateMissingRoomEncounter(ctx, () => {
+          this.missingRoomHooks?.onMemoryThought?.()
+        })
       }
     }
 

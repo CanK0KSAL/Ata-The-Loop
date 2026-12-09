@@ -50,10 +50,15 @@ __ATA_DEV__.anomaly.active()
 __ATA_DEV__.anomaly.apply('time_is_wrong')  // current attempt, no score
 __ATA_DEV__.anomaly.apply('the_audience')   // ATA-204 + ATA-206 chairs face doorways
 __ATA_DEV__.anomaly.apply('still_working')  // empty classrooms: monitors activate
+__ATA_DEV__.anomaly.apply('the_missing_room')
+__ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.start' })
+__ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.second' })
 __ATA_DEV__.anomaly.apply(null)             // normal baseline, no score
 __ATA_DEV__.forceAnomaly('time_is_wrong')   // queue next beginAttempt
 __ATA_DEV__.forceNormal()                   // queue next beginAttempt normal
 ```
+
+Explicit `the_missing_room` targets reject (no silent substitute) if you are standing inside that classroom.
 
 When `the_audience` is active, F8 shows:
 
@@ -76,6 +81,8 @@ CORRECT ROUTE: RETURN — STAIRWELL <entry side>
 ```
 
 `__ATA_DEV__.anomaly.apply('still_working')` arms WAITING rooms only — it does not skip the approach choreography.
+
+When `the_missing_room` is active, F8 shows the live target (ATA-204 or ATA-206) and insert/collider/door diagnostics.
 
 ## Environment previews (no progression change)
 

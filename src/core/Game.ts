@@ -450,10 +450,18 @@ export class Game {
       /**
        * Replace the current attempt anomaly without scoring or progressing.
        * Pass null for a normal baseline attempt.
+       * Optional second arg: { target: 'classroom.start' | 'classroom.second' }
+       * for the_missing_room (rejects if that room is occupied — no silent swap).
        */
-      apply: (id: string | null) => {
-        this.session?.overrideCurrentAnomaly(id)
-        return this.session?.getDevInspectionSnapshot() ?? null
+      apply: (
+        id: string | null,
+        options?: { target?: 'classroom.start' | 'classroom.second' },
+      ) => {
+        const result = this.session?.overrideCurrentAnomaly(id, options)
+        return {
+          ...(this.session?.getDevInspectionSnapshot() ?? {}),
+          applyResult: result ?? null,
+        }
       },
       /** Queue for the next beginAttempt (does not change current world immediately). */
       forceNext: (id: string) => this.session?.forceAnomaly(id),
@@ -465,6 +473,8 @@ export class Game {
     return [
       'F3 collision debug | F4 lighting | F5 stair access | F6/F7 teleport | F8 testing HUD',
       '__ATA_DEV__.anomaly.list() / .active() / .apply("time_is_wrong") / .apply(null)',
+      '__ATA_DEV__.anomaly.apply("the_missing_room", { target: "classroom.start" })',
+      '__ATA_DEV__.anomaly.apply("the_missing_room", { target: "classroom.second" })',
       '__ATA_DEV__.forceNormal() / forceAnomaly(id) — queue next attempt',
       '__ATA_DEV__.environment.previewFloor(1) / .restore() / .state() / .peakDecay()',
       '__ATA_DEV__.hud.toggle() / .snapshot()',
