@@ -84,13 +84,16 @@ describe('Texture manifest & URLs', () => {
     expect(aged.sourceUrl).toContain('PaintedPlaster014')
   })
 
-  it('keeps pristine and decay plaster map refs explicitly separated', () => {
+  it('keeps pristine, aged, and damaged plaster map refs explicitly separated', () => {
     const wall = getMaterialDefinition('wallPaint')!
     expect(wall.maps?.albedo).toBe('plaster.color')
     expect(wall.variantMaps?.ABANDONED?.albedo).toBe('plaster.aged.color')
-    expect(wall.variantMaps?.DETERIORATED?.albedo).toBe('plaster.aged.color')
+    expect(wall.variantMaps?.DETERIORATED?.albedo).toBe('plaster.damaged.color')
     expect(wall.variantMaps?.NEGLECTED).toBeUndefined()
     expect(wall.variantMaps?.PRISTINE).toBeUndefined()
+    expect(lookupTextureAsset('plaster.damaged.color')?.path).toContain(
+      'PaintedPlaster010',
+    )
   })
 })
 

@@ -64,7 +64,7 @@ export function atmosphereProfileFromDecay(
   if (decay <= 0.02) {
     return 'PRISTINE'
   }
-  if (decay < 0.32) {
+  if (decay < 0.3) {
     return 'NEGLECTED'
   }
   if (decay < 0.58) {
@@ -78,7 +78,9 @@ export function lightingProfileForAtmosphere(
 ): LightingProfileId {
   switch (profile) {
     case 'PRISTINE':
+      return 'NORMAL'
     case 'NEGLECTED':
+      // Mild secondary dimming starts at Floor 7–6 — not a Floor-5 cliff.
       return 'NORMAL'
     case 'ABANDONED':
     case 'DETERIORATED':
@@ -95,15 +97,13 @@ export function baseLightingScale(decay: number, ending: boolean): number {
   if (ending) {
     return 0.62
   }
-  return Math.max(0.55, 1 - decay * 0.38)
+  // Earlier, gentler falloff so Floors 7–6 already feel slightly tired.
+  return Math.max(0.55, 1 - decay * 0.42)
 }
 
+/** @deprecated Prefer setDecay on the detail layer; kept for presentation contract. */
 export function detailOpacityFromDecay(decay: number): number {
-  if (decay <= 0.05) {
-    return 0
-  }
-  // Gentle ramp so early neglect shows sparse stains; Floor 1 is dense.
-  return Math.min(1, Math.max(0, (decay - 0.05) / 0.95))
+  return Math.min(1, Math.max(0, decay))
 }
 
 export function buildDecayPresentation(

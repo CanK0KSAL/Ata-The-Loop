@@ -39,6 +39,9 @@ export interface DevInspectionSnapshot {
   atmosphereProfile: string
   appliedDecay: number
   peakDecay: number
+  materialVariant: string
+  activeDetailCount: number
+  catalogDetailCount: number
   environmentPreviewActive: boolean
   correctCount: number
   incorrectCount: number
@@ -53,6 +56,9 @@ export interface DevInspectionInput {
   atmosphereProfile: string
   appliedDecay: number
   peakDecay: number
+  materialVariant: string
+  activeDetailCount: number
+  catalogDetailCount: number
   environmentPreviewActive: boolean
   recoveryCount: number
   forwardTriggerArmed: boolean
@@ -150,6 +156,9 @@ export function buildDevInspectionSnapshot(
     atmosphereProfile: input.atmosphereProfile,
     appliedDecay: input.appliedDecay,
     peakDecay: input.peakDecay,
+    materialVariant: input.materialVariant,
+    activeDetailCount: input.activeDetailCount,
+    catalogDetailCount: input.catalogDetailCount,
     environmentPreviewActive: input.environmentPreviewActive,
     correctCount: prog.correctCount,
     incorrectCount: prog.incorrectCount,
@@ -199,8 +208,12 @@ export function formatDevInspectionLines(
     `SCORING ARMED: ${snap.scoringArmed ? 'YES' : 'NO'}  (F=${snap.forwardTriggerArmed ? '1' : '0'} R=${snap.returnTriggerArmed ? '1' : '0'})`,
   )
   lines.push(`ATMO: ${snap.atmosphereProfile}`)
+  lines.push(`VARIANT: ${snap.materialVariant}`)
   lines.push(
     `DECAY: ${Math.round(snap.appliedDecay * 100)}%  PEAK: ${Math.round(snap.peakDecay * 100)}%`,
+  )
+  lines.push(
+    `DETAILS: ${snap.activeDetailCount}/${snap.catalogDetailCount} active`,
   )
   lines.push(
     `CORRECT: ${snap.correctCount}  INCORRECT: ${snap.incorrectCount}`,

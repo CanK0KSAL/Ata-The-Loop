@@ -1,75 +1,74 @@
-# Environmental Decay (Phase 2.2)
+# Environmental Decay (Phase 2.2 / 2.2.2)
 
-## Why decay was invisible before
+## Why Phase 2.2 looked flat on most floors
 
-Phase 2.1 created material variants (`PRISTINE` → `DETERIORATED`) and a DEV preview API, but **production gameplay never called `materials.setVariant` / `setDecay`**. `AtmosphereDirector` only switched lighting profiles, and `syncFromProgress` used the **logical floor**, so a wrong decision that reset plaques to Floor 8 could also return a cleaner atmosphere band.
+Root causes (confirmed in code):
 
-## Production integration
+1. **Single albedo cliff at ~0.32** — `materialVariantFromDecay` kept PaintedPlaster017 until decay ≥ 0.32 (Floor 5), then swapped to PaintedPlaster014. Floors 7–6 shared the same maps; Floors 4–1 shared the same aged maps.
+2. **Lighting cliff at the same threshold** — UNEASY profile only from ABANDONED onward.
+3. **Detail layer was opacity-ramped circular stains** — twelve similar blobs whose only difference was opacity, not cumulative authored content.
+4. **Continuous scalars alone** were too subtle under corridor lighting to read as distinct stages.
+
+Phase 2.2.2 keeps Floor 8 pristine and adds **cumulative stage-gated geometry + a third wall albedo band**.
+
+## Floor decay parameters
+
+| Floor | Decay | Material band | Wall albedo | Env details |
+| --- | --- | --- | --- | --- |
+| 8 | 0.00 | PRISTINE | PaintedPlaster017 | 0 |
+| 7 | 0.15 | NEGLECTED | 017 + wear scalars | Wear: baseboard dirt, door scuffs, floor marks |
+| 6 | 0.25 | NEGLECTED | 017 + stronger scalars | + moisture drips, ceiling discolor, bench dust |
+| 5 | 0.35 | ABANDONED | PaintedPlaster014 | + paper debris, corner dust |
+| 4 | 0.50 | ABANDONED | 014 + stronger | + peeling paint, desk dust, more paper |
+| 3 | 0.65 | DETERIORATED | PaintedPlaster010 | + damaged ceiling panels, corrosion, large damp |
+| 2 | 0.80 | DETERIORATED | 010 + heavier | + heavy peel, debris clusters, fixture aging |
+| 1 | 1.00 | DETERIORATED | 010 max | + end-stage wall/ceiling/damp extras |
+| 0 | ending | restrained | ending contract | not max-damage |
+
+## Architecture
 
 ```text
-GameSession (observation boundary)
-  → NarrativeDirector (persistent highest stage)
-  → AtmosphereDirector.syncFromProgress({ logicalFloor, highestNarrativeStage, … })
-       → peakDecay = max(previous, stageDecay, floorDecay)   // monotonic
-       → materials.setDecay(peakDecay)
-       → decayDetails.setOpacity(…)
-       → lights.setProfile + setGlobalIntensityScale(lightingScale)
+AtmosphereDirector.applyPresentation
+  → materials.setDecay(decay)          // maps + continuous scalars
+  → decayDetails.setDecay(decay)       // cumulative catalog visibility
+  → lights profile + lightingScale
 ```
 
-Decay is part of the **observation baseline**, not a scored anomaly.
+Catalog: `EnvironmentalDetailCatalog.ts` — stable IDs, `minDecay`, reusable instances.  
+Textures: procedural masks in `DetailTextures.ts` (non-circular scuff/drip/peel/…).
 
-## Floor parameters
+## Persistence
 
-| Floor | Decay | Typical look |
-| --- | --- | --- |
-| 8 | 0.00 | Accepted pristine university |
-| 7 | 0.15 | Early neglect |
-| 6 | 0.25 | Early neglect (darker than 7) |
-| 5 | 0.35 | Abandonment begins |
-| 4 | 0.50 | Clear unused interior |
-| 3 | 0.65 | Distinct deterioration |
-| 2 | 0.80 | Heavy aging |
-| 1 | 1.00 | Maximum intended decay |
-| 0 | ending | `FINAL_SILENCE` — restrained, not max-damage |
+Wrong route → Floor 8 plaques, peakDecay kept, details stay.  
+Full restart / `atmosphere.reset()` → PRISTINE, 0 details.
 
-Adjacent floors that share a discrete material band still differ via **continuous scalar blends** (color / roughness / metalness / normal strength) and **localized stain opacity**.
-
-## Persistent decay
-
-Incorrect route → logical floor 8, narrative stage kept, **peakDecay kept**.
-
-Full restart / Play Again → peakDecay 0, PRISTINE materials, stains hidden.
-
-## Localized detail
-
-`DecayDetailLayer` places a bounded set of non-colliding dirt / damp / ceiling stain meshes with deterministic world positions. Opacity ramps with decay; individual stains appear at fixed thresholds.
-
-## DEV commands
+## DEV
 
 ```js
-__ATA_DEV__.environment.previewFloor(8)
-__ATA_DEV__.environment.previewFloor(4)
-__ATA_DEV__.environment.previewFloor(1)
+__ATA_DEV__.environment.previewFloor(8) // … through 1
 __ATA_DEV__.environment.restore()
-__ATA_DEV__.environment.state()
-__ATA_DEV__.environment.peakDecay()
-__ATA_DEV__.restart()
+__ATA_DEV__.hud.snapshot()  // VARIANT, DECAY, DETAILS n/m
 ```
 
-Material-only band compare (lighting unchanged by materials API):
+F8 testing HUD shows active detail counts and material variant.
 
-```js
-__ATA_DEV__.materials.pristine()
-__ATA_DEV__.materials.abandoned()
-__ATA_DEV__.materials.restore() // restores production environment, not always pristine
-```
+## Phase 2.3 anomaly candidates (assessment only)
 
-Previews do not score routes, unlock narrative, or raise peakDecay.
+| Candidate | Entities / APIs | Collision | Visibility | Notes |
+| --- | --- | --- | --- | --- |
+| THE AUDIENCE | Classroom chair meshes in builders; need addressable chair IDs | None if rotate in place | Both entries if ATA-206 open / visible through door | Requires chair entity IDs (may need registry work) |
+| STILL WORKING | Monitor `screen` materials; classroom PC groups | None | Room approach | Easy; emissive spike on existing screens |
+| THE MISSING ROOM | Door + wall segment; CollisionWorld register/remove | **High** — must seal walk + restore | Corridor face-on | Hardest; temporary collider + hide room |
+| THE WATCHER | Single chair entity + player LOS / behind-camera check | None | Timing-sensitive | Needs observation helper |
+| YOU HEARD IT | Whiteboard canvas / text texture API | None | Classroom entry | Strong silhouette; good teaching replacement |
+| BEHIND YOU | LightGroupRegistry setGroupEnabled | None | Whole floor | Must not be confused with baseline decay dimming |
+| THEY ARE ALL OPEN | DoorController open/slam on multiple doors | Door leaf colliders | Corridor | EncounterDirector timing |
+
+Do not implement these in 2.2.2. Keep current catalogue until 2.3 acceptance.
 
 ## Limitations
 
-- Not a full peeling-paint / mold art pass (Phase 2.5 furniture/architecture polish).
-- No dedicated photographic dirt atlases yet — stains are procedural canvas textures.
-- Major lighting/shadow overhaul is Phase 2.4.
-- Stronger anomalies are Phase 2.3.
-- Floor 0 authored exit environment remains temporary victory UI.
+- Procedural masks, not photoreal peel atlases.
+- Furniture dust is approximate world placement, not per-desk UV paint.
+- Lighting overhaul still Phase 2.4.
+- Artistic acceptance requires desktop comparison of Floors 8→1.

@@ -20,7 +20,8 @@ Local files are 1K JPG Color / NormalGL / Roughness (Metalness for Metal006 only
 | Asset | Source URL | Local path prefix | Maps included | Role / notes |
 | --- | --- | --- | --- | --- |
 | PaintedPlaster017 | https://ambientcg.com/view?id=PaintedPlaster017 | `public/assets/textures/architecture/PaintedPlaster017_*` | Color, NormalGL, Roughness | **Pristine** institutional walls (neutral off-white). Replaces unsuitable red PaintedPlaster001. |
-| PaintedPlaster014 | https://ambientcg.com/view?id=PaintedPlaster014 | `public/assets/textures/decay/PaintedPlaster014_*` | Color, NormalGL, Roughness | **Decay preview** (muted gray aged plaster). Not used for pristine. |
+| PaintedPlaster014 | https://ambientcg.com/view?id=PaintedPlaster014 | `public/assets/textures/decay/PaintedPlaster014_*` | Color, NormalGL, Roughness | **Abandonment** walls (muted gray). Floors 5–4 band. |
+| PaintedPlaster010 | https://ambientcg.com/view?id=PaintedPlaster010 | `public/assets/textures/decay/PaintedPlaster010_*` | Color, NormalGL, Roughness | **Deterioration+** walls (dirtier beige-gray). Floors 3–1 band. |
 | Terrazzo001 | https://ambientcg.com/view?id=Terrazzo001 | `public/assets/textures/flooring/Terrazzo001_*` | Color, NormalGL, Roughness | Corridor flooring; physical tile ~1.4 m |
 | OfficeCeiling001 | https://ambientcg.com/view?id=OfficeCeiling001 | `public/assets/textures/ceilings/OfficeCeiling001_*` | Color, NormalGL, Roughness | Acoustic panel ceiling (~3.85 m) |
 | WoodFloor043 | https://ambientcg.com/view?id=WoodFloor043 | `public/assets/textures/wood/WoodFloor043_*` | Color, NormalGL, Roughness | Desk/door laminate stand-in; restrained normals |
@@ -33,11 +34,12 @@ Local files are 1K JPG Color / NormalGL / Roughness (Metalness for Metal006 only
 | --- | --- |
 | PaintedPlaster001 | Albedo is strongly red (~RGB 201,62,51). Unsuitable for pristine university walls. Not redistributed. |
 
-### Phase 2.2 localized decay overlays
+### Phase 2.2 / 2.2.2 localized decay overlays
 
 | Asset | Source | License | Notes |
 | --- | --- | --- | --- |
-| Procedural dirt / damp / ceiling stain canvases | This project | Original | Runtime `CanvasTexture` in `DecayDetailLayer` — not photographic packs |
+| Procedural scuff / drip / peel / dust / paper / grime / ceiling / corrosion masks | This project | Original | Runtime `CanvasTexture` via `DetailTextures.ts` |
+| Cumulative environmental detail meshes | This project | Original | Data-driven catalog in `EnvironmentalDetailCatalog.ts` |
 
 License text: https://creativecommons.org/publicdomain/zero/1.0/
 

@@ -212,7 +212,8 @@ export class AtmosphereDirector {
     this.floor.lights.setProfile(presentation.lightingProfile)
     this.floor.lights.setGlobalIntensityScale(presentation.lightingScale)
     this.floor.materials.setDecay(presentation.decay)
-    this.floor.decayDetails?.setOpacity(presentation.detailOpacity)
+    // Cumulative env details keyed by decay (not a single opacity ramp).
+    this.floor.decayDetails?.setDecay(presentation.decay)
     this.onLighting?.(presentation.lightingProfile)
   }
 
@@ -247,7 +248,10 @@ export class AtmosphereDirector {
       materialVariant: this.floor.materials.getVariant(),
       materialDecay: this.floor.materials.getDecay(),
       detailOpacity: this.floor.decayDetails?.getOpacity() ?? 0,
-      note: 'Production decay applied via materials.setDecay + detail overlays',
+      activeDetailCount: this.floor.decayDetails?.getActiveCount() ?? 0,
+      catalogDetailCount: this.floor.decayDetails?.getCatalogSize() ?? 0,
+      detailFingerprint: this.floor.decayDetails?.getPresentationFingerprint() ?? '',
+      note: 'Production decay: materials.setDecay + cumulative environmental details',
     }
   }
 }

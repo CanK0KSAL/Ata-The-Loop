@@ -45,7 +45,7 @@ export const TEXTURE_MANIFEST: TextureAssetDefinition[] = [
     sourceUrl: 'https://ambientcg.com/view?id=PaintedPlaster017',
   },
 
-  // --- Aged plaster decay preview — PaintedPlaster014 CC0 (muted gray, not red) ---
+  // --- Aged plaster (abandonment) — PaintedPlaster014 CC0 (muted gray) ---
   {
     id: 'plaster.aged.color',
     path: 'assets/textures/decay/PaintedPlaster014_Color.jpg',
@@ -81,6 +81,44 @@ export const TEXTURE_MANIFEST: TextureAssetDefinition[] = [
     wrap: 'repeat',
     license: 'CC0 1.0',
     sourceUrl: 'https://ambientcg.com/view?id=PaintedPlaster014',
+  },
+
+  // --- Damaged plaster (deterioration+) — PaintedPlaster010 CC0 (dirtier beige-gray) ---
+  {
+    id: 'plaster.damaged.color',
+    path: 'assets/textures/decay/PaintedPlaster010_Color.jpg',
+    role: 'albedo',
+    isColorData: true,
+    availability: 'available',
+    resolution: 1024,
+    physicalCoverageMeters: 2,
+    wrap: 'repeat',
+    license: 'CC0 1.0',
+    sourceUrl: 'https://ambientcg.com/view?id=PaintedPlaster010',
+  },
+  {
+    id: 'plaster.damaged.normal',
+    path: 'assets/textures/decay/PaintedPlaster010_NormalGL.jpg',
+    role: 'normal',
+    isColorData: false,
+    availability: 'available',
+    resolution: 1024,
+    physicalCoverageMeters: 2,
+    wrap: 'repeat',
+    license: 'CC0 1.0',
+    sourceUrl: 'https://ambientcg.com/view?id=PaintedPlaster010',
+  },
+  {
+    id: 'plaster.damaged.roughness',
+    path: 'assets/textures/decay/PaintedPlaster010_Roughness.jpg',
+    role: 'roughness',
+    isColorData: false,
+    availability: 'available',
+    resolution: 1024,
+    physicalCoverageMeters: 2,
+    wrap: 'repeat',
+    license: 'CC0 1.0',
+    sourceUrl: 'https://ambientcg.com/view?id=PaintedPlaster010',
   },
 
   // --- Terrazzo floor ---

@@ -127,6 +127,13 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - `__ATA_DEV__.anomaly.apply(id)` for current-attempt inspection without scoring
 - See `docs/DEV_TESTING_HUD.md`
 
+### 2.2.2 Definitive floor-by-floor environmental art (done — pending manual visual acceptance)
+
+- Cumulative stage-gated environmental details (wear → end)
+- Third wall albedo band (PaintedPlaster010) for deterioration+
+- Distinct presentation fingerprints across Floors 8→1
+- See `docs/ENVIRONMENTAL_DECAY.md`
+
 ### 2.3 Strong visual and environmental anomalies (next)
 
 ### 2.4 Lighting and shadows

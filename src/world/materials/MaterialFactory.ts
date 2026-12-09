@@ -197,19 +197,19 @@ function categoryDecayFactors(category: string): {
 } {
   switch (category) {
     case 'paint':
-      return { darken: 0.2, roughness: 0.14, metalness: 0, normalBoost: 0.15 }
+      return { darken: 0.32, roughness: 0.2, metalness: 0, normalBoost: 0.25 }
     case 'flooring':
-      return { darken: 0.16, roughness: 0.2, metalness: 0, normalBoost: 0.1 }
+      return { darken: 0.24, roughness: 0.26, metalness: 0, normalBoost: 0.15 }
     case 'ceiling':
-      return { darken: 0.22, roughness: 0.12, metalness: 0, normalBoost: 0.05 }
+      return { darken: 0.3, roughness: 0.16, metalness: 0, normalBoost: 0.1 }
     case 'wood':
-      return { darken: 0.14, roughness: 0.16, metalness: 0, normalBoost: 0.2 }
+      return { darken: 0.22, roughness: 0.22, metalness: 0, normalBoost: 0.28 }
     case 'metal':
-      return { darken: 0.12, roughness: 0.22, metalness: -0.2, normalBoost: 0.15 }
+      return { darken: 0.18, roughness: 0.28, metalness: -0.28, normalBoost: 0.2 }
     case 'plastic':
-      return { darken: 0.14, roughness: 0.12, metalness: 0, normalBoost: 0 }
+      return { darken: 0.2, roughness: 0.18, metalness: 0, normalBoost: 0 }
     case 'concrete':
-      return { darken: 0.15, roughness: 0.1, metalness: 0, normalBoost: 0.1 }
+      return { darken: 0.22, roughness: 0.14, metalness: 0, normalBoost: 0.15 }
     case 'glass':
       return { darken: 0.08, roughness: 0.25, metalness: 0, normalBoost: 0 }
     case 'emissive':

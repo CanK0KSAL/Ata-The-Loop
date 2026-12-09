@@ -41,10 +41,10 @@ materials.setVariant('PRISTINE') // DEV band helper (anchor intensities)
 
 | Variant | Wall albedo | Intent |
 | --- | --- | --- |
-| PRISTINE | PaintedPlaster017 | In-use university |
-| NEGLECTED | 017 + mild scalars | Poor maintenance |
-| ABANDONED | PaintedPlaster014 + scalars | Unused / aged |
-| DETERIORATED | 014 + stronger continuous decay | Severe aging |
+| PRISTINE | PaintedPlaster017 | In-use university (Floor 8) |
+| NEGLECTED | 017 + stronger scalars | Wear / neglect (Floors 7–6) |
+| ABANDONED | PaintedPlaster014 + scalars | Abandonment (Floors 5–4) |
+| DETERIORATED | PaintedPlaster010 + scalars | Severe aging (Floors 3–1) |
 
 Continuous decay differentiates floors that share a band (e.g. Floor 7 vs 6).
 
@@ -54,8 +54,8 @@ Continuous decay differentiates floors that share a band (e.g. Floor 7 vs 6).
 
 ## Asset budget
 
-- 22 JPG maps @ 1K ≈ 16.7 MB compressed
-- Families: plaster 017, aged 014, terrazzo, ceiling, wood, concrete, metal
+- 25 JPG maps @ 1K (added PaintedPlaster010 Color/Normal/Roughness)
+- Families: plaster 017, aged 014, damaged 010, terrazzo, ceiling, wood, concrete, metal
 
 ## Limitations
 

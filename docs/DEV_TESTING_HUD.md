@@ -29,7 +29,9 @@ Live values from `GameSession.getDevInspectionSnapshot()`:
 - Entry stairwell
 - Correct logical decision + physical stairwell (entry-relative)
 - Scoring armed + forward/return trigger arms
-- Atmosphere profile, applied decay %, peak decay %
+- Atmosphere profile, material variant band
+- Applied decay %, peak decay %
+- Active environmental detail count / catalog size
 - Correct/incorrect counters, emergency recoveries
 - `*** ENVIRONMENT PREVIEW ACTIVE ***` when `environment.previewFloor` overrides presentation
 

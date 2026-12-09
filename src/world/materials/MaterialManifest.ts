@@ -20,22 +20,22 @@ export const MATERIAL_DEFINITIONS: MaterialDefinition[] = [
       roughness: 'plaster.roughness',
     },
     variantMaps: {
-      // NEGLECTED keeps pristine maps + mild scalars (poor maintenance, not decay albedo).
+      // NEGLECTED keeps pristine maps + stronger scalars (wear without full aged albedo).
       ABANDONED: {
         albedo: 'plaster.aged.color',
         normal: 'plaster.aged.normal',
         roughness: 'plaster.aged.roughness',
       },
       DETERIORATED: {
-        albedo: 'plaster.aged.color',
-        normal: 'plaster.aged.normal',
-        roughness: 'plaster.aged.roughness',
+        albedo: 'plaster.damaged.color',
+        normal: 'plaster.damaged.normal',
+        roughness: 'plaster.damaged.roughness',
       },
     },
     variantScalars: {
-      NEGLECTED: { colorMultiplier: 0.94, roughnessAdd: 0.04 },
-      ABANDONED: { colorMultiplier: 0.92, roughnessAdd: 0.06 },
-      DETERIORATED: { colorMultiplier: 0.84, roughnessAdd: 0.1 },
+      NEGLECTED: { colorMultiplier: 0.9, roughnessAdd: 0.06 },
+      ABANDONED: { colorMultiplier: 0.88, roughnessAdd: 0.08 },
+      DETERIORATED: { colorMultiplier: 0.8, roughnessAdd: 0.12 },
     },
   },
   {
@@ -59,15 +59,15 @@ export const MATERIAL_DEFINITIONS: MaterialDefinition[] = [
         roughness: 'plaster.aged.roughness',
       },
       DETERIORATED: {
-        albedo: 'plaster.aged.color',
-        normal: 'plaster.aged.normal',
-        roughness: 'plaster.aged.roughness',
+        albedo: 'plaster.damaged.color',
+        normal: 'plaster.damaged.normal',
+        roughness: 'plaster.damaged.roughness',
       },
     },
     variantScalars: {
-      NEGLECTED: { colorMultiplier: 0.93, roughnessAdd: 0.04 },
-      ABANDONED: { colorMultiplier: 0.9, roughnessAdd: 0.06 },
-      DETERIORATED: { colorMultiplier: 0.82, roughnessAdd: 0.1 },
+      NEGLECTED: { colorMultiplier: 0.88, roughnessAdd: 0.06 },
+      ABANDONED: { colorMultiplier: 0.84, roughnessAdd: 0.08 },
+      DETERIORATED: { colorMultiplier: 0.76, roughnessAdd: 0.12 },
     },
   },
   {
