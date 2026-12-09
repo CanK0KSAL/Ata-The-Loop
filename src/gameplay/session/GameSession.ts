@@ -16,6 +16,10 @@ import { DoorAudioBinding } from '../audio/DoorAudioBinding'
 import { describeBaseline } from '../anomalies/WorldBaseline'
 import type { ThoughtPresenter } from '../narrative/ThoughtController'
 import type { StairSide } from '../loop/LoopConfig'
+import {
+  buildDevInspectionSnapshot,
+  type DevInspectionSnapshot,
+} from '../dev/DevInspectionState'
 
 export type SessionUiState =
   | 'START_SCREEN'
@@ -125,6 +129,20 @@ export class GameSession {
     this.narrative.onPrologueStart()
   }
 
+  /** Apply production environmental baseline from current narrative + progression. */
+  applyEnvironmentalBaseline(options?: {
+    logicalFloor?: number
+    ending?: boolean
+  }): void {
+    const prog = this.progression.getSnapshot()
+    this.atmosphere.syncFromProgress({
+      logicalFloor: options?.logicalFloor ?? prog.floor,
+      highestNarrativeStage: this.narrative.getHighestStage(),
+      incorrectCount: prog.incorrectCount,
+      ending: options?.ending ?? prog.floor <= 0,
+    })
+  }
+
   update(
     deltaSeconds: number,
     player: import('../../physics/PlayerCollider').PlayerCollider,
@@ -160,13 +178,33 @@ export class GameSession {
         Number(narr.highestStage),
         String(atmo.profile),
         this.floor.lights.getProfile().id,
+        this.atmosphere.getPeakDecay(),
       ),
+      environment: this.atmosphere.getDebug(),
       anomaly: this.anomalies.getDebug(),
       encounters: this.encounters.getDebug(),
       audio: this.audio.getDebug(),
       loop: this.loop.getDebugSnapshot(),
       recoveryCount: this.world.getRecoveryCount(),
+      inspection: this.getDevInspectionSnapshot(),
     }
+  }
+
+  /** Authoritative DEV HUD snapshot — derived only from live directors. */
+  getDevInspectionSnapshot(): DevInspectionSnapshot {
+    const prog = this.progression.getSnapshot()
+    const loop = this.loop.getDebugSnapshot()
+    return buildDevInspectionSnapshot({
+      progression: prog,
+      narrativeStage: this.narrative.getHighestStage(),
+      atmosphereProfile: this.atmosphere.getProfile(),
+      appliedDecay: this.floor.materials.getDecay(),
+      peakDecay: this.atmosphere.getPeakDecay(),
+      environmentPreviewActive: this.atmosphere.isPreviewActive(),
+      recoveryCount: this.world.getRecoveryCount(),
+      forwardTriggerArmed: Boolean(loop.forwardArmed),
+      returnTriggerArmed: Boolean(loop.returnArmed),
+    })
   }
 
   dispose(): void {
@@ -211,10 +249,19 @@ export class GameSession {
       return
     }
 
+    // Observation boundary transaction:
+    // 1) restore attempt anomaly  2) cancel encounters  3) progression already scored
+    // 4) narrative / persistent decay  5) environmental baseline  6) noticeboards
+    // 7) new anomaly  8) spatial transition already completed by LoopController
+    this.anomalies.restoreActive()
+    this.encounters.cancelAttempt()
+
     if (scored.result === 'unscored') {
       this.syncFloorSigns(8)
       this.narrative.onFirstLoop()
-      this.prepareNextObservation()
+      this.applyEnvironmentalBaseline({ logicalFloor: 8 })
+      this.narrative.applyNoticeboards()
+      this.beginNextAttempt()
       return
     }
 
@@ -225,14 +272,13 @@ export class GameSession {
       scored.floor,
       this.progression.getSnapshot().incorrectCount,
     )
-    this.atmosphere.syncFromProgress(
-      scored.floor,
-      this.progression.getSnapshot().incorrectCount,
-    )
+    this.applyEnvironmentalBaseline({
+      logicalFloor: scored.floor,
+      ending: scored.victory,
+    })
+    this.narrative.applyNoticeboards()
 
     if (scored.victory) {
-      this.anomalies.restoreActive()
-      this.encounters.cancelAttempt()
       this.syncFloorSigns(0)
       this.narrative.onFinalSequence()
       this.progression.markVictory()
@@ -240,12 +286,10 @@ export class GameSession {
       return
     }
 
-    this.prepareNextObservation()
+    this.beginNextAttempt()
   }
 
-  private prepareNextObservation(): void {
-    this.anomalies.restoreActive()
-    this.encounters.cancelAttempt()
+  private beginNextAttempt(): void {
     const { present, id, teaching } = this.anomalies.beginAttempt()
     this.progression.beginAttempt(present, id)
     this.encounters.setAttemptId(this.progression.getSnapshot().attemptId)

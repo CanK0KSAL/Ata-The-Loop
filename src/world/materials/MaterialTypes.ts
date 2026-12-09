@@ -122,8 +122,12 @@ export interface MaterialDefinition {
 }
 
 export interface MaterialDecayContract {
-  /** Highest decay profile unlocked this session (monotonic intent for Phase 2.5). */
+  /** Active material variant band. */
   variant: MaterialVariantId
-  /** 0–1 tension decay from AtmosphereDirector. */
+  /** 0–1 environmental decay currently presented. */
   decay: number
+  /** Session peak decay (monotonic until restart). */
+  peakDecay?: number
+  /** True when a DEV environment preview is active. */
+  previewActive?: boolean
 }

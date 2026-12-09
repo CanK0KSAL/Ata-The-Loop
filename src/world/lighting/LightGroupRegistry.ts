@@ -20,6 +20,8 @@ export class LightGroupRegistry {
   private readonly entries: LightGroupEntry[] = []
   private profile: LightingProfile = getLightingProfile('NORMAL')
   private readonly manualDisabled = new Set<string>()
+  /** Atmosphere tension lightingScale — secondary to profile groupScales. */
+  private globalIntensityScale = 1
 
   register(groupId: string, light: Light, baseIntensity?: number): void {
     this.entries.push({
@@ -28,6 +30,15 @@ export class LightGroupRegistry {
       baseIntensity: baseIntensity ?? light.intensity,
       enabled: true,
     })
+  }
+
+  setGlobalIntensityScale(scale: number): void {
+    this.globalIntensityScale = Math.min(1.25, Math.max(0.35, scale))
+    this.apply()
+  }
+
+  getGlobalIntensityScale(): number {
+    return this.globalIntensityScale
   }
 
   getGroupIds(): string[] {
@@ -61,7 +72,7 @@ export class LightGroupRegistry {
     return this.profile
   }
 
-  /** Apply current profile × enable flags to all registered lights. */
+  /** Apply current profile × enable flags × atmosphere lightingScale. */
   apply(): void {
     const profileDisabled = new Set(this.profile.disabledGroups)
     for (const entry of this.entries) {
@@ -74,12 +85,18 @@ export class LightGroupRegistry {
         continue
       }
       const scale = this.profile.groupScales[entry.groupId] ?? 1
-      entry.light.intensity = entry.baseIntensity * scale
+      // Secondary corridor/stair groups feel abandonment sooner.
+      const secondaryBias =
+        entry.groupId.includes('secondary') || entry.groupId.includes('hemi')
+          ? Math.min(1, this.globalIntensityScale * 0.92)
+          : this.globalIntensityScale
+      entry.light.intensity = entry.baseIntensity * scale * secondaryBias
     }
   }
 
   clear(): void {
     this.entries.length = 0
     this.manualDisabled.clear()
+    this.globalIntensityScale = 1
   }
 }

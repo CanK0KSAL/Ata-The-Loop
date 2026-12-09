@@ -39,6 +39,7 @@ Open the URL printed in the terminal (usually `http://localhost:5173`).
 | F5 (development only) | Cycle stair access (prologue / loop / dev) |
 | F6 (development only) | Teleport to arrival staircase |
 | F7 (development only) | Teleport to descent staircase |
+| F8 (development only) | Toggle testing HUD (answers / anomaly clues) |
 
 ## Current playable space
 
@@ -46,8 +47,10 @@ Default world: **university floor prototype** with Phase **1.8** gameplay.
 
 - ATA-204 awakening → corridor → Stair B → spatial loop → observation attempts
 - Entry-relative FORWARD/RETURN decisions; Floor 8→0; anomalies; noticeboard story
+- Progressive environmental decay (persistent across wrong routes; PRISTINE on full restart)
+- DEV testing HUD (F8) for anomaly/route inspection — never shipped in production
 - Internal-thought subtitles; atmosphere profiles; audio infrastructure (silent until assets)
-- See `docs/GAMEPLAY_SYSTEM.md`, `docs/FLOOR.md`, `docs/STAIRCASES.md`, `docs/LOOP_SYSTEM.md`
+- See `docs/GAMEPLAY_SYSTEM.md`, `docs/ENVIRONMENTAL_DECAY.md`, `docs/DEV_TESTING_HUD.md`
 
 ## Tests
 

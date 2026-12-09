@@ -1,0 +1,75 @@
+# Developer Testing HUD (Phase 2.2.1)
+
+DEV-only upper-left answer overlay for rapid gameplay and visual inspection.
+
+## Production safety
+
+- Constructed only when `import.meta.env.DEV` is true.
+- Never mounted in production builds.
+- Not exposed through pause menu, subtitles, or player settings.
+- `pointer-events: none` — does not steal mouse look or door interaction.
+
+## Toggle
+
+| Input | Action |
+| --- | --- |
+| **F8** | Show / hide testing HUD (default: shown in local DEV) |
+
+```js
+__ATA_DEV__.hud.toggle()
+__ATA_DEV__.hud.snapshot()
+```
+
+## Displayed fields
+
+Live values from `GameSession.getDevInspectionSnapshot()`:
+
+- Narrative stage, phase, logical floor, attempt id
+- Anomaly id / name / target / clue (or NONE)
+- Entry stairwell
+- Correct logical decision + physical stairwell (entry-relative)
+- Scoring armed + forward/return trigger arms
+- Atmosphere profile, applied decay %, peak decay %
+- Correct/incorrect counters, emergency recoveries
+- `*** ENVIRONMENT PREVIEW ACTIVE ***` when `environment.previewFloor` overrides presentation
+
+Prologue (before first scored observation):
+
+```text
+PROLOGUE — UNLOCKED DESCENT ROUTE B
+SCORED ANSWER: (not yet — complete first descent)
+```
+
+## Anomaly inspection commands
+
+```js
+__ATA_DEV__.anomaly.list()
+__ATA_DEV__.anomaly.active()
+__ATA_DEV__.anomaly.apply('time_is_wrong')  // current attempt, no score
+__ATA_DEV__.anomaly.apply(null)             // normal baseline, no score
+__ATA_DEV__.forceAnomaly('time_is_wrong')   // queue next beginAttempt
+__ATA_DEV__.forceNormal()                   // queue next beginAttempt normal
+```
+
+## Environment previews (no progression change)
+
+```js
+__ATA_DEV__.environment.previewFloor(8)  // 0%
+__ATA_DEV__.environment.previewFloor(6)  // 25%
+__ATA_DEV__.environment.previewFloor(4)  // 50%
+__ATA_DEV__.environment.previewFloor(2)  // 80%
+__ATA_DEV__.environment.previewFloor(1)  // 100%
+__ATA_DEV__.environment.restore()
+__ATA_DEV__.environment.peakDecay()
+```
+
+## Other DEV helpers
+
+```js
+__ATA_DEV__.preparePlaythrough({ seed: 1 })
+__ATA_DEV__.restart()
+__ATA_DEV__.help()
+__ATA_DEV__.snapshot()
+```
+
+F3–F7 shortcuts remain: collision debug, lighting, stair access, stair teleports.

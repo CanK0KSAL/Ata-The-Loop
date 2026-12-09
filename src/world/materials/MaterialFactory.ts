@@ -131,6 +131,17 @@ export function applyVariantToMaterial(
   textures: TextureLibrary,
   variant: MaterialVariantId,
 ): void {
+  applyDecayToMaterial(mat, def, textures, variant, variantDecayAnchor(variant))
+}
+
+/** Continuous 0–1 decay on top of discrete variant maps (per-floor differentiation). */
+export function applyDecayToMaterial(
+  mat: MeshStandardMaterial,
+  def: MaterialDefinition,
+  textures: TextureLibrary,
+  variant: MaterialVariantId,
+  decay: number,
+): void {
   const baseColor = new Color(def.baseColor)
   applyScalars(mat, def, variant, baseColor)
   assignMaps(
@@ -139,8 +150,75 @@ export function applyVariantToMaterial(
     textures,
     def.normalStrength ?? 0.5,
   )
+
+  const d = clamp01(decay)
+  const cat = categoryDecayFactors(def.category)
+  // Continuous darken / roughen so Floor 7 ≠ Floor 6 within the same band.
+  const colorMult = 1 - d * cat.darken
+  mat.color.multiplyScalar(colorMult)
+  mat.roughness = clamp01(mat.roughness + d * cat.roughness)
+  mat.metalness = clamp01(mat.metalness + d * cat.metalness)
+  if (mat.normalMap && cat.normalBoost !== 0) {
+    const n = (def.normalStrength ?? 0.5) * (1 + d * cat.normalBoost)
+    mat.normalScale.set(n, n)
+  }
+  if (def.emissive !== undefined && mat.emissiveIntensity !== undefined) {
+    mat.emissiveIntensity = Math.max(
+      0.05,
+      (def.emissiveIntensity ?? 1) * (1 - d * 0.35),
+    )
+  }
+
   mat.userData.materialVariant = variant
-  mat.name = `mat.${def.id}.${variant}`
+  mat.userData.decay = d
+  mat.name = `mat.${def.id}.${variant}.d${d.toFixed(2)}`
+}
+
+function variantDecayAnchor(variant: MaterialVariantId): number {
+  switch (variant) {
+    case 'PRISTINE':
+      return 0
+    case 'NEGLECTED':
+      return 0.2
+    case 'ABANDONED':
+      return 0.45
+    case 'DETERIORATED':
+      return 0.85
+    default:
+      return 0
+  }
+}
+
+function categoryDecayFactors(category: string): {
+  darken: number
+  roughness: number
+  metalness: number
+  normalBoost: number
+} {
+  switch (category) {
+    case 'paint':
+      return { darken: 0.2, roughness: 0.14, metalness: 0, normalBoost: 0.15 }
+    case 'flooring':
+      return { darken: 0.16, roughness: 0.2, metalness: 0, normalBoost: 0.1 }
+    case 'ceiling':
+      return { darken: 0.22, roughness: 0.12, metalness: 0, normalBoost: 0.05 }
+    case 'wood':
+      return { darken: 0.14, roughness: 0.16, metalness: 0, normalBoost: 0.2 }
+    case 'metal':
+      return { darken: 0.12, roughness: 0.22, metalness: -0.2, normalBoost: 0.15 }
+    case 'plastic':
+      return { darken: 0.14, roughness: 0.12, metalness: 0, normalBoost: 0 }
+    case 'concrete':
+      return { darken: 0.15, roughness: 0.1, metalness: 0, normalBoost: 0.1 }
+    case 'glass':
+      return { darken: 0.08, roughness: 0.25, metalness: 0, normalBoost: 0 }
+    case 'emissive':
+      return { darken: 0.05, roughness: 0.05, metalness: 0, normalBoost: 0 }
+    case 'signage':
+      return { darken: 0.06, roughness: 0.08, metalness: 0, normalBoost: 0 }
+    default:
+      return { darken: 0.1, roughness: 0.1, metalness: 0, normalBoost: 0 }
+  }
 }
 
 export function buildAllMaterials(

@@ -31,6 +31,8 @@ export interface ProgressionSnapshot {
   incorrectCount: number
   anomalyPresent: boolean
   anomalyId: string | null
+  /** True after the current attempt has already been scored. */
+  attemptScored: boolean
   lastDecision: DecisionKind | null
   lastResult: 'correct' | 'incorrect' | 'unscored' | null
   onboardingComplete: boolean
@@ -63,6 +65,7 @@ export class ProgressionController {
       incorrectCount: this.incorrectCount,
       anomalyPresent: this.attempt.anomalyPresent,
       anomalyId: this.attempt.anomalyId,
+      attemptScored: this.attempt.scored,
       lastDecision: this.lastDecision,
       lastResult: this.lastResult,
       onboardingComplete: this.onboardingComplete,

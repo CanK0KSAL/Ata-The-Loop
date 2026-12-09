@@ -2,30 +2,49 @@
 
 ## Profiles
 
-| Profile | Typical floor band | Lighting profile |
+| Profile | Typical decay band | Lighting profile |
 | --- | --- | --- |
-| PRISTINE | 8 | NORMAL |
-| NEGLECTED | 6–7 (or failures at 8) | NORMAL |
-| ABANDONED | 4–5 | UNEASY |
-| DETERIORATED | 1–3 | UNEASY |
-| FINAL_SILENCE | 0 | NIGHTMARE |
+| PRISTINE | ~0.00 | NORMAL |
+| NEGLECTED | ~0.15–0.30 | NORMAL |
+| ABANDONED | ~0.32–0.55 | UNEASY |
+| DETERIORATED | ~0.58–1.00 | UNEASY |
+| FINAL_SILENCE | Floor 0 ending | NIGHTMARE |
 
-## Tension
+Profiles are derived from **persistent peak decay**, not from the logical floor plaque alone.
 
-Bounded parameters: ambient gain, event density, lighting scale, decay. Incorrect decisions bump unease slightly but never infinitely. Quiet moments remain possible.
+## Tension (actively integrated)
 
-Atmosphere is independent of attempt anomalies.
+| Parameter | Used in production? |
+| --- | --- |
+| `decay` | Yes — drives materials + detail overlays |
+| `lightingScale` | Yes — `LightGroupRegistry.setGlobalIntensityScale` |
+| `eventDensity` | Stored; encounter density hooks remain limited |
+| `ambientGain` | Stored; dedicated ambient audio bus deferred |
 
-## Material decay contract (Phase 2.1)
+Incorrect decisions bump event density / slightly reduce lightingScale within hard caps. Failures never infinitely darken the world.
 
-`getMaterialDecayContract()` returns `{ variant, decay }` for future material integration.
+## Production decay (Phase 2.2)
 
-**Production behaviour in 2.1:** lighting profile selection only. Material variants are DEV-previewable (`__ATA_DEV__.materials`) and are **not** automatically driven by atmosphere yet (Phase 2.5).
+`AtmosphereDirector.syncFromProgress({ logicalFloor, highestNarrativeStage, incorrectCount, ending })`:
 
-**Known limitation:** `syncFromProgress` can return to a cleaner profile when an incorrect decision resets the logical floor to 8. Intended final design is persistent, bounded environmental deterioration that does not automatically disappear after one wrong route.
+1. Raises monotonic `peakDecay` from narrative stage / floor.
+2. Applies material decay via `WorldMaterialLibrary.setDecay`.
+3. Sets localized stain opacity.
+4. Selects lighting profile + applies `lightingScale`.
+
+Wrong-route floor reset to 8 **does not** erase peakDecay.
+
+See `docs/ENVIRONMENTAL_DECAY.md`.
+
+## DEV
+
+- `__ATA_DEV__.environment.previewFloor(n)` / `restore()` / `state()`
+- `__ATA_DEV__.previewAtmosphere('ABANDONED')` (profile preview)
+- `__ATA_DEV__.materials.*` (material-band helpers)
 
 ## Scope
 
 - Week 1: lighting + tension state
-- Phase 2.1: material variant foundation + contract
-- Phase 2.5: production persistent decay art pass
+- Phase 2.1: material variant foundation
+- Phase 2.2: production persistent environmental decay
+- Phase 2.4: lighting / shadow overhaul

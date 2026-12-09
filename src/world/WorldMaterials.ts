@@ -1,7 +1,11 @@
 import type { MeshStandardMaterial } from 'three'
-import { buildAllMaterials, applyVariantToMaterial } from './materials/MaterialFactory'
+import {
+  buildAllMaterials,
+  applyDecayToMaterial,
+} from './materials/MaterialFactory'
 import { MATERIAL_DEFINITIONS, getMaterialDefinition } from './materials/MaterialManifest'
 import type { MaterialSlotId, MaterialVariantId } from './materials/MaterialTypes'
+import { materialVariantFromDecay } from './materials/DecayBands'
 import {
   TextureLibrary,
   getSharedTextureLibrary,
@@ -38,10 +42,17 @@ export interface WorldMaterialLibrary {
   stairConcrete: MeshStandardMaterial
   /** Noticeboard cork / fabric backing (scalar). */
   corkBoard: MeshStandardMaterial
-  /** Active visual variant (DEV / future atmosphere). */
+  /** Active visual variant (production + DEV). */
   getVariant: () => MaterialVariantId
+  /** Continuous environmental decay 0–1 currently applied to shared slots. */
+  getDecay: () => number
   /** Switch architectural material variants without reallocating slot objects. */
   setVariant: (variant: MaterialVariantId) => void
+  /**
+   * Production environmental decay — picks variant maps + continuous scalars.
+   * Does not recreate materials or reload textures.
+   */
+  setDecay: (decay: number) => void
   getTextureLibrary: () => TextureLibrary
   getDebug: () => Record<string, unknown>
   dispose: () => void
@@ -65,18 +76,36 @@ export function createWorldMaterials(
   const ownsLibrary = options.ownsTextureLibrary ?? false
   const textures = options.textures ?? getSharedTextureLibrary()
   let variant: MaterialVariantId = options.variant ?? 'PRISTINE'
+  let decay = 0
   const built = buildAllMaterials(textures, variant)
 
-  const applyVariant = (next: MaterialVariantId): void => {
-    variant = next
+  const applyDecay = (nextDecay: number): void => {
+    decay = Math.min(1, Math.max(0, nextDecay))
+    variant = materialVariantFromDecay(decay)
     for (const def of MATERIAL_DEFINITIONS) {
-      applyVariantToMaterial(built[def.id], def, textures, next)
+      applyDecayToMaterial(built[def.id], def, textures, variant, decay)
     }
   }
 
   const setVariant = (next: MaterialVariantId): void => {
-    // Always re-apply so post-preload texture refresh works when variant unchanged.
-    applyVariant(next)
+    // DEV discrete preview — map to band anchors so maps refresh after preload.
+    const anchor =
+      next === 'PRISTINE'
+        ? 0
+        : next === 'NEGLECTED'
+          ? 0.2
+          : next === 'ABANDONED'
+            ? 0.45
+            : 0.85
+    applyDecay(anchor)
+    variant = next
+    for (const def of MATERIAL_DEFINITIONS) {
+      built[def.id].userData.materialVariant = next
+    }
+  }
+
+  const setDecay = (next: number): void => {
+    applyDecay(next)
   }
 
   return {
@@ -102,10 +131,13 @@ export function createWorldMaterials(
     stairConcrete: built.stairConcrete,
     corkBoard: built.corkBoard,
     getVariant: () => variant,
+    getDecay: () => decay,
     setVariant,
+    setDecay,
     getTextureLibrary: () => textures,
     getDebug: () => ({
       variant,
+      decay,
       slots: Object.keys(built).length,
       definitions: MATERIAL_DEFINITIONS.length,
       textures: textures.getDebug(),

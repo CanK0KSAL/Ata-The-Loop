@@ -18,6 +18,7 @@ import { InteractionPrompt } from '../ui/InteractionPrompt'
 import { SubtitleOverlay } from '../ui/SubtitleOverlay'
 import { EndingScreen } from '../ui/EndingScreen'
 import { AudioSettings } from '../ui/AudioSettings'
+import { DevTestingHud } from '../ui/DevTestingHud'
 import { PlayerController } from '../player/PlayerController'
 import { DEFAULT_PLAYER_SETTINGS } from '../player/PlayerSettings'
 import { CollisionWorld } from '../physics/CollisionWorld'
@@ -27,6 +28,11 @@ import { DoorInteraction } from '../world/interaction/DoorInteraction'
 import { nextLightingProfile } from '../world/lighting/LightingProfiles'
 import { GameSession } from '../gameplay/session/GameSession'
 import type { LoopController } from '../gameplay/loop/LoopController'
+import {
+  getAnomalyInspectionMeta,
+  listAnomalyInspectionMeta,
+} from '../gameplay/dev/anomalyInspectionMeta'
+import { ANOMALY_CATALOGUE } from '../gameplay/anomalies/anomalyCatalogue'
 import {
   getSharedTextureLibrary,
   type MaterialVariantId,
@@ -51,6 +57,7 @@ export class Game {
   private readonly collisionWorld: CollisionWorld
   private readonly player: PlayerController
   private readonly collisionDebug: CollisionDebug | null
+  private readonly testingHud: DevTestingHud | null
   private floor: UniversityFloorBuild | null = null
   private doorControllers: DoorController[] = []
   private doorInteraction: DoorInteraction | null = null
@@ -99,6 +106,7 @@ export class Game {
     this.collisionDebug = import.meta.env.DEV
       ? new CollisionDebug(this.scene, this.collisionWorld)
       : null
+    this.testingHud = import.meta.env.DEV ? new DevTestingHud() : null
 
     this.handleDebugToggle = import.meta.env.DEV
       ? (event: KeyboardEvent) => {
@@ -128,6 +136,13 @@ export class Game {
           if (event.code === 'F7') {
             event.preventDefault()
             this.devTeleportToStair('descent')
+            return
+          }
+          if (event.code === 'F8') {
+            event.preventDefault()
+            const visible = this.testingHud?.toggle()
+            // eslint-disable-next-line no-console
+            console.info(`[DEV] Testing HUD → ${visible ? 'shown' : 'hidden'}`)
           }
         }
       : null
@@ -283,8 +298,7 @@ export class Game {
     }
     this.endingScreen.hide()
     this.session.restart()
-    // Clear any DEV material preview so a full restart restores pristine baseline.
-    this.floor.materials.setVariant('PRISTINE')
+    // Atmosphere.reset already restores PRISTINE materials + clears DEV preview.
     this.syncArrivalFireDoorFromAccessMode()
     this.player.resetToSpawn(this.floor.spawnFeet)
     this.player.setLookOrientation(this.floor.spawnYawRadians)
@@ -353,13 +367,14 @@ export class Game {
       forceNormal: () => this.session?.forceNormalAttempt(),
       forceAnomaly: (id: string) => this.session?.forceAnomaly(id),
       setFloor: (floor: number) => {
-        const snap = this.session?.progression.getSnapshot()
-        if (!snap || !this.session) {
+        if (!this.session) {
           return
         }
-        void snap
-        this.session.atmosphere.syncFromProgress(floor, 0)
         this.session.narrative.syncFromFloor(floor, false)
+        this.session.applyEnvironmentalBaseline({
+          logicalFloor: floor,
+          ending: floor <= 0,
+        })
         this.applyLightingPresentation()
       },
       previewThought: (id: string) => this.session?.thoughts.tryTrigger(id, 100),
@@ -369,9 +384,113 @@ export class Game {
         this.session?.atmosphere.preview(id)
         this.applyLightingPresentation()
       },
+      environment: this.getEnvironmentDevApi(),
       materials: this.getMaterialsDevApi(),
+      anomaly: this.getAnomalyDevApi(),
+      hud: {
+        toggle: () => this.testingHud?.toggle() ?? false,
+        show: () => this.testingHud?.setVisible(true),
+        hide: () => this.testingHud?.setVisible(false),
+        visible: () => this.testingHud?.isVisible() ?? false,
+        snapshot: () => this.session?.getDevInspectionSnapshot() ?? null,
+      },
+      /**
+       * Deterministic inspection setup: seed + queue normal attempts + optional restart.
+       * Does not score routes by itself.
+       */
+      preparePlaythrough: (options?: {
+        seed?: number
+        restart?: boolean
+        forceNormal?: boolean
+      }) => {
+        const seed = options?.seed ?? 0xa7a17
+        this.session?.setSeed(seed)
+        if (options?.forceNormal !== false) {
+          this.session?.forceNormalAttempt()
+        }
+        if (options?.restart !== false) {
+          this.restartGameplay()
+          this.session?.setSeed(seed)
+          if (options?.forceNormal !== false) {
+            this.session?.forceNormalAttempt()
+          }
+        }
+        return {
+          seed,
+          inspection: this.session?.getDevInspectionSnapshot() ?? null,
+        }
+      },
       restart: () => this.restartGameplay(),
       snapshot: () => this.getDebugInfo(),
+      help: () => this.getDevHelp(),
+    }
+  }
+
+  private getAnomalyDevApi(): Record<string, unknown> {
+    return {
+      /** Catalogue available without audio requirements. */
+      list: () =>
+        ANOMALY_CATALOGUE.filter((a) => !a.requiresAudio).map((a) => ({
+          id: a.id,
+          category: a.category,
+          difficulty: a.difficulty,
+          ...getAnomalyInspectionMeta(a.id),
+        })),
+      meta: () => listAnomalyInspectionMeta(),
+      /** Live active anomaly on the current attempt. */
+      active: () => {
+        const id = this.session?.anomalies.getActiveId() ?? null
+        const prog = this.session?.progression.getSnapshot()
+        return {
+          id: prog?.anomalyId ?? id,
+          present: prog?.anomalyPresent ?? false,
+          meta: getAnomalyInspectionMeta(prog?.anomalyId ?? id),
+        }
+      },
+      /**
+       * Replace the current attempt anomaly without scoring or progressing.
+       * Pass null for a normal baseline attempt.
+       */
+      apply: (id: string | null) => {
+        this.session?.overrideCurrentAnomaly(id)
+        return this.session?.getDevInspectionSnapshot() ?? null
+      },
+      /** Queue for the next beginAttempt (does not change current world immediately). */
+      forceNext: (id: string) => this.session?.forceAnomaly(id),
+      forceNormalNext: () => this.session?.forceNormalAttempt(),
+    }
+  }
+
+  private getDevHelp(): string[] {
+    return [
+      'F3 collision debug | F4 lighting | F5 stair access | F6/F7 teleport | F8 testing HUD',
+      '__ATA_DEV__.anomaly.list() / .active() / .apply("time_is_wrong") / .apply(null)',
+      '__ATA_DEV__.forceNormal() / forceAnomaly(id) — queue next attempt',
+      '__ATA_DEV__.environment.previewFloor(1) / .restore() / .state() / .peakDecay()',
+      '__ATA_DEV__.hud.toggle() / .snapshot()',
+      '__ATA_DEV__.preparePlaythrough({ seed: 1 }) / .restart()',
+    ]
+  }
+
+  private getEnvironmentDevApi(): Record<string, unknown> {
+    return {
+      /**
+       * Preview production environmental look for a floor stage.
+       * Does not score routes, unlock narrative, or change peakDecay.
+       */
+      previewFloor: (floor: number) => {
+        const presentation = this.session?.atmosphere.previewFloor(floor)
+        this.applyLightingPresentation()
+        return presentation ?? null
+      },
+      /** Clear DEV preview and restore the session's persistent production decay. */
+      restore: () => {
+        const presentation = this.session?.atmosphere.restoreProduction()
+        this.applyLightingPresentation()
+        return presentation ?? null
+      },
+      state: () => this.session?.atmosphere.getDebug() ?? null,
+      peakDecay: () => this.session?.atmosphere.getPeakDecay() ?? 0,
     }
   }
 
@@ -380,10 +499,10 @@ export class Game {
       list: () => this.floor?.materials.getDebug() ?? null,
       textures: () => getSharedTextureLibrary().getDebug(),
       variant: () => this.floor?.materials.getVariant() ?? null,
+      decay: () => this.floor?.materials.getDecay() ?? null,
       /**
-       * Diagnostic material preview only — does not change atmosphere,
-       * lighting, narrative, anomalies, or progression. Survives until
-       * restore() or restart(); production atmosphere does not auto-apply variants.
+       * Material-only band preview under current lighting.
+       * Prefer __ATA_DEV__.environment.previewFloor for full production look.
        */
       preview: (variant: MaterialVariantId) => {
         this.floor?.materials.setVariant(variant)
@@ -393,9 +512,10 @@ export class Game {
       neglected: () => this.floor?.materials.setVariant('NEGLECTED'),
       abandoned: () => this.floor?.materials.setVariant('ABANDONED'),
       deteriorated: () => this.floor?.materials.setVariant('DETERIORATED'),
-      /** Return to pristine gameplay baseline materials (lighting unchanged). */
+      /** Restore production environmental materials (not always pristine). */
       restore: () => {
-        this.floor?.materials.setVariant('PRISTINE')
+        this.session?.atmosphere.restoreProduction()
+        this.applyLightingPresentation()
         return this.floor?.materials.getVariant() ?? null
       },
     }
@@ -407,7 +527,8 @@ export class Game {
     lib.setMaxAnisotropy(Math.min(8, maxAniso || 4))
     await lib.preloadAvailable()
     // Refresh maps on already-built materials after first successful preload.
-    this.floor?.materials.setVariant(this.floor.materials.getVariant())
+    const decay = this.floor?.materials.getDecay() ?? 0
+    this.floor?.materials.setDecay(decay)
   }
 
   private buildScene(): void {
@@ -601,5 +722,9 @@ export class Game {
     }
 
     this.collisionDebug?.updatePlayerHelper(playerBody)
+
+    if (this.testingHud?.isVisible() && this.session) {
+      this.testingHud.render(this.session.getDevInspectionSnapshot())
+    }
   }
 }

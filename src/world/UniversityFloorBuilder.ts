@@ -33,6 +33,10 @@ import {
   type StaircaseBuild,
 } from './architecture/StaircaseBuilder'
 import type { StairAccessMode } from './architecture/StaircaseConfig'
+import {
+  buildDecayDetailLayer,
+  type DecayDetailLayer,
+} from './decay/DecayDetailLayer'
 
 export interface FloorDoorSpec {
   build: DoorBuild
@@ -67,6 +71,8 @@ export interface UniversityFloorBuild {
   entities: EntityRegistry
   lights: LightGroupRegistry
   triggers: TriggerZoneRegistry
+  /** Localized dirt/moisture overlays — opacity from AtmosphereDirector. */
+  decayDetails: DecayDetailLayer
   collisionMeshes: Object3D[]
   walkSurfaces: WalkSurface[]
   doors: FloorDoorSpec[]
@@ -497,6 +503,13 @@ export function buildUniversityFloor(
     }
   }
 
+  const decayDetails = buildDecayDetailLayer(
+    plan,
+    entities,
+    config.ceilingHeight,
+  )
+  group.add(decayDetails.group)
+
   return {
     group,
     config,
@@ -504,6 +517,7 @@ export function buildUniversityFloor(
     entities,
     lights,
     triggers,
+    decayDetails,
     collisionMeshes,
     walkSurfaces,
     doors,
@@ -563,6 +577,7 @@ export function buildUniversityFloor(
     dispose: () => {
       arrivalBuild.disposeShared?.()
       descentBuild.disposeShared?.()
+      decayDetails.dispose()
       entities.clear()
       lights.clear()
       triggers.clear()

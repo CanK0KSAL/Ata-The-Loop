@@ -33,6 +33,12 @@ Local files are 1K JPG Color / NormalGL / Roughness (Metalness for Metal006 only
 | --- | --- |
 | PaintedPlaster001 | Albedo is strongly red (~RGB 201,62,51). Unsuitable for pristine university walls. Not redistributed. |
 
+### Phase 2.2 localized decay overlays
+
+| Asset | Source | License | Notes |
+| --- | --- | --- | --- |
+| Procedural dirt / damp / ceiling stain canvases | This project | Original | Runtime `CanvasTexture` in `DecayDetailLayer` — not photographic packs |
+
 License text: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## Audio (Phase 1.8+)

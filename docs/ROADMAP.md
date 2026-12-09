@@ -102,28 +102,40 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 
 ## Phase 2 — Visual Transformation (Week 2)
 
-### 2.1 Material & Texture Foundation (engineering complete)
+### 2.1 Material & Texture Foundation (accepted baseline)
 
 - PBR material architecture + texture manifest/cache
 - Physical UV scaling; CC0 ambientCG 1K maps for high-visibility surfaces
-- Decay variant foundation + DEV material preview
 - See `docs/MATERIAL_SYSTEM.md`
 
-### 2.1.1 Material quality audit & navigation clarity (done — pending manual visual acceptance)
+### 2.1.1 Material quality audit & navigation clarity (accepted)
 
-- Corrected pristine walls: PaintedPlaster017 (neutral) replaces red PaintedPlaster001
-- Coherent decay preview: PaintedPlaster014 for abandoned/deteriorated
-- Stairwell A/B signage with physical up/down meaning; EXIT only toward B
-- Noticeboard cork backing; painted metal door frames; finer terrazzo scale
-- DEV material preview restore + full restart clears stale overrides
+- Neutral pristine walls (PaintedPlaster017); decay preview PaintedPlaster014
+- Stairwell A/B navigation clarity
 
-### 2.2 Lighting overhaul (next)
+### 2.2 Progressive environmental decay (done — pending manual visual acceptance)
 
-- Contact shadows, calibration, environment lighting, exposure
+- Floor-driven persistent decay integrated with GameSession / AtmosphereDirector
+- Continuous material degradation + localized stain overlays
+- Wrong-route floor reset preserves peak decay; full restart restores PRISTINE
+- DEV `__ATA_DEV__.environment.previewFloor(n)`
+- See `docs/ENVIRONMENTAL_DECAY.md`
 
-### 2.3–2.5 Corridor/furniture art & production decay
+### 2.2.1 Developer testing HUD (done — pending manual acceptance)
 
-### 2.6 Door-based loop presentation + selected environmental audio
+- DEV-only F8 answer overlay: anomaly clue, correct route, decay, recoveries
+- `__ATA_DEV__.anomaly.apply(id)` for current-attempt inspection without scoring
+- See `docs/DEV_TESTING_HUD.md`
+
+### 2.3 Strong visual and environmental anomalies (next)
+
+### 2.4 Lighting and shadows
+
+### 2.5 Architecture and furniture art
+
+### 2.6 Doors, transitions and selected audio
+
+### 2.7 Integration and optimization
 
 ## Later content milestones
 
@@ -133,4 +145,4 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 
 ## Explicit deferrals
 
-Do not claim the full visual transformation is complete after 2.1.
+Do not claim photorealism or manual visual acceptance after automated passes.

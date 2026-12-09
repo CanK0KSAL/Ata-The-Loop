@@ -323,40 +323,125 @@ describe('GameplayIntegration Phase 1.8', () => {
     floor.dispose()
   }, 180_000)
 
-  it('H: restart restores systems', () => {
+  it('H: restart restores systems including pristine decay', () => {
     const { floor, world, player, classroomDoor, session } = setupSession()
     prologueToFirstLoop(floor, world, player, classroomDoor, session)
     session.narrative.unlockStage(4)
-    session.atmosphere.syncFromProgress(4, 2)
-    floor.materials.setVariant('ABANDONED')
+    session.applyEnvironmentalBaseline({ logicalFloor: 4 })
+    expect(session.atmosphere.getPeakDecay()).toBeGreaterThan(0)
+    session.overrideCurrentAnomaly('time_is_wrong')
+    expect(session.getDevInspectionSnapshot().anomalyId).toBe('time_is_wrong')
     session.restart()
-    // Full Game.restartGameplay also resets materials; session restart alone
-    // leaves architectural materials untouched — clear DEV override explicitly.
-    floor.materials.setVariant('PRISTINE')
     player.spawn(floor.spawnFeet.clone(), floor.spawnYawRadians)
     session.notifyExternalReposition()
     expect(session.progression.getSnapshot().floor).toBe(8)
     expect(session.progression.getSnapshot().onboardingComplete).toBe(false)
     expect(session.narrative.getHighestStage()).toBe(8)
     expect(session.atmosphere.getProfile()).toBe('PRISTINE')
+    expect(session.atmosphere.getPeakDecay()).toBe(0)
     expect(floor.materials.getVariant()).toBe('PRISTINE')
+    expect(floor.materials.getDecay()).toBeCloseTo(0, 5)
     expect(session.anomalies.getActiveId()).toBeNull()
+    const insp = session.getDevInspectionSnapshot()
+    expect(insp.anomalyPresent).toBe(false)
+    expect(insp.prologueHint).toMatch(/PROLOGUE/i)
+    expect(insp.correctRoute).toBeNull()
+    expect(insp.environmentPreviewActive).toBe(false)
     expect(world.getRecoveryCount()).toBe(0)
     floor.dispose()
   }, 60_000)
 
-  it('H2: material variant is independent of narrative / wrong-decision floor', () => {
+  it('H0: DEV inspection tracks attempt anomaly and entry-relative answer', () => {
+    const { floor, world, player, classroomDoor, session } = setupSession()
+    const before = session.getDevInspectionSnapshot()
+    expect(before.prologueHint).toMatch(/PROLOGUE/i)
+    expect(before.correctRoute).toBeNull()
+
+    prologueToFirstLoop(floor, world, player, classroomDoor, session)
+    const after = session.getDevInspectionSnapshot()
+    expect(after.prologueHint).toBeNull()
+    expect(after.entrySide).toBe('A')
+    expect(after.attemptId).toBeGreaterThan(0)
+    expect(after.correctRoute?.summary).toMatch(/FORWARD — STAIRWELL B|RETURN — STAIRWELL A/)
+
+    session.overrideCurrentAnomaly('time_is_wrong')
+    const anomalous = session.getDevInspectionSnapshot()
+    expect(anomalous.anomalyPresent).toBe(true)
+    expect(anomalous.anomalyId).toBe('time_is_wrong')
+    expect(anomalous.anomalyClue).toMatch(/03:17/)
+    expect(anomalous.correctRoute?.summary).toBe('RETURN — STAIRWELL A')
+
+    session.overrideCurrentAnomaly(null)
+    const normal = session.getDevInspectionSnapshot()
+    expect(normal.anomalyPresent).toBe(false)
+    expect(normal.correctRoute?.summary).toBe('FORWARD — STAIRWELL B')
+    expect(session.progression.getSnapshot().floor).toBe(8)
+    expect(session.progression.getSnapshot().correctCount).toBe(0)
+
+    session.atmosphere.previewFloor(1)
+    expect(session.getDevInspectionSnapshot().environmentPreviewActive).toBe(true)
+    session.atmosphere.restoreProduction()
+    expect(session.getDevInspectionSnapshot().environmentPreviewActive).toBe(false)
+    void world
+    void classroomDoor
+    floor.dispose()
+  }, 60_000)
+
+  it('H2: incorrect decision keeps persistent decay and narrative', () => {
     const { floor, world, player, classroomDoor, session } = setupSession()
     expect(floor.materials.getVariant()).toBe('PRISTINE')
     prologueToFirstLoop(floor, world, player, classroomDoor, session)
     session.narrative.unlockStage(3)
+    session.applyEnvironmentalBaseline({ logicalFloor: 3 })
+    const peak = session.atmosphere.getPeakDecay()
+    expect(peak).toBeGreaterThan(0.5)
     expect(session.narrative.getHighestStage()).toBe(3)
-    floor.materials.setVariant('ABANDONED')
+
+    // Simulate wrong-route floor reset while narrative stage stays advanced.
+    session.applyEnvironmentalBaseline({ logicalFloor: 8 })
     expect(session.narrative.getHighestStage()).toBe(3)
-    floor.materials.setVariant('PRISTINE')
-    expect(session.narrative.getHighestStage()).toBe(3)
-    expect(floor.materials.getVariant()).toBe('PRISTINE')
+    expect(session.atmosphere.getPeakDecay()).toBeCloseTo(peak, 5)
+    expect(floor.materials.getDecay()).toBeCloseTo(peak, 5)
+    expect(floor.materials.getVariant()).not.toBe('PRISTINE')
     void world
+    void classroomDoor
+    floor.dispose()
+  }, 60_000)
+
+  it('H3: anomaly restore preserves advanced environmental decay', () => {
+    const { floor, world, player, classroomDoor, session } = setupSession()
+    prologueToFirstLoop(floor, world, player, classroomDoor, session)
+    session.narrative.unlockStage(2)
+    session.applyEnvironmentalBaseline({ logicalFloor: 2 })
+    const peak = session.atmosphere.getPeakDecay()
+    const variant = floor.materials.getVariant()
+    session.overrideCurrentAnomaly('time_is_wrong')
+    expect(session.anomalies.getActiveId()).toBe('time_is_wrong')
+    session.overrideCurrentAnomaly(null)
+    expect(session.anomalies.getActiveId()).toBeNull()
+    expect(session.atmosphere.getPeakDecay()).toBeCloseTo(peak, 5)
+    expect(floor.materials.getVariant()).toBe(variant)
+    expect(floor.materials.getDecay()).toBeCloseTo(peak, 5)
+    void world
+    void classroomDoor
+    floor.dispose()
+  }, 60_000)
+
+  it('H4: progressive floors change material decay presentation', () => {
+    const { floor, world, player, classroomDoor, session } = setupSession()
+    const samples: number[] = []
+    for (const stage of [8, 6, 4, 2, 1] as const) {
+      session.narrative.unlockStage(stage)
+      session.applyEnvironmentalBaseline({ logicalFloor: stage })
+      samples.push(floor.materials.getDecay())
+    }
+    for (let i = 1; i < samples.length; i += 1) {
+      expect(samples[i]!).toBeGreaterThan(samples[i - 1]!)
+    }
+    expect(samples[0]).toBeCloseTo(0, 5)
+    expect(samples[samples.length - 1]).toBeCloseTo(1, 5)
+    void world
+    void player
     void classroomDoor
     floor.dispose()
   }, 60_000)
