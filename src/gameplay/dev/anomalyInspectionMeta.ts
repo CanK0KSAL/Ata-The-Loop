@@ -50,6 +50,13 @@ const META: Record<string, AnomalyInspectionMeta> = {
     clue: 'All student chairs face their room entrances',
     diagnostics: 'ATA-204: 12 chairs; ATA-206: 12 chairs',
   },
+  still_working: {
+    id: 'still_working',
+    displayName: 'Still Working',
+    target: 'ATA-204 and ATA-206',
+    clue: 'Computer monitors activate in empty classrooms',
+    diagnostics: 'ATA-204: 12 monitors; ATA-206: 12 monitors',
+  },
 }
 
 export function getAnomalyInspectionMeta(

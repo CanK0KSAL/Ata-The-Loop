@@ -42,10 +42,17 @@ export const THOUGHTS: ThoughtDef[] = [
   },
   {
     id: 'teach.anomaly',
-    text: "Something's wrong. I should turn back.",
+    text: 'Those computers were off.\nI should turn back.',
     minStage: 8,
     once: 'session',
     durationMs: 4500,
+  },
+  {
+    id: 'still_working.who',
+    text: "Who's using them?",
+    minStage: 8,
+    once: 'session',
+    durationMs: 2800,
   },
   {
     id: 'success.return',

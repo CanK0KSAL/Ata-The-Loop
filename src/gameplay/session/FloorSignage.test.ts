@@ -178,14 +178,14 @@ describe('Floor signage + onboarding clarity (1.8.1)', () => {
     floor.dispose()
   })
 
-  it('teaching anomaly is the obvious uninvited door', () => {
+  it('teaching anomaly is Still Working (empty classrooms activate)', () => {
     expect(ANOMALY_CATALOGUE.find((a) => a.difficulty === 'teaching')?.id).toBe(
-      'the_uninvited',
+      'still_working',
     )
     const { session } = setup()
     session.anomalies.beginAttempt()
     const teaching = session.anomalies.beginAttempt()
-    expect(teaching.id).toBe('the_uninvited')
+    expect(teaching.id).toBe('still_working')
     expect(teaching.teaching).toBe(true)
     session.narrative.onTeachingAnomaly()
     expect(session.thoughts.getPendingIds()).toContain('teach.anomaly')

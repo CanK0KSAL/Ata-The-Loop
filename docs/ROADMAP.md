@@ -143,6 +143,20 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Eligible via persistent decay band (~Floors 7–3); atomic restore syncs transforms + colliders
 - DEV: `__ATA_DEV__.anomaly.apply('the_audience')`
 
+#### 2.3.2 Still Working (implemented — pending manual visual acceptance)
+
+- Anomaly id `still_working`: ATA-204 + ATA-206 student monitors activate without people
+- Proximity bank cascade via EncounterDirector; both doors open
+- Replaces `the_uninvited` as the guaranteed teaching anomaly
+- DEV: `__ATA_DEV__.anomaly.apply('still_working')`
+
+#### 2.3.2.1 Still Working timing / choreography fix (implemented — pending manual review)
+
+- All monitors start dark; open doors are the pre-activation clue
+- ~2.0 m doorway lane trigger (no through-wall / early corridor fire)
+- Slow staggered per-monitor timeline (~3.8 s/room); independent room state machines
+- Teaching thought deferred until first monitor lights
+
 ### 2.4 Lighting and shadows
 
 ### 2.5 Architecture and furniture art

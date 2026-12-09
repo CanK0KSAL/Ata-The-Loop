@@ -49,6 +49,7 @@ __ATA_DEV__.anomaly.list()
 __ATA_DEV__.anomaly.active()
 __ATA_DEV__.anomaly.apply('time_is_wrong')  // current attempt, no score
 __ATA_DEV__.anomaly.apply('the_audience')   // ATA-204 + ATA-206 chairs face doorways
+__ATA_DEV__.anomaly.apply('still_working')  // empty classrooms: monitors activate
 __ATA_DEV__.anomaly.apply(null)             // normal baseline, no score
 __ATA_DEV__.forceAnomaly('time_is_wrong')   // queue next beginAttempt
 __ATA_DEV__.forceNormal()                   // queue next beginAttempt normal
@@ -63,6 +64,18 @@ CLUE: All student chairs face their room entrances
 CHAIRS: ATA-204: 12 chairs; ATA-206: 12 chairs
 CORRECT ROUTE: RETURN — STAIRWELL <entry side>
 ```
+
+When `still_working` is active, F8 shows live per-room diagnostics:
+
+```text
+ANOMALY: Still Working
+TARGETS: ATA-204 and ATA-206
+CLUE: Computer monitors activate in empty classrooms
+CHAIRS: ATA-204: 0/12 (WAITING, …) · ATA-206: 1/12 (ACTIVATING, stage 1, t=0.4s, prox=1, lane=1) | pending:k
+CORRECT ROUTE: RETURN — STAIRWELL <entry side>
+```
+
+`__ATA_DEV__.anomaly.apply('still_working')` arms WAITING rooms only — it does not skip the approach choreography.
 
 ## Environment previews (no progression change)
 

@@ -2,6 +2,13 @@ import { Vector3 } from 'three'
 import type { DoorController } from '../../world/interaction/DoorController'
 import type { PlayerCollider } from '../../physics/PlayerCollider'
 import type { UniversityFloorBuild } from '../../world/UniversityFloorBuilder'
+import type { CollisionWorld } from '../../physics/CollisionWorld'
+import {
+  getStillWorkingDiagnostics,
+  getStillWorkingState,
+  updateStillWorkingEncounter,
+} from '../anomalies/stillWorking'
+import type { AnomalyContext } from '../anomalies/AnomalyDefinition'
 
 interface ScheduledAction {
   id: string
@@ -10,9 +17,14 @@ interface ScheduledAction {
   run: () => void
 }
 
+export type StillWorkingEncounterUiHook = {
+  onRoomTriggered?: (roomLabel: string, isSecondRoom: boolean) => void
+  onFirstMonitorActivated?: (roomLabel: string) => void
+}
+
 /**
  * Lightweight gameplay-time encounter scheduler.
- * Initial encounter: proximity door slam for closing_door anomaly.
+ * Owns attempt-scoped delayed actions (closing_door slam, still_working banks).
  */
 export class EncounterDirector {
   private actions: ScheduledAction[] = []
@@ -20,9 +32,12 @@ export class EncounterDirector {
   private paused = false
   private attemptId = 0
   private readonly scratch = new Vector3()
+  private stillWorkingHooks: StillWorkingEncounterUiHook | null = null
 
   private readonly floor: UniversityFloorBuild
   private readonly getDoors: () => DoorController[]
+  private world: CollisionWorld | null = null
+  private playerRef: PlayerCollider | null = null
 
   constructor(
     floor: UniversityFloorBuild,
@@ -32,8 +47,30 @@ export class EncounterDirector {
     this.getDoors = getDoors
   }
 
+  /** Optional collision world for anomaly context helpers. */
+  bindWorld(world: CollisionWorld): void {
+    this.world = world
+  }
+
+  setStillWorkingHooks(hooks: StillWorkingEncounterUiHook | null): void {
+    this.stillWorkingHooks = hooks
+  }
+
+  /** @deprecated use setStillWorkingHooks */
+  setThoughtHook(
+    hook: ((roomLabel: string, isSecondRoom: boolean) => void) | null,
+  ): void {
+    this.stillWorkingHooks = hook
+      ? { onRoomTriggered: hook }
+      : null
+  }
+
   setAttemptId(id: number): void {
     this.attemptId = id
+  }
+
+  getAttemptId(): number {
+    return this.attemptId
   }
 
   pause(): void {
@@ -46,6 +83,14 @@ export class EncounterDirector {
 
   cancelAttempt(): void {
     this.actions = this.actions.filter((a) => a.attemptId !== this.attemptId)
+    // Drop once-keys for this attempt so a replaced DEV anomaly can reschedule.
+    const prefix = `still_working_${this.attemptId}_`
+    const closing = `closing_door_${this.attemptId}`
+    for (const key of [...this.fired]) {
+      if (key.startsWith(prefix) || key === closing) {
+        this.fired.delete(key)
+      }
+    }
   }
 
   reset(): void {
@@ -74,7 +119,20 @@ export class EncounterDirector {
     })
   }
 
+  private anomalyContext(player: PlayerCollider): AnomalyContext | null {
+    if (!this.world) {
+      return null
+    }
+    return {
+      floor: this.floor,
+      world: this.world,
+      doors: this.getDoors(),
+      player,
+    }
+  }
+
   update(deltaSeconds: number, player: PlayerCollider): void {
+    this.playerRef = player
     if (this.paused) {
       return
     }
@@ -101,6 +159,24 @@ export class EncounterDirector {
       }
     }
 
+    // Still Working — per-classroom proximity cascades (independent).
+    if (getStillWorkingState(this.floor)) {
+      const ctx = this.anomalyContext(player)
+      if (ctx) {
+        updateStillWorkingEncounter(
+          ctx,
+          player,
+          {
+            schedule: (id, delay, run, onceKey) =>
+              this.schedule(id, delay, run, onceKey),
+            attemptId: this.attemptId,
+          },
+          this.stillWorkingHooks ?? undefined,
+          deltaSeconds,
+        )
+      }
+    }
+
     const next: ScheduledAction[] = []
     for (const action of this.actions) {
       if (action.attemptId !== this.attemptId) {
@@ -117,9 +193,16 @@ export class EncounterDirector {
   }
 
   getDebug(): Record<string, unknown> {
+    const still = getStillWorkingState(this.floor)
+      ? getStillWorkingDiagnostics(this.floor)
+      : null
     return {
       queued: this.actions.map((a) => a.id),
       fired: [...this.fired],
+      paused: this.paused,
+      attemptId: this.attemptId,
+      stillWorking: still,
+      playerPresent: this.playerRef !== null,
     }
   }
 }

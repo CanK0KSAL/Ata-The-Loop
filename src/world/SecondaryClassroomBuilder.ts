@@ -21,6 +21,7 @@ import {
   type DoorBuild,
 } from './architecture/DoorFactory'
 import { createChair } from './furniture/ChairFactory'
+import { createComputerWorkstation } from './furniture/ComputerFactory'
 import {
   createInstructorDesk,
   createStudentDesk,
@@ -276,6 +277,28 @@ export function buildSecondaryClassroom(
           colliderId: `collision:${chairId}`,
         })
         collisionMeshes.push(...chair.collisionMeshes)
+
+        // Student PCs for Still Working / future room anomalies (independent screen mats).
+        const monitorId = `${PREFIX}.monitor.${pad}`
+        const computer = createComputerWorkstation(materials, monitorId, {
+          includeTower: index % 2 === 1,
+        })
+        computer.group.position.set(x, 0, z)
+        group.add(computer.group)
+        entities.register(monitorId, computer.monitor)
+        const keyboard = computer.group.getObjectByName(
+          monitorId.replace('monitor', 'keyboard'),
+        )
+        const mouse = computer.group.getObjectByName(
+          monitorId.replace('monitor', 'mouse'),
+        )
+        if (keyboard) {
+          entities.register(monitorId.replace('monitor', 'keyboard'), keyboard)
+        }
+        if (mouse) {
+          entities.register(monitorId.replace('monitor', 'mouse'), mouse)
+        }
+
         index += 1
       }
     }

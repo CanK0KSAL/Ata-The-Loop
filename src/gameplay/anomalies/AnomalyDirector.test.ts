@@ -38,7 +38,7 @@ describe('AnomalyDirector', () => {
     expect(second.present).toBe(true)
     expect(second.teaching).toBe(true)
     expect(second.id).toBe(director.getTeachingAnomalyId())
-    expect(second.id).toBe('the_uninvited')
+    expect(second.id).toBe('still_working')
   })
 
   it('applies and restores attempt-specific state', () => {

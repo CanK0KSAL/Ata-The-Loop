@@ -47,10 +47,11 @@ Default world: **university floor prototype** with Phase **1.8** gameplay.
 
 - ATA-204 awakening → corridor → Stair B → spatial loop → observation attempts
 - Entry-relative FORWARD/RETURN decisions; Floor 8→0; anomalies; noticeboard story
+- Strong anomalies: The Audience (chairs), Still Working (empty-classroom monitors; teaching)
 - Progressive environmental decay (persistent across wrong routes; PRISTINE on full restart)
 - DEV testing HUD (F8) for anomaly/route inspection — never shipped in production
 - Internal-thought subtitles; atmosphere profiles; audio infrastructure (silent until assets)
-- See `docs/GAMEPLAY_SYSTEM.md`, `docs/ENVIRONMENTAL_DECAY.md`, `docs/DEV_TESTING_HUD.md`
+- See `docs/GAMEPLAY_SYSTEM.md`, `docs/ANOMALY_SYSTEM.md`, `docs/ENVIRONMENTAL_DECAY.md`, `docs/DEV_TESTING_HUD.md`
 
 ## Tests
 

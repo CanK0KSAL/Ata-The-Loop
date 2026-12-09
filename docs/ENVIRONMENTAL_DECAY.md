@@ -57,7 +57,7 @@ F8 testing HUD shows active detail counts and material variant.
 | Candidate | Status | Notes |
 | --- | --- | --- |
 | THE AUDIENCE (`the_audience`) | **Implemented (2.3.1)** | ATA-204 + ATA-206 (24 chairs) face their doorways; collider sync; decay preserved |
-| STILL WORKING | Not yet | Monitor emissive spike |
+| STILL WORKING (`still_working`) | **Implemented (2.3.2)** | ATA-204 + ATA-206 (24 monitors) activate; screen mats only; decay preserved |
 | THE MISSING ROOM | Not yet | Door + sealed wall; high collision risk |
 | THE WATCHER | Not yet | LOS / unobserved chair turn |
 | YOU HEARD IT | Not yet | Whiteboard writing silhouette |

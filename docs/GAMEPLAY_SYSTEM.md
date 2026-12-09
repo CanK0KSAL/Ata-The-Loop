@@ -60,7 +60,7 @@ All four stay synchronized. Floor label changes are **not** anomalies.
 2. Descend B → first impossible loop.
 3. Thoughts: back here + still eighth floor (sign feedback).
 4. First scored attempt: **normal** (discover floor decrement → Floor 7).
-5. Second scored attempt: teaching anomaly (`the_uninvited` — ATA-206 door open) + “turn back” thought.
+5. Second scored attempt: teaching anomaly (`still_working` — empty classrooms, monitors activate) + “Those computers were off / turn back” thought.
 6. First incorrect → “Eight again?” + full rules clarification.
 7. Pause menu keeps a short optional rules reminder.
 

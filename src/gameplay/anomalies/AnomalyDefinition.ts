@@ -3,7 +3,12 @@ import type { DoorController } from '../../world/interaction/DoorController'
 import type { CollisionWorld } from '../../physics/CollisionWorld'
 import type { PlayerCollider } from '../../physics/PlayerCollider'
 
-export type AnomalyCategory = 'visual' | 'door' | 'landmark' | 'room'
+export type AnomalyCategory =
+  | 'visual'
+  | 'door'
+  | 'landmark'
+  | 'room'
+  | 'scripted'
 
 export interface AnomalyContext {
   floor: UniversityFloorBuild

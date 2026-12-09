@@ -26,7 +26,8 @@ Ordinary darkness, story documents, aged walls, and permanent deterioration are 
 
 | ID | Target | Normal | Anomalous | Notes |
 | --- | --- | --- | --- | --- |
-| `the_uninvited` | `classroom.second.door.main` | Closed | Forced open | Teaching; obvious from corridor |
+| `still_working` | ATA-204 + ATA-206 student monitors (24) | Dim idle screens | Cascading activation + soft fill lights; both doors open | **Teaching** (2.3.2); proximity banks; eligible ~decay 0.14–0.66; atomic restore |
+| `the_uninvited` | `classroom.second.door.main` | Closed | Forced open | Former teaching; retained as easy door cue |
 | `the_audience` | ATA-204 + ATA-206 student chairs (24 total) | Face whiteboards | All face their room doorways (+ both doors open) | Phase 2.3.1; one anomaly / one decision; eligible ~decay 0.14–0.66; desks unchanged; atomic rollback |
 | `time_is_wrong` | corridor clock | Baseline 23:47 | 03:17 | Easy visual; no audio |
 | `impossible_change` | `floor.sign.main` | Visible plaque | Sign hidden | Easy; approach-dependent |
@@ -41,6 +42,17 @@ Late-stage deterioration can make some visual clues harder (darker walls / dimme
 
 `the_audience` mutates chair transforms/colliders in **both** ATA-204 and ATA-206 as a single attempt anomaly. Restore returns every chair + both door presentation states and must preserve material decay / detail state.
 
+### Still Working (2.3.2)
+
+- **ID:** `still_working` — one decision-relevant anomaly for both classrooms.
+- **Monitors:** `classroom.monitor.01`–`12` (ATA-204), `classroom.second.monitor.01`–`12` (ATA-206). Each screen uses an independent `MeshStandardMaterial` clone from `ComputerFactory`.
+- **Normal appearance:** dark panel `#0b0d10`, emissive `#101820` @ 0.12.
+- **Active appearance:** muted desktop tint + shared procedural texture, emissive pale blue-gray @ ~0.92; one soft fill `PointLight` per room (no shadows).
+- **Choreography (2.3.2.1):** apply → open both doors → **all screens stay dark (WAITING)**. Valid doorway approach (~2.0 m, corridor/room lane, not through walls) starts an independent per-room timeline: T+0.4 first monitor → staggered row fills (1→4→8→12) → ACTIVE ~4.0 s. Approaching one room never starts the other. Screens stay on until attempt ends.
+- **Teaching:** second scored attempt; `teach.anomaly` fires only after the **first monitor** activates (not on apply).
+- **Audio hooks (no-op until assets):** `still_working.first_monitor`, `.bank`, `.fan`, `.keyboard`.
+- **Does not** change chair orientations (separate from `the_audience`).
+
 ## Eligibility hooks
 
 Optional `canApply` / `isEligible` on catalogue entries:
@@ -50,7 +62,6 @@ Optional `canApply` / `isEligible` on catalogue entries:
 
 ## Remaining Phase 2.3 candidates (not implemented yet)
 
-- Unexpected multi-monitor activation (`still_working`)
 - Impossible solid wall behind a classroom door (`the_missing_room`)
 - Chair orientation change when unobserved (`the_watcher`)
 - Player-directed whiteboard writing (`you_heard_it`)

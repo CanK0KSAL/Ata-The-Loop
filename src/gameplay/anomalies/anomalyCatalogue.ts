@@ -6,6 +6,13 @@ import {
   restoreTheAudience,
   THE_AUDIENCE_ID,
 } from './theAudience'
+import {
+  applyStillWorking,
+  canApplyStillWorking,
+  isStillWorkingEligible,
+  restoreStillWorking,
+  STILL_WORKING_ID,
+} from './stillWorking'
 
 function findDoor(ctx: { doors: { build: { entityId: string } }[] }, id: string) {
   return ctx.doors.find((d) => d.build.entityId === id) as
@@ -15,10 +22,28 @@ function findDoor(ctx: { doors: { build: { entityId: string } }[] }, id: string)
 
 export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
   {
-    // Teaching anomaly: open ATA-206 door — obvious from the corridor.
+    // Teaching anomaly: empty classrooms with monitors activating.
+    id: STILL_WORKING_ID,
+    category: 'scripted',
+    difficulty: 'teaching',
+    requiresAudio: false,
+    canApply: canApplyStillWorking,
+    isEligible: isStillWorkingEligible,
+    apply(ctx) {
+      // Choreography starts WAITING; teaching hint is armed by GameSession.
+      if (!applyStillWorking(ctx)) {
+        throw new Error('still_working prerequisites failed')
+      }
+    },
+    restore(ctx) {
+      restoreStillWorking(ctx)
+    },
+  },
+  {
+    // Former teaching door-open; retained as a weak catalogue entry.
     id: 'the_uninvited',
     category: 'door',
-    difficulty: 'teaching',
+    difficulty: 'easy',
     requiresAudio: false,
     apply(ctx) {
       findDoor(ctx, 'classroom.second.door.main')?.open(true)

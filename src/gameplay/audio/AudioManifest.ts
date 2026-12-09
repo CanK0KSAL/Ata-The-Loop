@@ -59,6 +59,47 @@ export const AUDIO_MANIFEST: AudioAssetEntry[] = [
     positional: false,
     loop: false,
   },
+  // Still Working — future licensed SFX (safe no-op until available).
+  {
+    id: 'still_working.first_monitor',
+    path: null,
+    category: 'horror',
+    available: false,
+    gain: 0.35,
+    positional: true,
+    loop: false,
+    refDistance: 4,
+  },
+  {
+    id: 'still_working.bank',
+    path: null,
+    category: 'horror',
+    available: false,
+    gain: 0.25,
+    positional: true,
+    loop: false,
+    refDistance: 5,
+  },
+  {
+    id: 'still_working.fan',
+    path: null,
+    category: 'ambience',
+    available: false,
+    gain: 0.2,
+    positional: true,
+    loop: true,
+    refDistance: 6,
+  },
+  {
+    id: 'still_working.keyboard',
+    path: null,
+    category: 'horror',
+    available: false,
+    gain: 0.2,
+    positional: true,
+    loop: false,
+    refDistance: 4,
+  },
 ]
 
 export function lookupAudio(id: string): AudioAssetEntry | undefined {

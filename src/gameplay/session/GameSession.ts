@@ -9,6 +9,11 @@ import { ThoughtController } from '../narrative/ThoughtController'
 import { NarrativeDirector } from '../narrative/NarrativeDirector'
 import { AtmosphereDirector } from '../atmosphere/AtmosphereDirector'
 import { AnomalyDirector } from '../anomalies/AnomalyDirector'
+import {
+  consumeStillWorkingTeachingHint,
+  formatStillWorkingDiagnostics,
+  setStillWorkingTeachingHintPending,
+} from '../anomalies/stillWorking'
 import { EncounterDirector } from '../encounters/EncounterDirector'
 import { AudioManager } from '../audio/AudioManager'
 import { FootstepSystem } from '../audio/FootstepSystem'
@@ -44,6 +49,7 @@ export class GameSession {
 
   private uiState: SessionUiState = 'START_SCREEN'
   private seed = 0xa7a17
+  private pendingTeachingHint = false
   private readonly floor: UniversityFloorBuild
   private readonly world: CollisionWorld
   private readonly doors: DoorController[]
@@ -72,6 +78,21 @@ export class GameSession {
       this.seed,
     )
     this.encounters = new EncounterDirector(floor, () => this.doors)
+    this.encounters.bindWorld(world)
+    this.encounters.setStillWorkingHooks({
+      onFirstMonitorActivated: () => {
+        if (this.pendingTeachingHint) {
+          this.pendingTeachingHint = false
+          consumeStillWorkingTeachingHint(this.floor)
+          this.narrative.onTeachingAnomaly()
+        } else if (consumeStillWorkingTeachingHint(this.floor)) {
+          this.narrative.onTeachingAnomaly()
+        }
+        if (!this.thoughts.getDeliveredIds().includes('still_working.who')) {
+          this.thoughts.tryTrigger('still_working.who', 8)
+        }
+      },
+    })
     this.audio = new AudioManager()
     this.footsteps = new FootstepSystem(this.audio)
     this.doorAudio = new DoorAudioBinding(doors, this.audio)
@@ -194,7 +215,7 @@ export class GameSession {
   getDevInspectionSnapshot(): DevInspectionSnapshot {
     const prog = this.progression.getSnapshot()
     const loop = this.loop.getDebugSnapshot()
-    return buildDevInspectionSnapshot({
+    const snap = buildDevInspectionSnapshot({
       progression: prog,
       narrativeStage: this.narrative.getHighestStage(),
       atmosphereProfile: this.atmosphere.getProfile(),
@@ -208,6 +229,14 @@ export class GameSession {
       forwardTriggerArmed: Boolean(loop.forwardArmed),
       returnTriggerArmed: Boolean(loop.returnArmed),
     })
+    if (prog.anomalyId === 'still_working') {
+      const enc = this.encounters.getDebug()
+      const queued = (enc.queued as string[]).filter((id) =>
+        id.startsWith('still_working'),
+      )
+      snap.anomalyDiagnostics = `${formatStillWorkingDiagnostics(this.floor)} | pending:${queued.length}`
+    }
+    return snap
   }
 
   dispose(): void {
@@ -232,6 +261,7 @@ export class GameSession {
 
   /** DEV/tests: set current attempt anomaly without scoring or new attempt id. */
   overrideCurrentAnomaly(id: string | null): void {
+    this.encounters.cancelAttempt()
     const result = this.anomalies.applySpecific(id)
     this.progression.setCurrentAnomaly(result.present, result.id)
   }
@@ -297,8 +327,10 @@ export class GameSession {
     this.progression.beginAttempt(present, id)
     this.encounters.setAttemptId(this.progression.getSnapshot().attemptId)
     this.loop.setReturnEnabled(true)
-    if (teaching && present) {
-      this.narrative.onTeachingAnomaly()
+    // Defer teaching thought until the first monitor actually activates.
+    this.pendingTeachingHint = Boolean(teaching && present)
+    if (this.pendingTeachingHint && id === 'still_working') {
+      setStillWorkingTeachingHintPending(this.floor, true)
     }
   }
 
