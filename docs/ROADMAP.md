@@ -100,18 +100,37 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Clearer contextual internal thoughts + pause-menu rules reminder
 - Teaching anomaly: obvious open ATA-206 door (`the_uninvited`)
 
-## Phase 2 — Visual Environment Pass (Week 2)
+## Phase 2 — Visual Transformation (Week 2)
 
-- Full PBR / texture / lighting polish
-- Detailed environmental deterioration art
-- Performance-focused visual polish
+### 2.1 Material & Texture Foundation (engineering complete)
+
+- PBR material architecture + texture manifest/cache
+- Physical UV scaling; CC0 ambientCG 1K maps for high-visibility surfaces
+- Decay variant foundation + DEV material preview
+- See `docs/MATERIAL_SYSTEM.md`
+
+### 2.1.1 Material quality audit & navigation clarity (done — pending manual visual acceptance)
+
+- Corrected pristine walls: PaintedPlaster017 (neutral) replaces red PaintedPlaster001
+- Coherent decay preview: PaintedPlaster014 for abandoned/deteriorated
+- Stairwell A/B signage with physical up/down meaning; EXIT only toward B
+- Noticeboard cork backing; painted metal door frames; finer terrazzo scale
+- DEV material preview restore + full restart clears stale overrides
+
+### 2.2 Lighting overhaul (next)
+
+- Contact shadows, calibration, environment lighting, exposure
+
+### 2.3–2.5 Corridor/furniture art & production decay
+
+### 2.6 Door-based loop presentation + selected environmental audio
 
 ## Later content milestones
 
-- Licensed horror sound library selection + sound-driven encounters
-- Complex scripted horror sequences; final narrative pacing / exit scene
-- Release and deployment polish
+- Licensed horror sound library + sound-driven encounters
+- Final narrative pacing / exit scene
+- Release polish
 
 ## Explicit deferrals
 
-Do **not** treat Week 1 as artistically finished. Deferred: full material overhaul, complete audio library, final cinematic ending.
+Do not claim the full visual transformation is complete after 2.1.

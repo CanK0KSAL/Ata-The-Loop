@@ -15,6 +15,7 @@ import { PlayerCollider } from '../physics/PlayerCollider'
 import { traverseRoute } from '../physics/locomotionHarness'
 import { DoorController } from './interaction/DoorController'
 import { LIGHTING_PROFILES } from './lighting/LightingProfiles'
+import { lookupTextureAsset } from './materials/TextureManifest'
 
 describe('FloorConfig', () => {
   it('exposes a configurable floor indicator label', () => {
@@ -438,6 +439,35 @@ describe('UniversityFloorBuilder', () => {
     expect(
       Math.abs(ataPos.x - floor.corridor.openings.secondClassroomDoor.x),
     ).toBeGreaterThan(0.5)
+
+    floor.dispose()
+  })
+
+  it('labels stairwells A/B with physical direction, EXIT only toward B', () => {
+    const floor = buildUniversityFloor()
+    const west = floor.entities.require('corridor.sign.exit.west')
+    const east = floor.entities.require('corridor.sign.stairs.east')
+    const corner = floor.entities.require('corridor.sign.stairs.corner')
+    const dirA = floor.entities.require('staircase.arrival.sign.direction')
+    const dirB = floor.entities.require('staircase.descent.sign.direction')
+
+    expect(String(west.userData.signText ?? '')).toMatch(/STAIRWELL A/i)
+    expect(String(west.userData.signText ?? '')).toMatch(/UPPER/i)
+    expect(String(west.userData.signText ?? '')).not.toMatch(/EXIT/i)
+
+    expect(String(east.userData.signText ?? '')).toMatch(/STAIRWELL B/i)
+    expect(String(east.userData.signText ?? '')).toMatch(/EXIT/i)
+    expect(String(east.userData.signText ?? '')).toMatch(/LOWER/i)
+
+    expect(String(corner.userData.signText ?? '')).toMatch(/STAIRWELL B/i)
+
+    expect(String(dirA.userData.signText ?? '')).toMatch(/STAIRWELL A/i)
+    expect(String(dirA.userData.signText ?? '')).toMatch(/UPPER/i)
+    expect(String(dirB.userData.signText ?? '')).toMatch(/STAIRWELL B/i)
+    expect(String(dirB.userData.signText ?? '')).toMatch(/LOWER/i)
+
+    expect(floor.materials.getVariant()).toBe('PRISTINE')
+    expect(lookupTextureAsset('plaster.color')?.path).toContain('PaintedPlaster017')
 
     floor.dispose()
   })

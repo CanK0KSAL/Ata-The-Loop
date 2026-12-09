@@ -20,6 +20,7 @@ import {
 } from './ClassroomConfig'
 import { EntityRegistry } from './EntityRegistry'
 import { createWorldMaterials, type WorldMaterialLibrary } from './WorldMaterials'
+import { applyBoxPhysicalUVs } from './materials/SurfaceMapping'
 import { buildBaseboard, buildWallSegments } from './architecture/WallBuilder'
 import {
   createClassroomDoor,
@@ -242,20 +243,30 @@ function addShell(
   const t = config.wallThickness
   const h = config.height
 
-  const floor = new Mesh(
-    new BoxGeometry(config.width + t * 2, t, config.length + t * 2),
-    materials.floor,
-  )
+  const floorW = config.width + t * 2
+  const floorD = config.length + t * 2
+  const floorGeo = new BoxGeometry(floorW, t, floorD)
+  const floorTile = materials.floor.userData.physicalTileSize as
+    | { widthMeters: number; heightMeters: number }
+    | undefined
+  if (floorTile) {
+    applyBoxPhysicalUVs(floorGeo, floorW, t, floorD, floorTile)
+  }
+  const floor = new Mesh(floorGeo, materials.floor)
   floor.position.set(0, -t / 2, 0)
   floor.name = 'classroom.floor'
   parent.add(floor)
   collisionMeshes.push(floor)
   entities.register('classroom.floor', floor)
 
-  const ceiling = new Mesh(
-    new BoxGeometry(config.width + t * 2, t, config.length + t * 2),
-    materials.ceiling,
-  )
+  const ceilingGeo = new BoxGeometry(floorW, t, floorD)
+  const ceilingTile = materials.ceiling.userData.physicalTileSize as
+    | { widthMeters: number; heightMeters: number }
+    | undefined
+  if (ceilingTile) {
+    applyBoxPhysicalUVs(ceilingGeo, floorW, t, floorD, ceilingTile)
+  }
+  const ceiling = new Mesh(ceilingGeo, materials.ceiling)
   ceiling.position.set(0, h + t / 2, 0)
   ceiling.name = 'classroom.ceiling'
   parent.add(ceiling)

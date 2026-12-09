@@ -47,23 +47,24 @@ export function createClassroomDoor(
   const leafWidth = width - 0.02
   const leafHeight = height - 0.02
 
+  // Painted institutional metal frames (not wood-floor texture seams).
   const frameTop = new Mesh(
     new BoxGeometry(width + frameThickness * 2, frameThickness, frameDepth),
-    materials.woodDark,
+    materials.metalPainted,
   )
   frameTop.position.set(0, height + frameThickness / 2, 0)
   frameTop.name = `${entityId}.frame.top`
 
   const frameLeft = new Mesh(
     new BoxGeometry(frameThickness, height, frameDepth),
-    materials.woodDark,
+    materials.metalPainted,
   )
   frameLeft.position.set(-(width / 2 + frameThickness / 2), height / 2, 0)
   frameLeft.name = `${entityId}.frame.left`
 
   const frameRight = new Mesh(
     new BoxGeometry(frameThickness, height, frameDepth),
-    materials.woodDark,
+    materials.metalPainted,
   )
   frameRight.position.set(width / 2 + frameThickness / 2, height / 2, 0)
   frameRight.name = `${entityId}.frame.right`

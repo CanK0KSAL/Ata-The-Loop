@@ -2,33 +2,55 @@
 
 All third-party assets used in **ATA: The Loop** must be listed here with source and license.
 
-## Current assets (Phase 1.1)
+## Original project content
 
 | Asset | Source | License | Notes |
 | --- | --- | --- | --- |
-| Procedural test room geometry | Created for this project | Original | Development fixture in `src/world/TestRoom.ts` |
-| Classroom prototype geometry | Created for this project | Original | Architecture + furniture factories under `src/world/` |
-| Procedural floor/ceiling/sign/clock textures | Created for this project | Original | Canvas/Data textures in `WorldMaterials` / classroom props |
-| Neutral materials / lights | Created for this project | Original | Three.js built-in materials and lights only |
-| Favicon | Created for this project | Original | Simple SVG mark in `public/favicon.svg` |
+| Procedural geometry / furniture | This project | Original | Under `src/world/` |
+| Dynamic canvas signs / noticeboards / clock faces | This project | Original | Runtime-generated |
+| Seeded procedural material fallbacks | This project | Original | Headless / missing-map fallbacks |
+| Favicon | This project | Original | `public/favicon.svg` |
 
-No external 3D models, textures, fonts, or audio files are included through Phase 1.8.
+## Third-party PBR textures (Phase 2.1 / 2.1.1)
 
-### Audio (Phase 1.8)
+All listed packs are **CC0 1.0** from [ambientCG](https://ambientcg.com/) (Lennart Demes). Attribution is not required under CC0; listed for provenance.
 
-No licensed recordings are bundled. `AudioManifest` entries are unavailable placeholders. Future additions under `public/assets/audio/` must be listed here with source, author, license, and attribution before commit. See `docs/AUDIO_DISCOVERY.md`.
+Local files are 1K JPG Color / NormalGL / Roughness (Metalness for Metal006 only). Displacement, AO, DX normals, and USD/blend sidecars were **not** redistributed.
+
+| Asset | Source URL | Local path prefix | Maps included | Role / notes |
+| --- | --- | --- | --- | --- |
+| PaintedPlaster017 | https://ambientcg.com/view?id=PaintedPlaster017 | `public/assets/textures/architecture/PaintedPlaster017_*` | Color, NormalGL, Roughness | **Pristine** institutional walls (neutral off-white). Replaces unsuitable red PaintedPlaster001. |
+| PaintedPlaster014 | https://ambientcg.com/view?id=PaintedPlaster014 | `public/assets/textures/decay/PaintedPlaster014_*` | Color, NormalGL, Roughness | **Decay preview** (muted gray aged plaster). Not used for pristine. |
+| Terrazzo001 | https://ambientcg.com/view?id=Terrazzo001 | `public/assets/textures/flooring/Terrazzo001_*` | Color, NormalGL, Roughness | Corridor flooring; physical tile ~1.4 m |
+| OfficeCeiling001 | https://ambientcg.com/view?id=OfficeCeiling001 | `public/assets/textures/ceilings/OfficeCeiling001_*` | Color, NormalGL, Roughness | Acoustic panel ceiling (~3.85 m) |
+| WoodFloor043 | https://ambientcg.com/view?id=WoodFloor043 | `public/assets/textures/wood/WoodFloor043_*` | Color, NormalGL, Roughness | Desk/door laminate stand-in; restrained normals |
+| Concrete033 | https://ambientcg.com/view?id=Concrete033 | `public/assets/textures/architecture/Concrete033_*` | Color, NormalGL, Roughness | Stair treads / landings |
+| Metal006 | https://ambientcg.com/view?id=Metal006 | `public/assets/textures/metal/Metal006_*` | Color, NormalGL, Roughness, Metalness | Frames, rails, fixtures |
+
+### Removed from active ship (Phase 2.1.1)
+
+| Asset | Reason |
+| --- | --- |
+| PaintedPlaster001 | Albedo is strongly red (~RGB 201,62,51). Unsuitable for pristine university walls. Not redistributed. |
+
+License text: https://creativecommons.org/publicdomain/zero/1.0/
+
+## Audio (Phase 1.8+)
+
+No licensed recordings are bundled. See `docs/AUDIO_DISCOVERY.md`.
 
 ## Libraries (runtime)
 
 | Library | License | Notes |
 | --- | --- | --- |
 | [three](https://threejs.org/) | MIT | 3D rendering |
-| Vite / TypeScript tooling | MIT | Build and type-checking (dev/build time) |
+| Vite / TypeScript tooling | MIT | Build and type-checking |
 
 ## Rules for adding assets
 
 1. Prefer original content created for this project.
-2. If using external assets, verify the license **before** downloading or committing.
-3. Record source URL, author, license name, and any required attribution in this file.
-4. Do not use assets that forbid redistribution, commercial use (if needed later), or require unclear/ unpaid licenses unless explicitly approved.
-5. Keep filenames and folder structure documented when assets are added under `public/` or `src/assets/`.
+2. Verify the license **before** downloading or committing.
+3. Record source URL, author, license, local filename, maps, and modifications here.
+4. Do not use assets that forbid redistribution or have unclear rights.
+5. Prefer CC0; document CC BY attribution when used.
+6. Verify **artistic suitability** separately from license (albedo appearance, scale, seams).

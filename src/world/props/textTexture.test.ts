@@ -13,7 +13,7 @@ describe('textTexture', () => {
 
   it('fits text without producing empty output', () => {
     const result = createFittedTextTexture({
-      text: 'EXIT / STAIRS ←',
+      text: 'STAIRWELL B · EXIT / LOWER ←',
       width: 512,
       height: 128,
       padding: 16,

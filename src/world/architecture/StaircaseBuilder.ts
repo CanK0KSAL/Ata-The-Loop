@@ -16,6 +16,7 @@ import {
 } from 'three'
 import type { EntityRegistry } from '../EntityRegistry'
 import type { WorldMaterialLibrary } from '../WorldMaterials'
+import { applyBoxPhysicalUVs } from '../materials/SurfaceMapping'
 import {
   createDirectionalSign,
   createFloorIndicator,
@@ -158,9 +159,10 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
   // Landing support is provided by WalkSurface flats. Registering thick floor
   // AABBs creates vertical lips that the capsule radius hits before feet reach
   // the continuous walk height — blocking ascent/descent at every seam.
+  const stairMat = materials.stairConcrete
   addVisualBox(
     group,
-    materials.floor,
+    stairMat,
     wellW + t * 2,
     t,
     config.corridorLandingDepth + t * 0.5,
@@ -183,7 +185,7 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
 
   addVisualBox(
     group,
-    materials.floor,
+    stairMat,
     wellW + t * 2,
     t,
     config.farLandingDepth + t * 0.5,
@@ -204,9 +206,32 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
     }),
   )
 
+  // Physical UVs on shared tread/riser geos (once).
+  {
+    const treadTile = stairMat.userData.physicalTileSize as
+      | { widthMeters: number; heightMeters: number }
+      | undefined
+    if (treadTile) {
+      applyBoxPhysicalUVs(
+        treadGeo,
+        wellW - 0.06,
+        0.045,
+        config.treadDepth - 0.02,
+        treadTile,
+      )
+      applyBoxPhysicalUVs(
+        riserGeo,
+        wellW - 0.06,
+        config.riserHeight,
+        0.03,
+        treadTile,
+      )
+    }
+  }
+
   // --- Visible treads + risers + stepped supports (from shared profile) ---
   for (const step of profile.steps) {
-    const tread = new Mesh(treadGeo, materials.floor)
+    const tread = new Mesh(treadGeo, stairMat)
     // Tread top ≈ step.yTop (box half-height 0.0225, centre at yTop - 0.0225).
     tread.position.set(0, step.yTop - 0.0225, step.zCenter)
     tread.name = id(`tread.${(step.index + 1).toString().padStart(2, '0')}`)
@@ -644,7 +669,7 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
 
     addVisualBox(
       group,
-      materials.floor,
+      stairMat,
       stubLen + t,
       t,
       stubW,
@@ -769,7 +794,9 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
   const dirSign = createDirectionalSign(
     materials,
     id('sign.direction'),
-    profile.descending ? 'STAIRS ↓' : 'STAIRS ↑',
+    profile.descending
+      ? 'STAIRWELL B · LOWER FLOORS ↓'
+      : 'STAIRWELL A · UPPER FLOORS ↑',
   )
   dirSign.position.set(
     wellW / 2 - 0.08,
@@ -978,7 +1005,9 @@ function addBox(
   collisionMeshes: Object3D[],
   entities: EntityRegistry,
 ): Mesh {
-  const mesh = new Mesh(new BoxGeometry(w, h, d), material)
+  const geometry = new BoxGeometry(w, h, d)
+  applyPhysicalUVsIfPresent(geometry, material, w, h, d)
+  const mesh = new Mesh(geometry, material)
   mesh.position.set(x, y, z)
   mesh.name = name
   parent.add(mesh)
@@ -1000,12 +1029,28 @@ function addVisualBox(
   name: string,
   entities: EntityRegistry,
 ): Mesh {
-  const mesh = new Mesh(new BoxGeometry(w, h, d), material)
+  const geometry = new BoxGeometry(w, h, d)
+  applyPhysicalUVsIfPresent(geometry, material, w, h, d)
+  const mesh = new Mesh(geometry, material)
   mesh.position.set(x, y, z)
   mesh.name = name
   parent.add(mesh)
   entities.register(name, mesh)
   return mesh
+}
+
+function applyPhysicalUVsIfPresent(
+  geometry: BoxGeometry,
+  material: Material,
+  w: number,
+  h: number,
+  d: number,
+): void {
+  const tile = (material as { userData?: { physicalTileSize?: { widthMeters: number; heightMeters: number } } })
+    .userData?.physicalTileSize
+  if (tile) {
+    applyBoxPhysicalUVs(geometry, w, h, d, tile)
+  }
 }
 
 function addWallHandrail(

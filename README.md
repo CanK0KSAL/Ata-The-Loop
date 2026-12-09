@@ -84,13 +84,14 @@ docs/
 
 ## Current status
 
-Phase **1.8 — Core Gameplay / Psychological Horror Foundation** closes Week 1 engineering scope (pending **manual** acceptance).
+Phase **2.1 — Material & Texture Foundation** is implemented (pending **manual visual** acceptance).
 
-- Bidirectional loop; Floor 8→0; anomalies; narrative noticeboards; thought subtitles
-- Atmosphere + encounter + audio foundations (no licensed horror library yet)
-- Automated tests do **not** replace manual desktop acceptance
+- Week 1 gameplay remains: bidirectional loop, Floor 8→0, anomalies, narrative, thoughts
+- PBR materials + CC0 ambientCG textures + physical UV scaling; see `docs/MATERIAL_SYSTEM.md`
+- DEV: `__ATA_DEV__.materials.preview('ABANDONED')` etc.
+- Automated tests do **not** establish photorealism or artistic acceptance
 
-Deferred to Week 2+: full visual decay art pass, sound discovery, final cinematic ending.
+Next: Phase 2.2 lighting. Deferred: full decay art pass, sound library, final ending.
 
 ## License
 

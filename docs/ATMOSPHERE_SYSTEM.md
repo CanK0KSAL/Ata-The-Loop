@@ -1,4 +1,4 @@
-# Atmosphere System (Phase 1.8)
+# Atmosphere System
 
 ## Profiles
 
@@ -14,8 +14,18 @@
 
 Bounded parameters: ambient gain, event density, lighting scale, decay. Incorrect decisions bump unease slightly but never infinitely. Quiet moments remain possible.
 
-Atmosphere is independent of attempt anomalies. Failures may intensify tension without restoring pristine materials automatically on floor reset to 8.
+Atmosphere is independent of attempt anomalies.
 
-## Week 1 scope
+## Material decay contract (Phase 2.1)
 
-Functional lighting profile sync + tension state. Full PBR/texture decay art pass is Week 2.
+`getMaterialDecayContract()` returns `{ variant, decay }` for future material integration.
+
+**Production behaviour in 2.1:** lighting profile selection only. Material variants are DEV-previewable (`__ATA_DEV__.materials`) and are **not** automatically driven by atmosphere yet (Phase 2.5).
+
+**Known limitation:** `syncFromProgress` can return to a cleaner profile when an incorrect decision resets the logical floor to 8. Intended final design is persistent, bounded environmental deterioration that does not automatically disappear after one wrong route.
+
+## Scope
+
+- Week 1: lighting + tension state
+- Phase 2.1: material variant foundation + contract
+- Phase 2.5: production persistent decay art pass

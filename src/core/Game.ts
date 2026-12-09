@@ -27,6 +27,10 @@ import { DoorInteraction } from '../world/interaction/DoorInteraction'
 import { nextLightingProfile } from '../world/lighting/LightingProfiles'
 import { GameSession } from '../gameplay/session/GameSession'
 import type { LoopController } from '../gameplay/loop/LoopController'
+import {
+  getSharedTextureLibrary,
+  type MaterialVariantId,
+} from '../world/WorldMaterials'
 
 /**
  * Owns the Three.js lifecycle and high-level flow.
@@ -142,8 +146,10 @@ export class Game {
     this.startScreen.onStart(() => {
       this.pauseOverlay.hide()
       this.endingScreen.hide()
-      void this.session?.beginPlay()
-      this.player.requestLock()
+      void this.ensureMaterialsLoaded().then(() => {
+        void this.session?.beginPlay()
+        this.player.requestLock()
+      })
     })
 
     this.pauseOverlay.onResume(() => {
@@ -277,6 +283,8 @@ export class Game {
     }
     this.endingScreen.hide()
     this.session.restart()
+    // Clear any DEV material preview so a full restart restores pristine baseline.
+    this.floor.materials.setVariant('PRISTINE')
     this.syncArrivalFireDoorFromAccessMode()
     this.player.resetToSpawn(this.floor.spawnFeet)
     this.player.setLookOrientation(this.floor.spawnYawRadians)
@@ -349,10 +357,6 @@ export class Game {
         if (!snap || !this.session) {
           return
         }
-        // Direct floor preview for lighting/narrative — does not score.
-        for (let i = 0; i < 20 && this.session.progression.getSnapshot().floor > floor; i++) {
-          // no-op path; use sync helpers instead
-        }
         void snap
         this.session.atmosphere.syncFromProgress(floor, 0)
         this.session.narrative.syncFromFloor(floor, false)
@@ -365,12 +369,51 @@ export class Game {
         this.session?.atmosphere.preview(id)
         this.applyLightingPresentation()
       },
+      materials: this.getMaterialsDevApi(),
       restart: () => this.restartGameplay(),
       snapshot: () => this.getDebugInfo(),
     }
   }
 
+  private getMaterialsDevApi(): Record<string, unknown> {
+    return {
+      list: () => this.floor?.materials.getDebug() ?? null,
+      textures: () => getSharedTextureLibrary().getDebug(),
+      variant: () => this.floor?.materials.getVariant() ?? null,
+      /**
+       * Diagnostic material preview only — does not change atmosphere,
+       * lighting, narrative, anomalies, or progression. Survives until
+       * restore() or restart(); production atmosphere does not auto-apply variants.
+       */
+      preview: (variant: MaterialVariantId) => {
+        this.floor?.materials.setVariant(variant)
+        return this.floor?.materials.getVariant() ?? null
+      },
+      pristine: () => this.floor?.materials.setVariant('PRISTINE'),
+      neglected: () => this.floor?.materials.setVariant('NEGLECTED'),
+      abandoned: () => this.floor?.materials.setVariant('ABANDONED'),
+      deteriorated: () => this.floor?.materials.setVariant('DETERIORATED'),
+      /** Return to pristine gameplay baseline materials (lighting unchanged). */
+      restore: () => {
+        this.floor?.materials.setVariant('PRISTINE')
+        return this.floor?.materials.getVariant() ?? null
+      },
+    }
+  }
+
+  private async ensureMaterialsLoaded(): Promise<void> {
+    const lib = getSharedTextureLibrary()
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy()
+    lib.setMaxAnisotropy(Math.min(8, maxAniso || 4))
+    await lib.preloadAvailable()
+    // Refresh maps on already-built materials after first successful preload.
+    this.floor?.materials.setVariant(this.floor.materials.getVariant())
+  }
+
   private buildScene(): void {
+    // Kick off texture preload early; Start waits for completion.
+    void this.ensureMaterialsLoaded()
+
     const floor = buildUniversityFloor()
     this.floor = floor
     this.scene.add(floor.group)

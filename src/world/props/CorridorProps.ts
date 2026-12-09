@@ -57,7 +57,7 @@ export function createNoticeboard(
 
   const board = new Mesh(
     new BoxGeometry(width, height, 0.04),
-    materials.woodDark,
+    materials.corkBoard,
   )
   board.position.set(0, 0, 0)
   board.name = `${entityId}.board`
@@ -299,6 +299,7 @@ export function createDirectionalSign(
   back.name = `${entityId}.face.back`
 
   group.add(plate, face, back)
+  group.userData.signText = text
   return group
 }
 

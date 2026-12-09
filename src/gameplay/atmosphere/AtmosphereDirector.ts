@@ -103,10 +103,32 @@ export class AtmosphereDirector {
     const lightId = PROFILE_LIGHT[this.profile]
     this.floor.lights.setProfile(lightId)
     this.onLighting?.(lightId)
-    // Soft material tint via ambient light groups already scaled by profile.
+    // Phase 2.1: lighting only. Material decay variants are DEV-previewable via
+    // materials.setVariant; persistent production decay integration is Phase 2.5.
+    //
+    // Known limitation: syncFromProgress can return to PRISTINE/NEGLECTED when
+    // an incorrect decision resets logical floor to 8. Intended final design is
+    // monotonic (or otherwise persistent) bounded deterioration that does not
+    // automatically erase after one wrong route.
+  }
+
+  /** Integration contract for Phase 2.5 material decay (not applied in production yet). */
+  getMaterialDecayContract(): {
+    variant: AtmosphereProfileId
+    decay: number
+  } {
+    return {
+      variant: this.profile,
+      decay: this.tension.decay,
+    }
   }
 
   getDebug(): Record<string, unknown> {
-    return { profile: this.profile, tension: this.tension }
+    return {
+      profile: this.profile,
+      tension: this.tension,
+      materialDecayContract: this.getMaterialDecayContract(),
+      note: 'Material variants not auto-applied from atmosphere in Phase 2.1',
+    }
   }
 }

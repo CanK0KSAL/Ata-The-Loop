@@ -11,6 +11,7 @@ import {
 import type { CorridorPlan, FloorConfig } from './FloorConfig'
 import type { EntityRegistry } from './EntityRegistry'
 import type { WorldMaterialLibrary } from './WorldMaterials'
+import { applyBoxPhysicalUVs } from './materials/SurfaceMapping'
 import { buildWallSegments } from './architecture/WallBuilder'
 import {
   createClassroomDoor,
@@ -588,30 +589,34 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   entities.register('floor.sign.descent', floorSignDescent.group)
   group.userData.floorSignDescent = floorSignDescent
 
+  // West / Staircase A approach (south wall faces north into corridor).
+  // Viewer facing the sign looks south: right = west toward Stairwell A ascent.
   const exitSign = createDirectionalSign(
     materials,
     'corridor.sign.exit.west',
-    'EXIT / STAIRS ←',
+    'STAIRWELL A · UPPER FLOORS →',
   )
   exitSign.position.set(ewMinX + 2.8, 0, ewSouthZ - 0.04)
   exitSign.rotation.y = Math.PI
   group.add(exitSign)
   entities.register('corridor.sign.exit.west', exitSign)
 
+  // NS west wall near B: face looks east; viewer looking west: left = south = B.
   const stairsEast = createDirectionalSign(
     materials,
     'corridor.sign.stairs.east',
-    'STAIRS →',
+    'STAIRWELL B · EXIT / LOWER ←',
   )
   stairsEast.position.set(nsWestX + 0.04, 0, nsSouthZ - 2.4)
   stairsEast.rotation.y = Math.PI / 2
   group.add(stairsEast)
   entities.register('corridor.sign.stairs.east', stairsEast)
 
+  // EW north wall near L-corner: face looks south; viewer looking north: right = east → B wing.
   const stairsCorner = createDirectionalSign(
     materials,
     'corridor.sign.stairs.corner',
-    'STAIRS ↓',
+    'TO STAIRWELL B →',
   )
   stairsCorner.position.set(ewMaxX - 1.5, 0, ewNorthZ + 0.04)
   group.add(stairsCorner)
@@ -719,7 +724,13 @@ function addBox(
   collisionMeshes: Object3D[],
   entities: EntityRegistry,
 ): Mesh {
-  const mesh = new Mesh(new BoxGeometry(w, h, d), material)
+  const geometry = new BoxGeometry(w, h, d)
+  const tile = (material as { userData?: { physicalTileSize?: { widthMeters: number; heightMeters: number } } })
+    .userData?.physicalTileSize
+  if (tile) {
+    applyBoxPhysicalUVs(geometry, w, h, d, tile)
+  }
+  const mesh = new Mesh(geometry, material)
   mesh.position.set(x, y, z)
   mesh.name = name
   parent.add(mesh)

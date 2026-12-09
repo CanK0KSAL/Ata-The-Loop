@@ -328,15 +328,36 @@ describe('GameplayIntegration Phase 1.8', () => {
     prologueToFirstLoop(floor, world, player, classroomDoor, session)
     session.narrative.unlockStage(4)
     session.atmosphere.syncFromProgress(4, 2)
+    floor.materials.setVariant('ABANDONED')
     session.restart()
+    // Full Game.restartGameplay also resets materials; session restart alone
+    // leaves architectural materials untouched — clear DEV override explicitly.
+    floor.materials.setVariant('PRISTINE')
     player.spawn(floor.spawnFeet.clone(), floor.spawnYawRadians)
     session.notifyExternalReposition()
     expect(session.progression.getSnapshot().floor).toBe(8)
     expect(session.progression.getSnapshot().onboardingComplete).toBe(false)
     expect(session.narrative.getHighestStage()).toBe(8)
     expect(session.atmosphere.getProfile()).toBe('PRISTINE')
+    expect(floor.materials.getVariant()).toBe('PRISTINE')
     expect(session.anomalies.getActiveId()).toBeNull()
     expect(world.getRecoveryCount()).toBe(0)
+    floor.dispose()
+  }, 60_000)
+
+  it('H2: material variant is independent of narrative / wrong-decision floor', () => {
+    const { floor, world, player, classroomDoor, session } = setupSession()
+    expect(floor.materials.getVariant()).toBe('PRISTINE')
+    prologueToFirstLoop(floor, world, player, classroomDoor, session)
+    session.narrative.unlockStage(3)
+    expect(session.narrative.getHighestStage()).toBe(3)
+    floor.materials.setVariant('ABANDONED')
+    expect(session.narrative.getHighestStage()).toBe(3)
+    floor.materials.setVariant('PRISTINE')
+    expect(session.narrative.getHighestStage()).toBe(3)
+    expect(floor.materials.getVariant()).toBe('PRISTINE')
+    void world
+    void classroomDoor
     floor.dispose()
   }, 60_000)
 
