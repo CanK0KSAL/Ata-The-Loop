@@ -18,6 +18,12 @@ import {
   getWatcherRuntime,
   updateTheWatcherEncounter,
 } from '../anomalies/theWatcher'
+import {
+  cancelYouHeardItEncounter,
+  getYouHeardItDiagnostics,
+  getYouHeardItState,
+  updateYouHeardItEncounter,
+} from '../anomalies/youHeardIt'
 import type { AnomalyContext } from '../anomalies/AnomalyDefinition'
 
 interface ScheduledAction {
@@ -36,6 +42,10 @@ export type MissingRoomEncounterUiHook = {
   onMemoryThought?: () => void
 }
 
+export type YouHeardItEncounterUiHook = {
+  onDiscoveryThought?: () => void
+}
+
 /**
  * Lightweight gameplay-time encounter scheduler.
  * Owns attempt-scoped delayed actions (closing_door slam, still_working banks).
@@ -48,6 +58,7 @@ export class EncounterDirector {
   private readonly scratch = new Vector3()
   private stillWorkingHooks: StillWorkingEncounterUiHook | null = null
   private missingRoomHooks: MissingRoomEncounterUiHook | null = null
+  private youHeardItHooks: YouHeardItEncounterUiHook | null = null
 
   private readonly floor: UniversityFloorBuild
   private readonly getDoors: () => DoorController[]
@@ -79,6 +90,10 @@ export class EncounterDirector {
 
   setMissingRoomHooks(hooks: MissingRoomEncounterUiHook | null): void {
     this.missingRoomHooks = hooks
+  }
+
+  setYouHeardItHooks(hooks: YouHeardItEncounterUiHook | null): void {
+    this.youHeardItHooks = hooks
   }
 
   /** @deprecated use setStillWorkingHooks */
@@ -117,6 +132,7 @@ export class EncounterDirector {
       }
     }
     cancelTheWatcherEncounter(this.floor)
+    cancelYouHeardItEncounter(this.floor)
   }
 
   reset(): void {
@@ -222,6 +238,14 @@ export class EncounterDirector {
       }
     }
 
+    // You Heard It — sparse discovery thought near written boards.
+    if (getYouHeardItState(this.floor)) {
+      const ctx = this.anomalyContext(player)
+      if (ctx && updateYouHeardItEncounter(ctx, player)) {
+        this.youHeardItHooks?.onDiscoveryThought?.()
+      }
+    }
+
     const next: ScheduledAction[] = []
     for (const action of this.actions) {
       if (action.attemptId !== this.attemptId) {
@@ -244,6 +268,9 @@ export class EncounterDirector {
     const watcher = getWatcherRuntime(this.floor)
       ? getWatcherDiagnostics(this.floor, this.playerRef ?? undefined)
       : null
+    const youHeard = getYouHeardItState(this.floor)
+      ? getYouHeardItDiagnostics(this.floor)
+      : null
     return {
       queued: this.actions.map((a) => a.id),
       fired: [...this.fired],
@@ -251,6 +278,7 @@ export class EncounterDirector {
       attemptId: this.attemptId,
       stillWorking: still,
       theWatcher: watcher,
+      youHeardIt: youHeard,
       playerPresent: this.playerRef !== null,
     }
   }

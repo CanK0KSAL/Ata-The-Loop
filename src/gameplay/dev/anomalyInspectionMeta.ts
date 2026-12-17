@@ -71,6 +71,13 @@ const META: Record<string, AnomalyInspectionMeta> = {
     clue: 'A lone chair in the corridor changes when unobserved',
     diagnostics: 'Observation-reactive orientation + optional approach',
   },
+  you_heard_it: {
+    id: 'you_heard_it',
+    displayName: 'You Heard It',
+    target: 'ATA-204 and ATA-206 whiteboards',
+    clue: 'Both classrooms contain accusatory writing',
+    diagnostics: 'YOU HEARD IT. / YOU KNEW.',
+  },
 }
 
 export function getAnomalyInspectionMeta(

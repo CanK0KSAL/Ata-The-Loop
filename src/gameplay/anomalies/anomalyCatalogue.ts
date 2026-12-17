@@ -27,6 +27,13 @@ import {
   restoreTheWatcher,
   THE_WATCHER_ID,
 } from './theWatcher'
+import {
+  applyYouHeardIt,
+  canApplyYouHeardIt,
+  isYouHeardItEligible,
+  restoreYouHeardIt,
+  YOU_HEARD_IT_ID,
+} from './youHeardIt'
 
 function findDoor(ctx: { doors: { build: { entityId: string } }[] }, id: string) {
   return ctx.doors.find((d) => d.build.entityId === id) as
@@ -112,6 +119,22 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
     },
     restore(ctx) {
       restoreTheWatcher(ctx)
+    },
+  },
+  {
+    id: YOU_HEARD_IT_ID,
+    category: 'visual',
+    difficulty: 'medium',
+    requiresAudio: false,
+    canApply: canApplyYouHeardIt,
+    isEligible: isYouHeardItEligible,
+    apply(ctx) {
+      if (!applyYouHeardIt(ctx)) {
+        throw new Error('you_heard_it prerequisites failed')
+      }
+    },
+    restore(ctx) {
+      restoreYouHeardIt(ctx)
     },
   },
   {

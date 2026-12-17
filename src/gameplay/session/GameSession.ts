@@ -23,6 +23,11 @@ import {
   getWatcherRuntime,
   THE_WATCHER_ID,
 } from '../anomalies/theWatcher'
+import {
+  formatYouHeardItDiagnostics,
+  getYouHeardItState,
+  YOU_HEARD_IT_ID,
+} from '../anomalies/youHeardIt'
 import type { AnomalyDevApplyOptions } from '../anomalies/AnomalyDefinition'
 import { EncounterDirector } from '../encounters/EncounterDirector'
 import { AudioManager } from '../audio/AudioManager'
@@ -106,6 +111,11 @@ export class GameSession {
     this.encounters.setMissingRoomHooks({
       onMemoryThought: () => {
         this.thoughts.tryTrigger('missing_room.memory', 10)
+      },
+    })
+    this.encounters.setYouHeardItHooks({
+      onDiscoveryThought: () => {
+        this.thoughts.tryTrigger('you_heard_it.know', 9)
       },
     })
     this.audio = new AudioManager()
@@ -267,6 +277,10 @@ export class GameSession {
         this.floor,
         this.anomalies.getContext().player,
       )
+    }
+    if (prog.anomalyId === YOU_HEARD_IT_ID || getYouHeardItState(this.floor)) {
+      snap.anomalyTarget = 'ATA-204 and ATA-206 whiteboards'
+      snap.anomalyDiagnostics = formatYouHeardItDiagnostics(this.floor)
     }
     return snap
   }

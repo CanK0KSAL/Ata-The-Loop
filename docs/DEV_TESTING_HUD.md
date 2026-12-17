@@ -54,6 +54,7 @@ __ATA_DEV__.anomaly.apply('the_missing_room')
 __ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.start' })
 __ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.second' })
 __ATA_DEV__.anomaly.apply('the_watcher')    // lone corridor chair (observation-reactive)
+__ATA_DEV__.anomaly.apply('you_heard_it')   // ATA-204 / ATA-206 accusatory whiteboard writing
 __ATA_DEV__.anomaly.apply(null)             // normal baseline, no score
 __ATA_DEV__.forceAnomaly('time_is_wrong')   // queue next beginAttempt
 __ATA_DEV__.forceNormal()                   // queue next beginAttempt normal
@@ -104,6 +105,16 @@ CORRECT ROUTE: RETURN — STAIRWELL <entry side>
 ```
 
 `the_watcher` rejects apply if every authored spawn is player-occupied (no teleport).
+
+When `you_heard_it` is active, F8 shows:
+
+```text
+ANOMALY: You Heard It
+TARGETS: ATA-204 and ATA-206 whiteboards
+CLUE: Both classrooms contain accusatory writing
+DIAG: layers=2 msgs=YOU HEARD IT. / YOU KNEW. thought=0
+CORRECT ROUTE: RETURN — STAIRWELL <entry side>
+```
 
 ## Environment previews (no progression change)
 

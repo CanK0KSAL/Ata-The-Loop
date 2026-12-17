@@ -172,6 +172,13 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Eligible ~Floors 5–1 via persistent decay (≥0.34); does not remove classroom chairs
 - DEV: `__ATA_DEV__.anomaly.apply('the_watcher')`
 
+#### 2.3.5 You Heard It (implemented — pending manual visual acceptance)
+
+- Anomaly id `you_heard_it`: ATA-204 / ATA-206 whiteboard handwriting (one coordinated anomaly)
+- Messages `YOU HEARD IT.` / `YOU KNEW.`; anomaly-owned CanvasTexture overlays; doors open for discoverability
+- Eligible ~Floors 5–1 via persistent decay (≥0.34); optional discovery thought
+- DEV: `__ATA_DEV__.anomaly.apply('you_heard_it')`
+
 ### 2.4 Lighting and shadows
 
 ### 2.5 Architecture and furniture art

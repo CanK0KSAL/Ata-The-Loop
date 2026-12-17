@@ -31,6 +31,7 @@ Ordinary darkness, story documents, aged walls, and permanent deterioration are 
 | `the_audience` | ATA-204 + ATA-206 student chairs (24 total) | Face whiteboards | All face their room doorways (+ both doors open) | Phase 2.3.1; one anomaly / one decision; eligible ~decay 0.14–0.66; desks unchanged; atomic rollback |
 | `the_missing_room` | ATA-204 **or** ATA-206 doorway (one/attempt) | Accessible classroom | Open door → solid wall insert + collider | Phase 2.3.3; spatial; eligible ~decay ≥0.34 (Floors 5–1); occupancy-safe; atomic rollback |
 | `the_watcher` | Corridor chair `anomaly.the_watcher.chair` | Empty corridor (no lone chair) | Chair appears; rotates / optionally approaches while unobserved | Phase 2.3.4; scripted/observation-reactive; eligible ~decay ≥0.34; evidence persists |
+| `you_heard_it` | ATA-204 + ATA-206 whiteboards | Clean boards | Accusatory handwriting overlays; both doors open | Phase 2.3.5; visual; eligible ~decay ≥0.34; one coordinated anomaly |
 | `time_is_wrong` | corridor clock | Baseline 23:47 | 03:17 | Easy visual; no audio |
 | `impossible_change` | `floor.sign.main` | Visible plaque | Sign hidden | Easy; approach-dependent |
 | `occupied_room` | ATA-206 whiteboard | Default yaw | Rotated +0.4 rad | Subtle; room entry helps |
@@ -88,9 +89,18 @@ Optional `canApply` / `isEligible` on catalogue entries:
 - **Audio:** Silent; optional hooks `onOrientationChange` / `onPositionChange` for a later pass.
 - **Restore:** Remove chair mesh + collider + entity registration; clear encounter state. Does not touch classroom furniture or peak decay.
 
+### You Heard It (2.3.5)
+
+- **ID:** `you_heard_it` — one decision-relevant anomaly for both classrooms.
+- **Boards:** `classroom.whiteboard` (ATA-204 Group → `.surface` mesh 3.6×1.4) and `classroom.second.whiteboard` (ATA-206 Mesh 3.2×1.3). Alias `classroom.start.whiteboard` maps to the same ATA-204 object.
+- **Messages:** ATA-204 `YOU HEARD IT.` · ATA-206 `YOU KNEW.` — anomaly-owned transparent handwriting planes (FrontSide, inset, z-offset), not shared-material edits.
+- **Doors:** Both classroom doors opened as presentation aids; staircase doors untouched. Restore uses safe slam when the leaf would hit the player.
+- **Thought (optional):** `you_heard_it.know` — “How would anyone know that?” once after approaching a written board (not on apply).
+- **Eligibility:** `canApply` (both boards + doors + surfaces); `isEligible` when applied decay ≥ 0.34.
+- **Restore:** Dispose overlay meshes / materials / textures; restore door presentation; leave baseline whiteboard materials and decay intact.
+
 ## Remaining Phase 2.3 candidates (not implemented yet)
 
-- Player-directed whiteboard writing (`you_heard_it`)
 - Sequential lights reacting to movement (`behind_you`)
 - Multi-door open state (`they_are_all_open`)
 

@@ -62,6 +62,13 @@ export const THOUGHTS: ThoughtDef[] = [
     durationMs: 3200,
   },
   {
+    id: 'you_heard_it.know',
+    text: 'How would anyone know that?',
+    minStage: 8,
+    once: 'session',
+    durationMs: 3200,
+  },
+  {
     id: 'success.return',
     text: 'It worked...',
     minStage: 8,
