@@ -24,7 +24,14 @@ import {
   getYouHeardItState,
   updateYouHeardItEncounter,
 } from '../anomalies/youHeardIt'
+import {
+  cancelBehindYouEncounter,
+  getBehindYouDiagnostics,
+  getBehindYouRuntime,
+  updateBehindYouEncounter,
+} from '../anomalies/behindYou'
 import type { AnomalyContext } from '../anomalies/AnomalyDefinition'
+import type { StairSide } from '../loop/LoopConfig'
 
 interface ScheduledAction {
   id: string
@@ -65,6 +72,7 @@ export class EncounterDirector {
   private world: CollisionWorld | null = null
   private camera: PerspectiveCamera | null = null
   private playerRef: PlayerCollider | null = null
+  private entrySide: StairSide | null = null
 
   constructor(
     floor: UniversityFloorBuild,
@@ -82,6 +90,11 @@ export class EncounterDirector {
   /** Live camera for observation-reactive anomalies (The Watcher). */
   bindCamera(camera: PerspectiveCamera): void {
     this.camera = camera
+  }
+
+  /** Observation entry side for Behind You directionality. */
+  setEntrySide(side: StairSide | null): void {
+    this.entrySide = side
   }
 
   setStillWorkingHooks(hooks: StillWorkingEncounterUiHook | null): void {
@@ -133,6 +146,7 @@ export class EncounterDirector {
     }
     cancelTheWatcherEncounter(this.floor)
     cancelYouHeardItEncounter(this.floor)
+    cancelBehindYouEncounter(this.floor)
   }
 
   reset(): void {
@@ -171,6 +185,7 @@ export class EncounterDirector {
       doors: this.getDoors(),
       player,
       camera: this.camera,
+      entrySide: this.entrySide,
     }
   }
 
@@ -246,6 +261,14 @@ export class EncounterDirector {
       }
     }
 
+    // Behind You — corridor lights extinguish behind valid movement.
+    if (getBehindYouRuntime(this.floor)) {
+      const ctx = this.anomalyContext(player)
+      if (ctx) {
+        updateBehindYouEncounter(ctx, player, deltaSeconds, this.entrySide)
+      }
+    }
+
     const next: ScheduledAction[] = []
     for (const action of this.actions) {
       if (action.attemptId !== this.attemptId) {
@@ -271,6 +294,9 @@ export class EncounterDirector {
     const youHeard = getYouHeardItState(this.floor)
       ? getYouHeardItDiagnostics(this.floor)
       : null
+    const behind = getBehindYouRuntime(this.floor)
+      ? getBehindYouDiagnostics(this.floor, this.playerRef ?? undefined)
+      : null
     return {
       queued: this.actions.map((a) => a.id),
       fired: [...this.fired],
@@ -279,6 +305,7 @@ export class EncounterDirector {
       stillWorking: still,
       theWatcher: watcher,
       youHeardIt: youHeard,
+      behindYou: behind,
       playerPresent: this.playerRef !== null,
     }
   }

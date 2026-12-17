@@ -23,6 +23,8 @@ export interface AnomalyContext {
   player: PlayerCollider
   /** Live gameplay camera (observation-reactive anomalies). */
   camera?: import('three').PerspectiveCamera | null
+  /** Current observation entry side (Behind You direction). */
+  entrySide?: import('../loop/LoopConfig').StairSide | null
   /** Deterministic salt for multi-target anomalies (set by AnomalyDirector). */
   selectionSalt?: number
   /** DEV-only apply options for the current applySpecific call. */

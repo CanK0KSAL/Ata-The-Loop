@@ -61,7 +61,7 @@ F8 testing HUD shows active detail counts and material variant.
 | THE MISSING ROOM (`the_missing_room`) | **Implemented (2.3.3)** | One classroom doorway sealed; insert uses shared `wallPaint` (tracks decay) |
 | THE WATCHER (`the_watcher`) | **Implemented (2.3.4)** | Anomaly-owned corridor chair; shared chair materials track decay |
 | YOU HEARD IT (`you_heard_it`) | **Implemented (2.3.5)** | Overlay writing only; shared whiteboard material / decay unchanged |
-| BEHIND YOU | Not yet | Must not confuse with decay dimming |
+| BEHIND YOU (`behind_you`) | **Implemented (2.3.6)** | Fixture overrides only; does not re-enable profile-disabled lights |
 | THEY ARE ALL OPEN | Not yet | Multi-door encounter timing |
 
 ## Limitations

@@ -78,6 +78,13 @@ const META: Record<string, AnomalyInspectionMeta> = {
     clue: 'Both classrooms contain accusatory writing',
     diagnostics: 'YOU HEARD IT. / YOU KNEW.',
   },
+  behind_you: {
+    id: 'behind_you',
+    displayName: 'Behind You',
+    target: 'Corridor lights and floor',
+    clue: 'Look back and hold still. A wet footprint lands after you stop.',
+    diagnostics: 'Light failures, footfalls and gaze',
+  },
 }
 
 export function getAnomalyInspectionMeta(

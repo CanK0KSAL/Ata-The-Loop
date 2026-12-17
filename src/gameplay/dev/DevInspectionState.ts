@@ -190,18 +190,9 @@ export function formatDevInspectionLines(
     lines.push(`TARGETS: ${snap.anomalyTarget}`)
     lines.push(`CLUE: ${snap.anomalyClue}`)
     if (snap.anomalyDiagnostics) {
+      const multi = snap.anomalyDiagnostics.includes('\n')
       for (const diagLine of snap.anomalyDiagnostics.split('\n')) {
-        if (diagLine.startsWith('PHASE:') || diagLine.startsWith('OBSERVED:')) {
-          lines.push(diagLine)
-        } else if (
-          diagLine.startsWith('POTENTIALLY ') ||
-          diagLine.startsWith('OCCLUDED:') ||
-          diagLine.startsWith('LOOK-AWAY') ||
-          diagLine.startsWith('DISTANCE:') ||
-          diagLine.startsWith('ROTATION ') ||
-          diagLine.startsWith('POSITION ') ||
-          diagLine.startsWith('COLLIDER:')
-        ) {
+        if (multi || diagLine.startsWith('PHASE:')) {
           lines.push(diagLine)
         } else {
           lines.push(`DIAG: ${diagLine}`)

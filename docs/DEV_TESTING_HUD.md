@@ -55,6 +55,7 @@ __ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.start' })
 __ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.second' })
 __ATA_DEV__.anomaly.apply('the_watcher')    // lone corridor chair (observation-reactive)
 __ATA_DEV__.anomaly.apply('you_heard_it')   // ATA-204 / ATA-206 accusatory whiteboard writing
+__ATA_DEV__.anomaly.apply('behind_you')     // walk down the hall, stop and look back
 __ATA_DEV__.anomaly.apply(null)             // normal baseline, no score
 __ATA_DEV__.forceAnomaly('time_is_wrong')   // queue next beginAttempt
 __ATA_DEV__.forceNormal()                   // queue next beginAttempt normal
@@ -115,6 +116,8 @@ CLUE: Both classrooms contain accusatory writing
 DIAG: layers=2 msgs=YOU HEARD IT. / YOU KNEW. thought=0
 CORRECT ROUTE: RETURN — STAIRWELL <entry side>
 ```
+
+When `behind_you` is active, F8 shows the lighting phase, entry side, route distance, footfall count, gaze state and fixture overrides. Walk 8–10 m from either stair, stop, turn back and hold for a second. The footfall count should increase once and stay fixed until you turn away and advance.
 
 ## Environment previews (no progression change)
 

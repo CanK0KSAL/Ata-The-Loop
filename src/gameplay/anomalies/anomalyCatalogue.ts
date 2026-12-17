@@ -34,6 +34,13 @@ import {
   restoreYouHeardIt,
   YOU_HEARD_IT_ID,
 } from './youHeardIt'
+import {
+  applyBehindYou,
+  canApplyBehindYou,
+  isBehindYouEligible,
+  restoreBehindYou,
+  BEHIND_YOU_ID,
+} from './behindYou'
 
 function findDoor(ctx: { doors: { build: { entityId: string } }[] }, id: string) {
   return ctx.doors.find((d) => d.build.entityId === id) as
@@ -135,6 +142,22 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
     },
     restore(ctx) {
       restoreYouHeardIt(ctx)
+    },
+  },
+  {
+    id: BEHIND_YOU_ID,
+    category: 'scripted',
+    difficulty: 'medium',
+    requiresAudio: false,
+    canApply: canApplyBehindYou,
+    isEligible: isBehindYouEligible,
+    apply(ctx) {
+      if (!applyBehindYou(ctx, ctx.entrySide ?? 'A')) {
+        throw new Error('behind_you prerequisites failed')
+      }
+    },
+    restore(ctx) {
+      restoreBehindYou(ctx)
     },
   },
   {

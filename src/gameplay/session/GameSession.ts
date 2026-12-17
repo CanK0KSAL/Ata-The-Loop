@@ -28,6 +28,11 @@ import {
   getYouHeardItState,
   YOU_HEARD_IT_ID,
 } from '../anomalies/youHeardIt'
+import {
+  formatBehindYouDiagnostics,
+  getBehindYouRuntime,
+  BEHIND_YOU_ID,
+} from '../anomalies/behindYou'
 import type { AnomalyDevApplyOptions } from '../anomalies/AnomalyDefinition'
 import { EncounterDirector } from '../encounters/EncounterDirector'
 import { AudioManager } from '../audio/AudioManager'
@@ -89,6 +94,7 @@ export class GameSession {
         world,
         doors,
         player: player.getCollider(),
+        entrySide: this.progression.getSnapshot().entrySide,
       },
       this.seed,
     )
@@ -199,7 +205,10 @@ export class GameSession {
       return
     }
     this.loop.update(deltaSeconds)
-    this.encounters.setAttemptId(this.progression.getSnapshot().attemptId)
+    const progSnap = this.progression.getSnapshot()
+    this.encounters.setAttemptId(progSnap.attemptId)
+    this.encounters.setEntrySide(progSnap.entrySide)
+    this.anomalies.getContext().entrySide = progSnap.entrySide
     this.encounters.update(deltaSeconds, player)
     this.thoughts.update(deltaSeconds)
     this.footsteps.update(player, horizontalSpeed, sprinting)
@@ -282,6 +291,13 @@ export class GameSession {
       snap.anomalyTarget = 'ATA-204 and ATA-206 whiteboards'
       snap.anomalyDiagnostics = formatYouHeardItDiagnostics(this.floor)
     }
+    if (prog.anomalyId === BEHIND_YOU_ID || getBehindYouRuntime(this.floor)) {
+      snap.anomalyTarget = 'Corridor fluorescent fixtures'
+      snap.anomalyDiagnostics = formatBehindYouDiagnostics(
+        this.floor,
+        this.anomalies.getContext().player,
+      )
+    }
     return snap
   }
 
@@ -315,6 +331,9 @@ export class GameSession {
     rejectedReason?: string
   } {
     this.encounters.cancelAttempt()
+    const entrySide = this.progression.getSnapshot().entrySide
+    this.encounters.setEntrySide(entrySide)
+    this.anomalies.getContext().entrySide = entrySide
     const result = this.anomalies.applySpecific(id, options)
     this.progression.setCurrentAnomaly(result.present, result.id)
     return {
@@ -381,6 +400,10 @@ export class GameSession {
   }
 
   private beginNextAttempt(): void {
+    // The loop callback runs before update() publishes the new arrival side.
+    const entrySide = this.progression.getSnapshot().entrySide
+    this.encounters.setEntrySide(entrySide)
+    this.anomalies.getContext().entrySide = entrySide
     const { present, id, teaching } = this.anomalies.beginAttempt()
     this.progression.beginAttempt(present, id)
     this.encounters.setAttemptId(this.progression.getSnapshot().attemptId)

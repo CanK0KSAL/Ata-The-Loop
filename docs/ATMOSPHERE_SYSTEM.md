@@ -42,9 +42,21 @@ See `docs/ENVIRONMENTAL_DECAY.md`.
 - `__ATA_DEV__.previewAtmosphere('ABANDONED')` (profile preview)
 - `__ATA_DEV__.materials.*` (material-band helpers)
 
+## Fixture-level overrides (Phase 2.3.6)
+
+`LightGroupRegistry` supports attempt-scoped per-light multipliers used by **Behind You**:
+
+`effective intensity = base × profile group scale × atmosphere scale × fixture override`
+
+- Profile / atmosphere / group enable flags remain the environmental baseline.
+- Anomaly overrides never re-enable profile-disabled groups (e.g. `light.corridor.secondary` under NIGHTMARE).
+- `clearFixtureOverrides()` on anomaly restore returns the **current** baseline — not a hardcoded NORMAL capture.
+- Visible fluorescent tubes use private material clones; shared `fixtureGlow` is not mutated.
+
 ## Scope
 
 - Week 1: lighting + tension state
 - Phase 2.1: material variant foundation
 - Phase 2.2: production persistent environmental decay
+- Phase 2.3.6: fixture-level attempt overrides (Behind You)
 - Phase 2.4: lighting / shadow overhaul

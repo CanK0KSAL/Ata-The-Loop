@@ -179,6 +179,14 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Eligible ~Floors 5–1 via persistent decay (≥0.34); optional discovery thought
 - DEV: `__ATA_DEV__.anomaly.apply('you_heard_it')`
 
+#### 2.3.6 Behind You (implemented — pending manual visual acceptance)
+
+- Anomaly id `behind_you`: localized fluorescent failures behind movement (both entry sides)
+- One initial dark fixture + warning / power-loss / failing events (soft mode skips full-off on late floors)
+- Fixture-level overrides; independent tube darkening; L-route projection; navigation-safe
+- Eligible ~Floors 5–1 via persistent decay (≥0.34)
+- DEV: `__ATA_DEV__.anomaly.apply('behind_you')`
+
 ### 2.4 Lighting and shadows
 
 ### 2.5 Architecture and furniture art

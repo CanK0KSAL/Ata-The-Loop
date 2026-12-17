@@ -32,6 +32,7 @@ Ordinary darkness, story documents, aged walls, and permanent deterioration are 
 | `the_missing_room` | ATA-204 **or** ATA-206 doorway (one/attempt) | Accessible classroom | Open door → solid wall insert + collider | Phase 2.3.3; spatial; eligible ~decay ≥0.34 (Floors 5–1); occupancy-safe; atomic rollback |
 | `the_watcher` | Corridor chair `anomaly.the_watcher.chair` | Empty corridor (no lone chair) | Chair appears; rotates / optionally approaches while unobserved | Phase 2.3.4; scripted/observation-reactive; eligible ~decay ≥0.34; evidence persists |
 | `you_heard_it` | ATA-204 + ATA-206 whiteboards | Clean boards | Accusatory handwriting overlays; both doors open | Phase 2.3.5; visual; eligible ~decay ≥0.34; one coordinated anomaly |
+| `behind_you` | Corridor lights and floor | Normal corridor pools | Light fails behind you and wet tracks follow | Scripted, eligible at decay ≥0.34 |
 | `time_is_wrong` | corridor clock | Baseline 23:47 | 03:17 | Easy visual; no audio |
 | `impossible_change` | `floor.sign.main` | Visible plaque | Sign hidden | Easy; approach-dependent |
 | `occupied_room` | ATA-206 whiteboard | Default yaw | Rotated +0.4 rad | Subtle; room entry helps |
@@ -99,9 +100,22 @@ Optional `canApply` / `isEligible` on catalogue entries:
 - **Eligibility:** `canApply` (both boards + doors + surfaces); `isEligible` when applied decay ≥ 0.34.
 - **Restore:** Dispose overlay meshes / materials / textures; restore door presentation; leave baseline whiteboard materials and decay intact.
 
+### Behind You
+
+- **ID:** `behind_you` — movement-reactive localized fluorescent failures (not total darkness).
+- **Fixtures:** `corridor.light.01`–`10` with PointLights `*.point`; groups `light.corridor` / `light.corridor.secondary`.
+- **Override model:** `effective = base × profile × atmosphere × fixtureOverride` via `LightGroupRegistry.setFixtureOverride`.
+- **Visual tubes:** private `fixtureGlow` material clones (shared library material never mutated).
+- **Route:** L-shaped polyline A (west) → corner → B (south); fixtures projected by cumulative `s`.
+- One primary in the long hall starts dark. After 1.25 m of travel, a pool ahead can dim and recover before a fixture behind reacts. The initial light returns as a rear light dies. Late decay, NIGHTMARE and sparse lighting restore it during the warning and skip the blackout.
+- A staggered trail closes in along the L. Stop, turn back and hold the view for a second. The last step waits until the whole sole is in frame and unobstructed. The newest three prints darken and remain until the attempt ends.
+- Turning corrections are allowed. A net retreat of 0.42 m cancels the last step. Looking away alone cannot restart the gait. Walk farther into the hall to resume it.
+- Return travel and classroom visits suspend pursuit. Stair lights stay protected. Cancellation releases the tread texture, geometry, private materials and owned overrides.
+- `setBehindYouAudioHooks` accepts `onFootfall(worldPosition)` alongside the existing fixture cues. Footsteps can continue after the electrical sequence ends.
+- **Eligibility:** decay ≥ 0.34; `canApply` requires enough baseline-lit non-protected fixtures.
+
 ## Remaining Phase 2.3 candidates (not implemented yet)
 
-- Sequential lights reacting to movement (`behind_you`)
 - Multi-door open state (`they_are_all_open`)
 
 Weak catalogue entries will be rebalanced as stronger replacements land after Phase 2.3.7.

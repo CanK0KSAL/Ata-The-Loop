@@ -17,6 +17,7 @@ import {
 import { createInvisibleBoxMesh } from '../../physics/CollisionWorld'
 import { TestLoopPlayer } from '../loop/testLoopPlayer'
 import { GameSession } from './GameSession'
+import { BEHIND_YOU_ID, getBehindYouRuntime } from '../anomalies/behindYou'
 
 const LOCO: LocomotionSettings = {
   walkSpeed: 2.4,
@@ -159,6 +160,38 @@ function prologueToFirstLoop(
 }
 
 describe('GameplayIntegration Phase 1.8', () => {
+  it('selects the initial Behind You fixture from the new stair on consecutive returns', () => {
+    const { floor, world, player, classroomDoor, session } = setupSession()
+    prologueToFirstLoop(floor, world, player, classroomDoor, session)
+    walk(player, world, session, corridorExitA(floor), { routeName: 'exit A' })
+    session.overrideCurrentAnomaly(BEHIND_YOU_ID)
+    session.queueAnomalyNextAttempt(BEHIND_YOU_ID)
+    expect(walk(player, world, session, approachReturnPast(session), {
+      routeName: 'return through A',
+    }).transitioned).toBe(true)
+    expect(session.progression.getSnapshot()).toMatchObject({
+      entrySide: 'B', lastDecision: 'RETURN', lastResult: 'correct', floor: 7,
+    })
+    expect(getBehindYouRuntime(floor)!.initialEvidenceIds).toEqual(['corridor.light.04'])
+
+    const descent = floor.staircases.descent
+    walk(player, world, session, descent.corridorSafe.clone(), { routeName: 'exit B' })
+    session.queueAnomalyNextAttempt(BEHIND_YOU_ID)
+    walk(player, world, session, descent.farSafe.clone(), { routeName: 'enter B' })
+    walk(player, world, session, approachForward(session), { routeName: 'approach B' })
+    expect(walk(player, world, session, approachForwardPast(session), {
+      routeName: 'return through B',
+    }).transitioned).toBe(true)
+    expect(session.progression.getSnapshot()).toMatchObject({
+      entrySide: 'A', lastDecision: 'RETURN', lastResult: 'correct', floor: 6,
+    })
+    expect(getBehindYouRuntime(floor)!.initialEvidenceIds).toEqual(['corridor.light.05'])
+    session.overrideCurrentAnomaly(null)
+    expect(floor.lights.getFixtureOverrideCount()).toBe(0)
+    expect(world.getRecoveryCount()).toBe(0)
+    floor.dispose()
+  }, 60_000)
+
   it('A: prologue + onboarding keeps floor 8', () => {
     const { floor, world, player, classroomDoor, session } = setupSession()
     const recoveries0 = world.getRecoveryCount()
