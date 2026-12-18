@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Vector3 } from 'three'
 import {
   buildUniversityFloor,
@@ -28,7 +28,9 @@ function setup() {
         openAngle: spec.openAngle,
       }),
   )
+  const onArrivalLocked = vi.fn()
   const loop = new LoopController({
+    onArrivalLocked,
     floor,
     world,
     player,
@@ -36,13 +38,12 @@ function setup() {
       doors.find((d) => d.build.entityId === 'staircase.arrival.firedoor'),
     cooldownSeconds: 0.05,
   })
-  return { floor, world, player, doors, loop }
+  return { floor, world, player, doors, loop, onArrivalLocked }
 }
 
 describe('LoopController', () => {
   it('starts in PROLOGUE with armed forward trigger', () => {
     const { floor, loop, player } = setup()
-    expect(loop.getState().stage).toBe('PROLOGUE')
     expect(loop.getState().forwardTriggerArmed).toBe(true)
     expect(loop.getState().intentionalTransitionCount).toBe(0)
     player.spawn(floor.spawnFeet, floor.spawnYawRadians)
@@ -65,7 +66,7 @@ describe('LoopController', () => {
     world.registerCollider(blocker, 'test.dest.blocker')
     world.rebuild()
 
-    // Stand just before source plane and force try.
+    // Cross the plane with an obstructed destination.
     const src = frames.forwardSource
     player.spawn(
       new Vector3(src.origin.x - 0.4, src.groundY, src.origin.z),
@@ -74,14 +75,14 @@ describe('LoopController', () => {
     loop.notifyExternalReposition()
 
     const before = loop.getState()
-    const event = loop.tryForwardTransition()
+    player.body.setFeetPosition(src.origin.x + 0.1, src.groundY, src.origin.z)
+    const event = loop.update(1 / 30)
     expect(event).toBeNull()
     expect(floor.config.stairAccessMode).toBe('prologue')
     expect(doors.map((door) => door.snapshot())).toEqual(beforeDoors)
     expect(loop.getState().intentionalTransitionCount).toBe(
       before.intentionalTransitionCount,
     )
-    expect(loop.getState().prologueComplete).toBe(false)
     expect(loop.getState().lastRejectedReason).toMatch(/destination/)
     expect(world.getRecoveryCount()).toBe(0)
 
@@ -104,7 +105,6 @@ describe('LoopController', () => {
     const event = loop.update(1 / 60)
 
     expect(event).not.toBeNull()
-    expect(loop.getState().stage).toBe('LOOP_ACTIVE')
     expect(loop.getState().forwardTriggerArmed).toBe(false)
     expect(world.getRecoveryCount()).toBe(0)
 
@@ -112,12 +112,30 @@ describe('LoopController', () => {
     for (let i = 0; i < 30; i += 1) {
       expect(loop.update(1 / 60)).toBeNull()
     }
-    expect(loop.getState().forwardTransitionCount).toBe(1)
+    expect(loop.getState().intentionalTransitionCount).toBe(1)
 
     // Leave source (we are at destination) — already outside; rearm.
     loop.update(1 / 60)
     expect(loop.getState().forwardTriggerArmed).toBe(true)
 
+    floor.dispose()
+  })
+
+  it('fires the latch hook once, only after the player leaves A and the leaf settles', () => {
+    const { floor, player, loop, onArrivalLocked } = setup()
+    const src = loop.getFrames().forwardSource
+    player.spawn(new Vector3(src.origin.x - 0.1, src.groundY, src.origin.z))
+    loop.notifyExternalReposition()
+    player.body.setFeetPosition(src.origin.x + 0.1, src.groundY, src.origin.z)
+    expect(loop.update(1 / 20)?.iteration).toBe(1)
+    loop.update(3)
+    const exit = floor.staircases.arrival.build.group.position
+    player.body.setFeetPosition(exit.x + 1, 0, exit.z)
+    loop.update(0.1)
+    expect(onArrivalLocked).not.toHaveBeenCalled()
+    loop.update(1)
+    loop.update(1)
+    expect(onArrivalLocked).toHaveBeenCalledTimes(1)
     floor.dispose()
   })
 
@@ -133,14 +151,12 @@ describe('LoopController', () => {
     loop.update(1 / 60)
     player.body.setFeetPosition(src.origin.x + 0.25, src.groundY, src.origin.z)
     loop.update(1 / 60)
-    expect(loop.getState().forwardTransitionCount).toBe(1)
+    expect(loop.getState().intentionalTransitionCount).toBe(1)
 
     loop.resetToPrologue()
     player.spawn(floor.spawnFeet, floor.spawnYawRadians)
     loop.notifyExternalReposition()
-    expect(loop.getState().stage).toBe('PROLOGUE')
-    expect(loop.getState().forwardTransitionCount).toBe(0)
-    expect(loop.getState().prologueComplete).toBe(false)
+    expect(loop.getState().intentionalTransitionCount).toBe(0)
     expect(world.getRecoveryPosition()?.y).toBeCloseTo(floor.spawnFeet.y, 5)
 
     floor.dispose()

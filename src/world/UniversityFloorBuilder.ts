@@ -241,7 +241,7 @@ export function buildUniversityFloor(
   const ewCenterZ = (plan.ewNorthZ + plan.ewSouthZ) / 2
   const nsCenterX = (plan.nsWestX + plan.nsEastX) / 2
 
-  // --- Staircase A: arrival / return (west) — corridor at bottom, upper at +rise ---
+  // --- Staircase A: arrival (west) — corridor at bottom, upper at +rise ---
   const arrivalBuild = buildStaircase({
     config: {
       idPrefix: 'staircase.arrival',
@@ -413,11 +413,11 @@ export function buildUniversityFloor(
     // DoorController instances are owned by Game; store desired mode on door specs.
     for (const spec of doors) {
       if (spec.build.entityId === 'staircase.arrival.firedoor') {
-        if (mode === 'prologue') {
+        if (mode === 'prologue' || mode === 'sealed') {
           spec.access = 'locked'
           spec.locked = true
         } else {
-          spec.access = 'interactive'
+          spec.access = mode === 'loop' ? 'scripted' : 'interactive'
           spec.locked = false
         }
       }
@@ -706,19 +706,7 @@ function registerTriggers(
       },
     },
     {
-      id: 'trigger.stair.return',
-      tags: ['progression', 'loop'],
-      bounds: {
-        minX: arrival.x - 1.0,
-        maxX: arrival.x + 1.0,
-        minY: 0,
-        maxY: 2.4,
-        minZ: arrival.z - 1.0,
-        maxZ: arrival.z + 1.0,
-      },
-    },
-    {
-      id: 'trigger.stair.forward',
+      id: 'trigger.stair.descent',
       tags: ['progression', 'loop'],
       bounds: {
         minX: descent.x - 1.2,

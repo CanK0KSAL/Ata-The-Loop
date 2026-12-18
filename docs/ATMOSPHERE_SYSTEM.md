@@ -21,18 +21,18 @@ Profiles are derived from **persistent peak decay**, not from the logical floor 
 | `eventDensity` | Stored; encounter density hooks remain limited |
 | `ambientGain` | Stored; dedicated ambient audio bus deferred |
 
-Incorrect decisions bump event density / slightly reduce lightingScale within hard caps. Failures never infinitely darken the world.
+Lighting scale and event density follow the floor presentation. Rejected crossings leave them unchanged.
 
 ## Production decay (Phase 2.2)
 
-`AtmosphereDirector.syncFromProgress({ logicalFloor, highestNarrativeStage, incorrectCount, ending })`:
+`AtmosphereDirector.syncFromProgress({ logicalFloor, highestNarrativeStage, ending })`:
 
 1. Raises monotonic `peakDecay` from narrative stage / floor.
 2. Applies material decay via `WorldMaterialLibrary.setDecay`.
 3. Sets localized stain opacity.
 4. Selects lighting profile + applies `lightingScale`.
 
-Wrong-route floor reset to 8 **does not** erase peakDecay.
+The repeated Floor 8 stays pristine. Only restart clears peak decay.
 
 See `docs/ENVIRONMENTAL_DECAY.md`.
 

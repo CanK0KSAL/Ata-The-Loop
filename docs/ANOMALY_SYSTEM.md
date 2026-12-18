@@ -2,33 +2,24 @@
 
 ## Baseline vs anomaly
 
-**Observation baseline** = canonical world geometry  
-+ persistent narrative stage  
-+ **persistent environmental decay**  
-+ atmosphere / lighting presentation.
+The floor baseline combines the shared geometry, narrative stage, persistent environmental decay and lighting. Each encounter temporarily changes that baseline. Restoring an anomaly must **not** wipe noticeboard story, peak decay, or architectural materials.
 
-Attempt-specific anomalies layer on top. Restoring an anomaly must **not** wipe noticeboard story, peak decay, or architectural materials.
+## Visit lifecycle
 
-Ordinary darkness, story documents, aged walls, and permanent deterioration are **not** scored anomalies.
+1. B transfers the player to A and the session commits the visit.
+2. Cancel scheduled actions, restore the old encounter and normalize classroom and cupboard doors.
+3. Apply the new floor signs, narrative stage, noticeboards and environmental presentation.
+4. Set arrival side A before selecting an encounter. The repeated Floor 8 stays ordinary in production. Floor 0 skips selection.
 
-## Lifecycle (observation boundary)
-
-1. Remove previous attempt-specific anomaly  
-2. Cancel previous encounter resources  
-3. Resolve progression result (already scored)  
-4. Update persistent narrative / peak decay  
-5. Apply environmental baseline (`materials.setDecay`, stains, lights)  
-6. Apply narrative noticeboards  
-7. Select / apply new attempt anomaly  
-8. Spatial transition already completed by `LoopController`
+Encounter state and player attention have no effect on progression. The existing attempt IDs used for timers now follow visit IDs.
 
 ## Catalogue (current)
 
 | ID | Target | Normal | Anomalous | Notes |
 | --- | --- | --- | --- | --- |
-| `still_working` | ATA-204 + ATA-206 student monitors (24) | Dim idle screens | Cascading activation + soft fill lights; both doors open | **Teaching** (2.3.2); proximity banks; eligible ~decay 0.14–0.66; atomic restore |
-| `the_uninvited` | `classroom.second.door.main` | Closed | Forced open | Former teaching; retained as easy door cue |
-| `the_audience` | ATA-204 + ATA-206 student chairs (24 total) | Face whiteboards | All face their room doorways (+ both doors open) | Phase 2.3.1; one anomaly / one decision; eligible ~decay 0.14–0.66; desks unchanged; atomic rollback |
+| `still_working` | ATA-204 + ATA-206 student monitors (24) | Dim idle screens | Cascading activation + soft fill lights; both doors open | Introductory encounter (2.3.2); proximity banks; eligible ~decay 0.14–0.66; atomic restore |
+| `the_uninvited` | `classroom.second.door.main` | Closed | Forced open | Legacy door cue |
+| `the_audience` | ATA-204 + ATA-206 student chairs (24 total) | Face whiteboards | All face their room doorways (+ both doors open) | Phase 2.3.1; one encounter across both rooms; eligible ~decay 0.14–0.66; desks unchanged; atomic rollback |
 | `the_missing_room` | ATA-204 **or** ATA-206 doorway (one/attempt) | Accessible classroom | Open door → solid wall insert + collider | Phase 2.3.3; spatial; eligible ~decay ≥0.34 (Floors 5–1); occupancy-safe; atomic rollback |
 | `the_watcher` | Corridor chair `anomaly.the_watcher.chair` | Empty corridor (no lone chair) | Chair appears; rotates / optionally approaches while unobserved | Phase 2.3.4; scripted/observation-reactive; eligible ~decay ≥0.34; evidence persists |
 | `you_heard_it` | ATA-204 + ATA-206 whiteboards | Clean boards | Accusatory handwriting overlays; both doors open | Phase 2.3.5; visual; eligible ~decay ≥0.34; one coordinated anomaly |
@@ -49,12 +40,12 @@ Late-stage deterioration can make some visual clues harder (darker walls / dimme
 
 ### Still Working (2.3.2)
 
-- **ID:** `still_working` — one decision-relevant anomaly for both classrooms.
+- **ID:** `still_working` — one encounter for both classrooms.
 - **Monitors:** `classroom.monitor.01`–`12` (ATA-204), `classroom.second.monitor.01`–`12` (ATA-206). Each screen uses an independent `MeshStandardMaterial` clone from `ComputerFactory`.
 - **Normal appearance:** dark panel `#0b0d10`, emissive `#101820` @ 0.12.
 - **Active appearance:** muted desktop tint + shared procedural texture, emissive pale blue-gray @ ~0.92; one soft fill `PointLight` per room (no shadows).
 - **Choreography (2.3.2.1):** apply → open both doors → **all screens stay dark (WAITING)**. Valid doorway approach (~2.0 m, corridor/room lane, not through walls) starts an independent per-room timeline: T+0.4 first monitor → staggered row fills (1→4→8→12) → ACTIVE ~4.0 s. Approaching one room never starts the other. Screens stay on until attempt ends.
-- **Teaching:** second scored attempt; `teach.anomaly` fires only after the **first monitor** activates (not on apply).
+- On Floor 7 the first monitor activation can trigger `still_working.who`.
 - **Audio hooks (no-op until assets):** `still_working.first_monitor`, `.bank`, `.fan`, `.keyboard`.
 - **Does not** change chair orientations (separate from `the_audience`).
 
@@ -67,7 +58,7 @@ Optional `canApply` / `isEligible` on catalogue entries:
 
 ### The Missing Room (2.3.3)
 
-- **ID:** `the_missing_room` — one scored anomaly; one target classroom per attempt.
+- **ID:** `the_missing_room` — one encounter; one target classroom per attempt.
 - **Targets:** `classroom.start` (ATA-204, preferred) or `classroom.second` (ATA-206).
 - **Presentation:** Door forced open + scripted access; anomaly-owned wall insert just inside the doorway (shared `wallPaint`, physical UVs); real `collision:missing_room.insert`.
 - **Safety:** Rejects apply if the player occupies the target (explicit DEV target never silently swaps).
@@ -76,7 +67,7 @@ Optional `canApply` / `isEligible` on catalogue entries:
 
 ### The Watcher (2.3.4)
 
-- **ID:** `the_watcher` — one scored anomaly; one anomaly-owned corridor chair.
+- **ID:** `the_watcher` — one encounter; one anomaly-owned corridor chair.
 - **Entity:** `anomaly.the_watcher.chair` / collider `collision:anomaly.the_watcher.chair` via `ChairFactory` (local +Z forward).
 - **Initial placement:** Authored EW corridor poses (primary near classroom-section centreline, offset clear of the waiting bench). Occupancy-safe alternate poses.
 - **Initial orientation:** Sideways to corridor travel (±Z facing) so the later turn is unmistakable.
@@ -93,7 +84,7 @@ Optional `canApply` / `isEligible` on catalogue entries:
 
 ### You Heard It (2.3.5)
 
-- **ID:** `you_heard_it` — one decision-relevant anomaly for both classrooms.
+- **ID:** `you_heard_it` — one encounter for both classrooms.
 - **Boards:** `classroom.whiteboard` (ATA-204 Group → `.surface` mesh 3.6×1.4) and `classroom.second.whiteboard` (ATA-206 Mesh 3.2×1.3). Alias `classroom.start.whiteboard` maps to the same ATA-204 object.
 - **Messages:** ATA-204 `YOU HEARD IT.` · ATA-206 `YOU KNEW.` — anomaly-owned transparent handwriting planes (FrontSide, inset, z-offset), not shared-material edits.
 - **Doors:** Both classroom doors opened as presentation aids; staircase doors untouched. Restore uses safe slam when the leaf would hit the player.
@@ -117,7 +108,7 @@ Optional `canApply` / `isEligible` on catalogue entries:
 
 ### They're All Open (2.3.7)
 
-All five leaves must be available and clear to open. The encounter captures their poses, animation targets, access, locks and collider registration before applying the seeded angles. A failed application rolls back without activating anomaly scoring. An active attempt scores RETURN relative to the arrival stair, even before any door moves.
+All five leaves must be available and clear to open. The encounter captures their poses, animation targets, access, locks and collider registration before applying the seeded angles. A failed application rolls back. Descending B restores the saved state even if the player never saw a door move.
 
 1. **PASS** waits for travel beyond the first selected doorway and a short delay before the leaf accelerates shut.
 2. **WATCH** looks for a different visible, unobstructed leaf. It drifts inward, holds, then closes. If the player passes ATA-206 without seeing a suitable leaf, the encounter can skip this beat.

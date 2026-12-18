@@ -1,98 +1,60 @@
 import { describe, expect, it } from 'vitest'
 import { ProgressionController } from './ProgressionController'
-import {
-  evaluateDecision,
-  physicalToDecision,
-  nextEntrySide,
-} from './RouteDecision'
 
-describe('RouteDecision', () => {
-  it('maps entry-relative forward/return (entered from A)', () => {
-    expect(physicalToDecision('B_TO_A', 'A')).toBe('FORWARD')
-    expect(physicalToDecision('A_TO_B', 'A')).toBe('RETURN')
-  })
-
-  it('maps entry-relative forward/return (entered from B)', () => {
-    expect(physicalToDecision('B_TO_A', 'B')).toBe('RETURN')
-    expect(physicalToDecision('A_TO_B', 'B')).toBe('FORWARD')
-  })
-
-  it('evaluates truth table', () => {
-    expect(evaluateDecision('FORWARD', false)).toBe('correct')
-    expect(evaluateDecision('RETURN', false)).toBe('incorrect')
-    expect(evaluateDecision('RETURN', true)).toBe('correct')
-    expect(evaluateDecision('FORWARD', true)).toBe('incorrect')
-  })
-
-  it('tracks next entry side', () => {
-    expect(nextEntrySide('B_TO_A')).toBe('A')
-    expect(nextEntrySide('A_TO_B')).toBe('B')
-  })
-})
-
-describe('ProgressionController', () => {
-  it('prologue loop does not decrement floor', () => {
+describe('The descent', () => {
+  it('starts in ATA-204, repeats once and completes after eight more crossings', () => {
     const p = new ProgressionController()
-    const r = p.scoreTransition('forward')
-    expect(r?.result).toBe('unscored')
-    expect(r?.floor).toBe(8)
-    expect(p.getSnapshot().onboardingComplete).toBe(true)
-    expect(p.getSnapshot().entrySide).toBe('A')
-  })
-
-  it('correct forward decrements once', () => {
-    const p = new ProgressionController()
-    p.scoreTransition('forward')
-    p.beginAttempt(false, null)
-    const r = p.scoreTransition('forward')
-    expect(r?.result).toBe('correct')
-    expect(r?.floor).toBe(7)
-    expect(p.getSnapshot().correctCount).toBe(1)
-  })
-
-  it('wrong decision resets to 8', () => {
-    const p = new ProgressionController()
-    p.scoreTransition('forward')
-    p.beginAttempt(false, null)
-    p.scoreTransition('forward') // 7
-    p.beginAttempt(false, null)
-    const r = p.scoreTransition('return')
-    expect(r?.result).toBe('incorrect')
-    expect(r?.floor).toBe(8)
-    expect(p.getSnapshot().incorrectCount).toBe(1)
-  })
-
-  it('anomaly return is correct', () => {
-    const p = new ProgressionController()
-    p.scoreTransition('forward')
-    p.beginAttempt(true, 'time_is_wrong')
-    const r = p.scoreTransition('return')
-    expect(r?.decision).toBe('RETURN')
-    expect(r?.result).toBe('correct')
-    expect(r?.floor).toBe(7)
-  })
-
-  it('rejects duplicate attempt score', () => {
-    const p = new ProgressionController()
-    p.scoreTransition('forward')
-    p.beginAttempt(false, null)
-    expect(p.scoreTransition('forward')).not.toBeNull()
-    expect(p.scoreTransition('forward')).toBeNull()
-  })
-
-  it('reaches floor 0 after eight correct scored decisions', () => {
-    const p = new ProgressionController()
-    p.scoreTransition('forward')
-    for (let i = 0; i < 8; i += 1) {
-      p.beginAttempt(false, null)
-      // Alternate entry: after B_TO_A entry is A; forward is B_TO_A
-      // After A_TO_B entry is B; forward is A_TO_B
-      const snap = p.getSnapshot()
-      const dir = snap.entrySide === 'A' ? 'forward' : 'return'
-      const r = p.scoreTransition(dir)
-      expect(r?.result).toBe('correct')
+    expect(p.getSnapshot()).toEqual({
+      phase: 'PROLOGUE', floor: 8, visitId: 0, repetitionComplete: false,
+      completedDescents: 0, descentAvailable: true, blockReason: null,
+    })
+    const floors = [p.getSnapshot().floor]
+    for (let i = 1; i <= 9; i++) {
+      const visit = p.commitDescent(i)!
+      expect(visit.visitId).toBe(i)
+      expect(visit.repetitionComplete).toBe(true)
+      expect(visit.completedDescents).toBe(i - 1)
+      floors.push(visit.floor)
+      expect(p.commitDescent(i)).toBeNull()
+      expect(p.getSnapshot()).toEqual(visit)
     }
-    expect(p.getSnapshot().floor).toBe(0)
-    expect(p.getSnapshot().phase).toBe('FINAL_SEQUENCE')
+    expect(floors).toEqual([8, 8, 7, 6, 5, 4, 3, 2, 1, 0])
+    expect(p.getSnapshot()).toMatchObject({ phase: 'VICTORY', descentAvailable: false })
+    expect(p.commitDescent(10)).toBeNull()
+    expect(p.blockDescent(p.getVisitToken(), 'late')).toBeNull()
+    p.reset()
+    expect(p.commitDescent(1)?.floor).toBe(8)
+  })
+
+  it('rejects skipped transfers and isolates named owners and stale callbacks', () => {
+    const p = new ProgressionController()
+    expect(p.commitDescent(2)).toBeNull()
+    const first = p.getVisitToken()
+    const release = p.blockDescent(first, 'classroom')!
+    expect(p.canDescend()).toBe(false)
+    expect(p.commitDescent(1)).toBeNull()
+    expect(p.blockDescent(first, 'other')).toBeNull()
+    release()
+    const cancel = p.blockDescent(first, 'evidence')!
+    release()
+    expect(p.getSnapshot().blockReason).toBe('evidence')
+    cancel()
+    expect(p.commitDescent(1)?.descentAvailable).toBe(true)
+    expect(p.blockDescent(first, 'stale')).toBeNull()
+    p.blockDescent(p.getVisitToken(), 'new visit')
+    cancel()
+    expect(p.getSnapshot().blockReason).toBe('new visit')
+  })
+
+  it('invalidates pending acquisition and release even on replay of the same visit', () => {
+    const p = new ProgressionController()
+    const stale = p.getVisitToken()
+    const old = p.blockDescent(stale, 'old')!
+    p.reset()
+    expect(p.canDescend()).toBe(true)
+    expect(p.blockDescent(stale, 'old')).toBeNull()
+    p.blockDescent(p.getVisitToken(), 'new')
+    old()
+    expect(p.getSnapshot().blockReason).toBe('new')
   })
 })

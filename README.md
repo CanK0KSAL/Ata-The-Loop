@@ -36,20 +36,21 @@ Open the URL printed in the terminal (usually `http://localhost:5173`).
 | Resume | Re-capture the mouse and continue |
 | F3 (development only) | Toggle collision debug overlays |
 | F4 (development only) | Cycle lighting profiles |
-| F5 (development only) | Cycle stair access (prologue / loop / dev) |
+| F5 (development only) | Toggle manual access to A for inspection |
 | F6 (development only) | Teleport to arrival staircase |
 | F7 (development only) | Teleport to descent staircase |
-| F8 (development only) | Toggle testing HUD (answers / anomaly clues) |
+| F8 (development only) | Toggle testing HUD (journey / doors / encounters) |
 
 ## Current playable space
 
-Default world: **university floor prototype** with Phase **1.8** gameplay.
+**Phase 2.5 · The Descent** — Find a way out of the building.
 
-- ATA-204 awakening → corridor → Stair B → spatial loop → observation attempts
-- Entry-relative FORWARD/RETURN decisions; Floor 8→0; anomalies; noticeboard story
-- Strong anomalies: The Audience (chairs), Still Working (monitors; teaching), The Missing Room (sealed doorway), The Watcher (unobserved corridor chair), You Heard It (whiteboard accusations), Behind You (corridor lights), They're All Open (classroom and archive doors)
-- Progressive environmental decay (persistent across wrong routes; PRISTINE on full restart)
-- DEV testing HUD (F8) for anomaly/route inspection — never shipped in production
+- Wake in ATA-204, follow the corridor to Staircase B and descend. The first flight brings you back to Floor 8.
+- Each further descent takes you one floor closer to Floor 0. Staircase A closes behind you once you clear the doorway.
+- Encounters are optional. The previous anomaly puzzle and wrong-route reset have been retired.
+- Encounters include The Audience (chairs), Still Working (monitors), The Missing Room (sealed doorway), The Watcher (unobserved corridor chair), You Heard It (whiteboard accusations), Behind You (damp footprints and corridor lights), They're All Open (classroom and archive doors)
+- Progressive environmental decay (reset on full restart)
+- DEV testing HUD (F8) for journey inspection — never shipped in production
 - Internal-thought subtitles; atmosphere profiles; audio infrastructure (silent until assets)
 - See `docs/GAMEPLAY_SYSTEM.md`, `docs/ANOMALY_SYSTEM.md`, `docs/ENVIRONMENTAL_DECAY.md`, `docs/DEV_TESTING_HUD.md`
 
@@ -88,14 +89,13 @@ docs/
 
 ## Current status
 
-Phase **2.1 — Material & Texture Foundation** is implemented (pending **manual visual** acceptance).
+Phase 2.5 is ready for manual evaluation.
 
-- Week 1 gameplay remains: bidirectional loop, Floor 8→0, anomalies, narrative, thoughts
 - PBR materials + CC0 ambientCG textures + physical UV scaling; see `docs/MATERIAL_SYSTEM.md`
 - DEV: `__ATA_DEV__.materials.preview('ABANDONED')` etc.
 - Automated tests do **not** establish photorealism or artistic acceptance
 
-Next: Phase 2.2 lighting. Deferred: full decay art pass, sound library, final ending.
+Authored floor pacing, narrative scenes and final endings remain future work.
 
 ## License
 

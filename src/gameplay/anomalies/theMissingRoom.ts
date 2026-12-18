@@ -168,7 +168,7 @@ export function canApplyTheMissingRoom(ctx: AnomalyContext): boolean {
   return listValidMissingRoomTargets(ctx).length > 0
 }
 
-/** Floors ~5–1 via persistent applied decay (survives wrong-route floor 8). */
+/** Floors ~5–1 via persistent applied decay (persists until restart). */
 export function isTheMissingRoomEligible(ctx: AnomalyContext): boolean {
   if (!canApplyTheMissingRoom(ctx)) {
     return false

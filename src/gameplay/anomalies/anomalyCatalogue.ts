@@ -51,15 +51,15 @@ function findDoor(ctx: { doors: { build: { entityId: string } }[] }, id: string)
 
 export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
   {
-    // Teaching anomaly: empty classrooms with monitors activating.
+    // Introductory encounter: empty classrooms with monitors activating.
     id: STILL_WORKING_ID,
     category: 'scripted',
-    difficulty: 'teaching',
+    difficulty: 'introductory',
     requiresAudio: false,
     canApply: canApplyStillWorking,
     isEligible: isStillWorkingEligible,
     apply(ctx) {
-      // Choreography starts WAITING; teaching hint is armed by GameSession.
+      // Choreography starts WAITING until the player approaches.
       if (!applyStillWorking(ctx)) {
         throw new Error('still_working prerequisites failed')
       }
@@ -69,7 +69,7 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
     },
   },
   {
-    // Former teaching door-open; retained as a weak catalogue entry.
+    // Legacy door cue.
     id: 'the_uninvited',
     canApply: (ctx) => !!findDoor(ctx, 'classroom.second.door.main')?.canStageOpen(ctx.player),
     category: 'door',

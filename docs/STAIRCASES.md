@@ -6,8 +6,8 @@ Straight **enclosed** single-flight staircases. Shared `buildStaircaseProfile` d
 
 | Stair | Role | Attach | Elevations (corridor Y = 0) |
 | --- | --- | --- | --- |
-| **A** west | Arrival / return | `corridor-at-bottom` | Corridor **0** → upper **+3.4** |
-| **B** south stub | Forward descent | `corridor-at-top` | Corridor **0** → lower **−3.4** |
+| **A** west | Arrival only | `corridor-at-bottom` | Corridor **0** → upper **+3.4** |
+| **B** south stub | Descent only | `corridor-at-top` | Corridor **0** → lower **−3.4** |
 
 Both instances share `buildStaircase` / `StaircaseConfig`.
 
@@ -78,12 +78,12 @@ Lowest valid walk (B far landing) = **−3.4**
 Valid traversal must produce **zero** recovery events.  
 Diagnostics: feet before recover, active walk surface, grounded, destination (`CollisionWorld.getLastRecoveryDiagnostic` / `__ATA_GAME__`).
 
-## Spatial loop (Phase 1.7 — implemented)
+## Spatial loop (Phase 2.5)
 
 - Prologue: wake in ATA-204 once; locked fire door on A; walk corridor → descend B.
 - Forward transfer: B turn stub (`y≈−3.4`) → A corridor vestibule (`y=0`); fire door opens.
 - `terminal.seal` stays beyond the activation plane (non-interactive).
-- Return-via-A decision gameplay deferred to Phase 1.8.
+- A closes and locks after safe exit. Its corridor-side recovery checkpoint remains accessible.
 - See `docs/LOOP_SYSTEM.md`.
 
 ## Clock
@@ -94,7 +94,7 @@ Canvas circular dial on `CircleGeometry` (no square plate). Baseline **23:47**. 
 
 | Key | Action |
 | --- | --- |
-| F5 | Stair access mode |
+| F5 | Toggle manual A access without enabling reverse progression |
 | F6 / F7 | Teleport to A / B corridor landings |
 | F3 / F4 | Collision / lighting |
 

@@ -23,14 +23,12 @@ const PROFILE_TENSION_BASE: Record<
 }
 
 export interface AtmosphereSyncInput {
-  /** Current logical floor plaque number (may reset to 8). */
+  /** Current logical floor plaque number. */
   logicalFloor: number
   /**
    * Deepest narrative stage unlocked (8 early → 1 late).
-   * Drives persistent decay that survives wrong-route floor resets.
    */
   highestNarrativeStage: number
-  incorrectCount: number
   /** Floor 0 ending presentation (restrained, not max damage). */
   ending?: boolean
 }
@@ -47,7 +45,6 @@ export class AtmosphereDirector {
     lightingScale: 1,
     decay: 0,
   }
-  private incorrectStreak = 0
   /** Monotonic peak decay 0–1 for this session (never decreases until restart). */
   private peakDecay = 0
   private logicalFloor = 8
@@ -76,7 +73,6 @@ export class AtmosphereDirector {
       lightingScale: 1,
       decay: 0,
     }
-    this.incorrectStreak = 0
     this.peakDecay = 0
     this.logicalFloor = 8
     this.ending = false
@@ -105,31 +101,16 @@ export class AtmosphereDirector {
     return this.presentation.materialVariant
   }
 
-  /**
-   * Production sync after scored decisions / restarts.
-   * Decay is monotonic from deepest narrative stage; logical floor alone cannot erase it.
-   */
-  syncFromProgress(input: AtmosphereSyncInput | number, incorrectCount = 0): void {
-    // Back-compat: syncFromProgress(floor, incorrectCount)
-    const parsed: AtmosphereSyncInput =
-      typeof input === 'number'
-        ? {
-            logicalFloor: input,
-            highestNarrativeStage: input <= 0 ? 1 : Math.max(1, Math.min(8, input)),
-            incorrectCount,
-            ending: input <= 0,
-          }
-        : input
-
-    this.logicalFloor = parsed.logicalFloor
-    this.incorrectStreak = Math.min(parsed.incorrectCount, 6)
-    this.ending = parsed.ending ?? parsed.logicalFloor <= 0
+  /** Production decay is monotonic until a full restart. */
+  syncFromProgress(input: AtmosphereSyncInput): void {
+    this.logicalFloor = input.logicalFloor
+    this.ending = input.ending ?? input.logicalFloor <= 0
 
     const stageDecay = peakDecayFromNarrativeStage(
-      Math.max(1, Math.min(8, parsed.highestNarrativeStage)),
+      Math.max(1, Math.min(8, input.highestNarrativeStage)),
     )
     const floorDecay =
-      parsed.logicalFloor > 0 ? decayForFloor(parsed.logicalFloor) : stageDecay
+      input.logicalFloor > 0 ? decayForFloor(input.logicalFloor) : stageDecay
     this.peakDecay = Math.max(this.peakDecay, stageDecay, floorDecay)
 
     if (this.previewDecay !== null) {
@@ -139,14 +120,13 @@ export class AtmosphereDirector {
 
     const presentation = buildDecayPresentation(this.peakDecay, {
       ending: this.ending,
-      incorrectStreak: this.incorrectStreak,
     })
     this.applyPresentation(presentation)
   }
 
   /**
    * DEV: preview the production look associated with a floor stage.
-   * Does not score routes, unlock narrative, or change peakDecay.
+   * Does not advance the journey or change peakDecay.
    */
   previewFloor(floor: number): DecayPresentation {
     const ending = floor <= 0
@@ -155,7 +135,6 @@ export class AtmosphereDirector {
     this.previewEnding = ending
     const presentation = buildDecayPresentation(decay, {
       ending,
-      incorrectStreak: 0,
     })
     this.applyPresentation(presentation)
     return presentation
@@ -178,7 +157,6 @@ export class AtmosphereDirector {
     this.applyPresentation(
       buildDecayPresentation(decay, {
         ending: this.previewEnding,
-        incorrectStreak: 0,
       }),
     )
   }
@@ -189,7 +167,6 @@ export class AtmosphereDirector {
     this.previewEnding = false
     const presentation = buildDecayPresentation(this.peakDecay, {
       ending: this.ending,
-      incorrectStreak: this.incorrectStreak,
     })
     this.applyPresentation(presentation)
     return presentation
@@ -201,10 +178,7 @@ export class AtmosphereDirector {
     const base = PROFILE_TENSION_BASE[presentation.atmosphereProfile]
     this.tension = {
       ambientGain: base.ambientGain,
-      eventDensity: Math.min(
-        0.85,
-        base.eventDensity + this.incorrectStreak * 0.04,
-      ),
+      eventDensity: base.eventDensity,
       lightingScale: presentation.lightingScale,
       decay: presentation.decay,
     }

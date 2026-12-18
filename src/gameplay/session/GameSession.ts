@@ -11,11 +11,7 @@ import { NarrativeDirector } from '../narrative/NarrativeDirector'
 import { AtmosphereDirector } from '../atmosphere/AtmosphereDirector'
 import { AnomalyDirector } from '../anomalies/AnomalyDirector'
 import { getAllOpen } from '../anomalies/theyreAllOpen'
-import {
-  consumeStillWorkingTeachingHint,
-  formatStillWorkingDiagnostics,
-  setStillWorkingTeachingHintPending,
-} from '../anomalies/stillWorking'
+import { formatStillWorkingDiagnostics } from '../anomalies/stillWorking'
 import {
   formatMissingRoomDiagnostics,
   getMissingRoomState,
@@ -76,7 +72,7 @@ export class GameSession {
 
   private uiState: SessionUiState = 'START_SCREEN'
   private seed = 0xa7a17
-  private pendingTeachingHint = false
+  private readonly arrivalDoor: DoorController | undefined
   private readonly floor: UniversityFloorBuild
   private readonly world: CollisionWorld
   private readonly doors: DoorController[]
@@ -95,6 +91,7 @@ export class GameSession {
     this.player = player
     this.world = world
     this.doors = doors
+    this.arrivalDoor = doors.find((door) => door.build.entityId === 'staircase.arrival.firedoor')
     this.thoughts = new ThoughtController(thoughtPresenter)
     this.narrative = new NarrativeDirector(floor, this.thoughts)
     this.atmosphere = new AtmosphereDirector(floor, onLighting)
@@ -104,7 +101,7 @@ export class GameSession {
         world,
         doors,
         player: player.getCollider(),
-        entrySide: this.progression.getSnapshot().entrySide,
+        entrySide: null,
       },
       this.seed,
     )
@@ -112,16 +109,7 @@ export class GameSession {
     this.encounters.bindWorld(world)
     this.encounters.setStillWorkingHooks({
       onFirstMonitorActivated: () => {
-        if (this.pendingTeachingHint) {
-          this.pendingTeachingHint = false
-          consumeStillWorkingTeachingHint(this.floor)
-          this.narrative.onTeachingAnomaly()
-        } else if (consumeStillWorkingTeachingHint(this.floor)) {
-          this.narrative.onTeachingAnomaly()
-        }
-        if (!this.thoughts.getDeliveredIds().includes('still_working.who')) {
-          this.thoughts.tryTrigger('still_working.who', 8)
-        }
+        this.thoughts.tryTrigger('still_working.who', 8)
       },
     })
     this.encounters.setMissingRoomHooks({
@@ -142,13 +130,12 @@ export class GameSession {
       floor,
       world,
       player,
-      getArrivalFireDoor: () =>
-        this.doors.find((d) => d.build.entityId === 'staircase.arrival.firedoor'),
-      afterTransition: (e) => this.onLoopTransition(e),
-      beforeTransition: () => this.uiState !== 'VICTORY' && this.uiState !== 'PAUSED',
-      returnEnabled: false,
+      getArrivalFireDoor: () => this.arrivalDoor,
+      afterTransition: (event) => this.onLoopTransition(event),
+      beforeTransition: () => this.uiState === 'PLAYING' && this.progression.canDescend(),
     })
     this.syncFloorSigns(8)
+    this.narrative.applyNoticeboards()
   }
 
   getUiState(): SessionUiState {
@@ -179,7 +166,6 @@ export class GameSession {
   }
 
   restart(toMenu = false): void {
-    this.pendingTeachingHint = false
     this.encounters.reset()
     this.anomalies.reset()
     this.anomalies.getContext().entrySide = null
@@ -195,7 +181,6 @@ export class GameSession {
     this.restoreInteractiveBaseline(true)
     this.syncFloorSigns(8)
     this.uiState = toMenu ? 'START_SCREEN' : 'PLAYING'
-    this.narrative.applyNoticeboards()
     if (!toMenu) this.narrative.onPrologueStart()
   }
 
@@ -208,7 +193,6 @@ export class GameSession {
     this.atmosphere.syncFromProgress({
       logicalFloor: options?.logicalFloor ?? prog.floor,
       highestNarrativeStage: this.narrative.getHighestStage(),
-      incorrectCount: prog.incorrectCount,
       ending: options?.ending ?? prog.floor <= 0,
     })
   }
@@ -229,7 +213,10 @@ export class GameSession {
     this.encounters.update(deltaSeconds, player)
     this.thoughts.update(deltaSeconds)
     this.footsteps.update(player, horizontalSpeed, sprinting)
-    for (const door of this.doors) door.update(deltaSeconds, player)
+    for (const door of this.doors) {
+      // The loop advances the fire door and latches it on the closing frame.
+      if (door !== this.arrivalDoor) door.update(deltaSeconds, player)
+    }
     this.doorAudio.update()
   }
 
@@ -247,7 +234,7 @@ export class GameSession {
   private restoreInteractiveBaseline(restart = false): void {
     for (const door of this.doors) {
       // The loop owns the arrival route until a full prologue reset.
-      if (!restart && door.build.entityId === 'staircase.arrival.firedoor') continue
+      if (!restart && door === this.arrivalDoor) continue
       door.restoreDefaultState(this.player.getCollider())
     }
     this.doorAudio.reset()
@@ -282,7 +269,7 @@ export class GameSession {
   /** Authoritative DEV HUD snapshot — derived only from live directors. */
   getDevInspectionSnapshot(): DevInspectionSnapshot {
     const prog = this.progression.getSnapshot()
-    const loop = this.loop.getDebugSnapshot()
+    const anomalyId = this.anomalies.getActiveId()
     const snap = buildDevInspectionSnapshot({
       progression: prog,
       narrativeStage: this.narrative.getHighestStage(),
@@ -294,24 +281,27 @@ export class GameSession {
       catalogDetailCount: this.floor.decayDetails.getCatalogSize(),
       environmentPreviewActive: this.atmosphere.isPreviewActive(),
       recoveryCount: this.world.getRecoveryCount(),
-      forwardTriggerArmed: Boolean(loop.forwardArmed),
-      returnTriggerArmed: Boolean(loop.returnArmed),
+      forwardTriggerArmed: this.loop.getState().forwardTriggerArmed,
+      anomalyId,
+      arrivalDoorState: this.arrivalDoor?.getState() ?? 'missing',
+      arrivalLocked: this.arrivalDoor?.isLocked() ?? false,
+      pendingRestores: this.doors.filter((door) => door.hasPendingRestore()).length,
     })
-    if (prog.anomalyId === 'still_working') {
+    if (anomalyId === 'still_working') {
       const enc = this.encounters.getDebug()
       const queued = (enc.queued as string[]).filter((id) =>
         id.startsWith('still_working'),
       )
       snap.anomalyDiagnostics = `${formatStillWorkingDiagnostics(this.floor)} | pending:${queued.length}`
     }
-    if (prog.anomalyId === 'the_missing_room') {
+    if (anomalyId === 'the_missing_room') {
       snap.anomalyTarget =
         getMissingRoomState(this.floor)?.label ?? snap.anomalyTarget
       snap.anomalyDiagnostics = formatMissingRoomDiagnostics(
         this.anomalies.getContext(),
       )
     }
-    if (prog.anomalyId === THE_WATCHER_ID || getWatcherRuntime(this.floor)) {
+    if (anomalyId === THE_WATCHER_ID || getWatcherRuntime(this.floor)) {
       const runtime = getWatcherRuntime(this.floor)
       snap.anomalyTarget = runtime
         ? `Corridor chair (${runtime.spawn.label})`
@@ -321,11 +311,11 @@ export class GameSession {
         this.anomalies.getContext().player,
       )
     }
-    if (prog.anomalyId === YOU_HEARD_IT_ID || getYouHeardItState(this.floor)) {
+    if (anomalyId === YOU_HEARD_IT_ID || getYouHeardItState(this.floor)) {
       snap.anomalyTarget = 'ATA-204 and ATA-206 whiteboards'
       snap.anomalyDiagnostics = formatYouHeardItDiagnostics(this.floor)
     }
-    if (prog.anomalyId === BEHIND_YOU_ID || getBehindYouRuntime(this.floor)) {
+    if (anomalyId === BEHIND_YOU_ID || getBehindYouRuntime(this.floor)) {
       snap.anomalyTarget = 'Corridor fluorescent fixtures'
       snap.anomalyDiagnostics = formatBehindYouDiagnostics(
         this.floor,
@@ -357,7 +347,7 @@ export class GameSession {
     this.anomalies.forceAnomaly(id)
   }
 
-  /** DEV/tests: set current attempt anomaly without scoring or new attempt id. */
+  /** DEV/tests: replace the active encounter within this visit. */
   overrideCurrentAnomaly(
     id: string | null,
     options?: AnomalyDevApplyOptions,
@@ -369,21 +359,11 @@ export class GameSession {
     if (this.uiState === 'VICTORY') {
       return { present: false, id: null, rejectedReason: 'session ended' }
     }
-    this.pendingTeachingHint = false
     this.encounters.cancelAttempt()
-    const entrySide = this.progression.getSnapshot().entrySide
-    this.encounters.setEntrySide(entrySide)
-    this.anomalies.getContext().entrySide = entrySide
-    const result = this.anomalies.applySpecific(id, options)
-    this.progression.setCurrentAnomaly(result.present, result.id)
-    return {
-      present: result.present,
-      id: result.id,
-      rejectedReason: result.rejectedReason,
-    }
+    return this.anomalies.applySpecific(id, options)
   }
 
-  /** Queue force for the next prepareNextObservation (after upcoming transition). */
+  /** Queue an override for the next visit. */
   queueNormalNextAttempt(): void {
     this.anomalies.forceNormalNext()
   }
@@ -394,67 +374,32 @@ export class GameSession {
 
   private onLoopTransition(event: LoopTransitionEvent): void {
     this.rebaseFootsteps()
-    const scored = this.progression.scoreTransition(event.direction)
+    const visit = this.progression.commitDescent(event.iteration)
+    if (!visit) return
 
-    if (!scored) {
-      return
-    }
-
-    // Only a committed relocation reaches this boundary. Restore local snapshots
-    // before dropping any manual changes made during the previous observation.
-    this.pendingTeachingHint = false
+    // Restore snapshots before normalizing the reusable floor. A already
+    // belongs to the validated arrival, including on the final transfer.
     this.encounters.cancelAttempt()
     this.anomalies.restoreActive()
     this.restoreInteractiveBaseline()
-    const entrySide = this.progression.getSnapshot().entrySide
-    this.encounters.setEntrySide(entrySide)
-    this.anomalies.getContext().entrySide = entrySide
+    this.thoughts.clearPending()
+    this.syncFloorSigns(visit.floor)
+    if (visit.visitId === 1) this.narrative.onFirstLoop()
+    else this.narrative.onDescent(visit.floor)
+    this.applyEnvironmentalBaseline()
 
-    if (scored.result === 'unscored') {
-      this.syncFloorSigns(8)
-      this.narrative.onFirstLoop()
-      this.applyEnvironmentalBaseline({ logicalFloor: 8 })
-      this.narrative.applyNoticeboards()
-      this.beginNextAttempt()
-      return
-    }
-
-    this.syncFloorSigns(scored.floor)
-    this.narrative.onScoredDecision(
-      scored.result,
-      scored.decision,
-      scored.floor,
-      this.progression.getSnapshot().incorrectCount,
-    )
-    this.applyEnvironmentalBaseline({
-      logicalFloor: scored.floor,
-      ending: scored.victory,
-    })
-    this.narrative.applyNoticeboards()
-
-    if (scored.victory) {
+    if (visit.phase === 'VICTORY') {
       this.encounters.reset()
       this.audio.reset()
-      this.thoughts.clearPending()
       this.narrative.onFinalSequence()
-      this.progression.markVictory()
       this.uiState = 'VICTORY'
       return
     }
 
-    this.beginNextAttempt()
-  }
-
-  private beginNextAttempt(): void {
-    const { present, id, teaching } = this.anomalies.beginAttempt()
-    this.progression.beginAttempt(present, id)
-    this.encounters.setAttemptId(this.progression.getSnapshot().attemptId)
-    this.loop.setReturnEnabled(true)
-    // Defer teaching thought until the first monitor actually activates.
-    this.pendingTeachingHint = Boolean(teaching && present)
-    if (this.pendingTeachingHint && id === 'still_working') {
-      setStillWorkingTeachingHintPending(this.floor, true)
-    }
+    this.encounters.setAttemptId(visit.visitId)
+    this.encounters.setEntrySide('A')
+    this.anomalies.getContext().entrySide = 'A'
+    this.anomalies.beginAttempt()
   }
 
   private syncFloorSigns(logicalFloor: number): void {

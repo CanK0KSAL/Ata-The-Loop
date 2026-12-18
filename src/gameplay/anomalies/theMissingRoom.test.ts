@@ -10,7 +10,6 @@ import { PlayerCollider } from '../../physics/PlayerCollider'
 import { stepLocomotion } from '../../physics/locomotionHarness'
 import { AnomalyDirector } from './AnomalyDirector'
 import { ANOMALY_CATALOGUE } from './anomalyCatalogue'
-import { evaluateDecision } from '../progression/RouteDecision'
 import { THE_AUDIENCE_ID } from './theAudience'
 import { STILL_WORKING_ID } from './stillWorking'
 import {
@@ -286,14 +285,12 @@ describe('The Missing Room (the_missing_room)', () => {
     ctx.floor.dispose()
   })
 
-  it('scores RETURN correct when active', () => {
+  it('accepts a safe DEV target', () => {
     const ctx = setup(new Vector3(0, 0, 8))
     const r = ctx.director.applySpecific(THE_MISSING_ROOM_ID, {
       target: 'classroom.start',
     })
     expect(r.present).toBe(true)
-    expect(evaluateDecision('RETURN', true)).toBe('correct')
-    expect(evaluateDecision('FORWARD', true)).toBe('incorrect')
     ctx.floor.dispose()
   })
 

@@ -194,13 +194,15 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Directed leaves retain collision throughout the swing and defer unsafe restoration.
 - [Manual evaluation and F8 diagnostics](DEV_TESTING_HUD.md#theyre-all-open)
 
-### 2.4 Lighting and shadows
+### 2.4 Observation integrity and session reliability (complete)
 
-### 2.5 Architecture and furniture art
+Safe restoration, rotated door collision, movement and audio synchronization, pause, restart and ending cleanup.
 
-### 2.6 Doors, transitions and selected audio
+### 2.5 The Descent (pending manual acceptance)
 
-### 2.7 Integration and optimization
+[One-way progression](GAMEPLAY_SYSTEM.md) supersedes the earlier observation and scoring design. A is arrival only. B repeats Floor 8 once and then leads down to Floor 0. The entry-relative rules in earlier milestone notes are historical.
+
+### 2.6 Authored Horror Progression (future)
 
 ## Later content milestones
 

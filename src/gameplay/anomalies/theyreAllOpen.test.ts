@@ -5,7 +5,6 @@ import { PlayerCollider } from '../../physics/PlayerCollider'
 import { buildUniversityFloor, registerUniversityFloorColliders } from '../../world/UniversityFloorBuilder'
 import { DoorController } from '../../world/interaction/DoorController'
 import { EncounterDirector } from '../encounters/EncounterDirector'
-import { evaluateDecision } from '../progression/RouteDecision'
 import { AnomalyDirector } from './AnomalyDirector'
 import { ALL_OPEN_ID, applyAllOpen, getAllOpen, restoreAllOpen } from './theyreAllOpen'
 
@@ -130,8 +129,6 @@ describe("They're All Open", () => {
       expect(run.evidence.door.isOpen()).toBe(true)
       expect(ctx.world.getRecoveryCount()).toBe(0)
       expect(counts()).toEqual(baseline)
-      expect(evaluateDecision('RETURN', true)).toBe('correct')
-      expect(evaluateDecision('FORWARD', true)).toBe('incorrect')
       director.restoreActive()
       ctx.floor.dispose()
     },

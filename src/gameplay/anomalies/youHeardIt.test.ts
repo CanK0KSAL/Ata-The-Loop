@@ -9,7 +9,6 @@ import { DoorController } from '../../world/interaction/DoorController'
 import { PlayerCollider } from '../../physics/PlayerCollider'
 import { AnomalyDirector } from './AnomalyDirector'
 import { ANOMALY_CATALOGUE } from './anomalyCatalogue'
-import { evaluateDecision } from '../progression/RouteDecision'
 import { THE_AUDIENCE_ID } from './theAudience'
 import { STILL_WORKING_ID } from './stillWorking'
 import { THE_MISSING_ROOM_ID } from './theMissingRoom'
@@ -248,12 +247,6 @@ describe('You Heard It (you_heard_it)', () => {
       expect(getYouHeardItState(ctx.floor)).toBeUndefined()
     }
     ctx.floor.dispose()
-  })
-
-  it('scores RETURN when active and keeps normal FORWARD correct', () => {
-    expect(evaluateDecision('RETURN', true)).toBe('correct')
-    expect(evaluateDecision('FORWARD', true)).toBe('incorrect')
-    expect(evaluateDecision('FORWARD', false)).toBe('correct')
   })
 
   it('DEV applySpecific does not require eligibility decay', () => {

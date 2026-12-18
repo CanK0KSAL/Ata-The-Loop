@@ -9,7 +9,6 @@ import { PlayerCollider } from '../../physics/PlayerCollider'
 import { AnomalyDirector } from './AnomalyDirector'
 import { ANOMALY_CATALOGUE } from './anomalyCatalogue'
 import { EncounterDirector } from '../encounters/EncounterDirector'
-import { evaluateDecision } from '../progression/RouteDecision'
 import { THE_AUDIENCE_CHAIR_IDS, THE_AUDIENCE_ID } from './theAudience'
 import {
   applyStillWorking,
@@ -85,9 +84,9 @@ function advance(
 }
 
 describe('Still Working choreography fix (2.3.2.1)', () => {
-  it('is the teaching catalogue entry with 24 monitors', () => {
+  it('is the introductory catalogue entry with 24 monitors', () => {
     expect(
-      ANOMALY_CATALOGUE.find((a) => a.difficulty === 'teaching')?.id,
+      ANOMALY_CATALOGUE.find((a) => a.difficulty === 'introductory')?.id,
     ).toBe(STILL_WORKING_ID)
     expect(STILL_WORKING_MONITOR_IDS).toHaveLength(24)
     expect(STILL_WORKING_ACTIVATION_TIMES).toHaveLength(12)
@@ -369,7 +368,7 @@ describe('Still Working choreography fix (2.3.2.1)', () => {
     floor.dispose()
   })
 
-  it('eligibility, scoring, and DEV meta remain intact', () => {
+  it('eligibility and DEV meta remain intact', () => {
     const { floor, world, doors, player, director } = setup()
     const ctx = { floor, world, doors, player }
     expect(canApplyStillWorking(ctx)).toBe(true)
@@ -379,8 +378,6 @@ describe('Still Working choreography fix (2.3.2.1)', () => {
     expect(isStillWorkingEligible(ctx)).toBe(true)
     const r = director.applySpecific(STILL_WORKING_ID)
     expect(r.present).toBe(true)
-    expect(evaluateDecision('RETURN', true)).toBe('correct')
-    expect(evaluateDecision('FORWARD', true)).toBe('incorrect')
     const meta = getAnomalyInspectionMeta(STILL_WORKING_ID)
     expect(meta?.displayName).toBe('Still Working')
     expect(meta?.clue).toMatch(/monitors activate/i)

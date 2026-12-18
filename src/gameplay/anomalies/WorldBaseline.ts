@@ -6,7 +6,7 @@ export interface WorldBaselineSnapshot {
   narrativeStage: number
   atmosphereProfile: string
   lightingProfile: string
-  /** Persistent environmental decay 0–1 (survives wrong-route floor reset). */
+  /** Persistent environmental decay 0–1 (persists until restart). */
   peakDecay: number
 }
 

@@ -14,7 +14,7 @@ This is foundation geometry for future loop / anomaly / encounter systems — **
 | Locked archive cupboards | 208, 210 and 212 have finished recesses and solid shelving |
 | Straight enclosed staircases at opposite ends | Yes (Phase 1.6.3) — see `docs/STAIRCASES.md` |
 | EW east terminal wall (void seal) | Yes (`corridor.wall.ew.east`) |
-| Prologue / loop / dev stair access modes | Yes (fire door on arrival) |
+| Prologue / loop / sealed / dev stair access modes | Yes (fire door on arrival) |
 | Loop transition anchors | Metadata only — no teleport yet |
 | Door access modes | `interactive` / `locked` / `scripted` APIs |
 | Lighting profiles | `NORMAL` (default), `UNEASY`, `NIGHTMARE` |
@@ -30,10 +30,10 @@ This is foundation geometry for future loop / anomaly / encounter systems — **
   - **B Waiting area** — bench, clock, bin, extinguisher, info plaque
   - **C Quiet wing** — south bend, fewer fixtures, LOS break
   - **D Staircase connections** — arrival (west) and descent (south)
-- **Staircase A (arrival / return)** — west end; straight flight corridor **0 → +3.4**; fire door in wall (prologue)
-- **Staircase B (descent / forward)** — short south stub; straight flight corridor **0 → −3.4**; open entrance
+- **Staircase A (arrival only)** — west end; straight flight corridor **0 → +3.4**; fire door in wall (prologue)
+- **Staircase B (descent only)** — short south stub; straight flight corridor **0 → −3.4**; open entrance
 
-Walking path: wake in ATA-204 → corridor → waiting landmarks → ATA-206 optional → short quiet stub → descent stairs. Anomaly return path uses arrival stairs (after Phase 1.7 unlocks them).
+Walking path: wake in ATA-204 → corridor → waiting landmarks → ATA-206 optional → short quiet stub → descent stairs. Each successful descent opens A for arrival. Its fire door locks after safe clearance.
 
 ## Overexposure root cause (1.5.1)
 
@@ -93,8 +93,8 @@ No flashlight. No automatic profile progression yet.
 - `room.locked.0N.door`
 - `floor.stair.west` / `east` (aliases `arrival` / `descent`)
 - `staircase.arrival.firedoor`, `staircase.*.light.01`, `staircase.*.sign`
-- `trigger.stair.arrival` / `return` / `forward`
+- `trigger.stair.arrival` / `trigger.stair.descent` (location metadata only)
 
 ## Deferred
 
-Loop teleport, floor progression, anomaly decisions, audio, horror scripting, characters, final PBR art (Phase 1.7+).
+Authored story gates, external sound and final narrative scenes.

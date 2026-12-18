@@ -28,24 +28,17 @@ export const THOUGHTS: ThoughtDef[] = [
   },
   {
     id: 'loop.first',
-    text: 'How the fuck am I back here?',
+    text: "Wait... I'm still on the eighth floor.",
     minStage: 8,
     once: 'session',
     durationMs: 3800,
   },
   {
     id: 'loop.still_eight',
-    text: 'Still the eighth floor? I just went down.',
+    text: 'I just went down.',
     minStage: 8,
     once: 'session',
     durationMs: 4200,
-  },
-  {
-    id: 'teach.anomaly',
-    text: 'Those computers were off.\nI should turn back.',
-    minStage: 8,
-    once: 'session',
-    durationMs: 4500,
   },
   {
     id: 'still_working.who',
@@ -67,34 +60,6 @@ export const THOUGHTS: ThoughtDef[] = [
     minStage: 8,
     once: 'session',
     durationMs: 3200,
-  },
-  {
-    id: 'success.return',
-    text: 'It worked...',
-    minStage: 8,
-    once: 'session',
-    durationMs: 2800,
-  },
-  {
-    id: 'success.forward',
-    text: 'The floor number dropped. Keep going.',
-    minStage: 8,
-    once: 'session',
-    durationMs: 4000,
-  },
-  {
-    id: 'fail.eight_again',
-    text: 'Eight again? What am I missing?',
-    minStage: 8,
-    once: 'session',
-    durationMs: 3800,
-  },
-  {
-    id: 'rules.clarification',
-    text: 'If something feels wrong, I need to turn back.\nOtherwise, I keep going.\nI have to reach the ground floor.',
-    minStage: 8,
-    once: 'session',
-    durationMs: 7500,
   },
   {
     id: 'uncertainty.someone',
@@ -153,12 +118,6 @@ export const THOUGHTS: ThoughtDef[] = [
     durationMs: 4000,
   },
 ]
-
-/** Optional pause-menu clarification (not a permanent HUD). */
-export const PAUSE_RULES_TEXT =
-  'If the floor feels normal, keep going downstairs.\n' +
-  'If something unnatural has changed, turn back the way you came.\n' +
-  'Reach the ground floor.'
 
 export function noticeboardForStage(stage: NarrativeStage): NoticeboardContent {
   switch (stage) {

@@ -84,7 +84,6 @@ describe('Floor-by-floor production presentation', () => {
       atmo.syncFromProgress({
         logicalFloor: stage,
         highestNarrativeStage: stage,
-        incorrectCount: 0,
       })
       const decay = floor.materials.getDecay()
       const variant = floor.materials.getVariant()
@@ -135,20 +134,18 @@ describe('Floor-by-floor production presentation', () => {
     floor.dispose()
   })
 
-  it('persists details after logical floor reset and clears on atmosphere reset', () => {
+  it('preserves details when reapplying a shallower baseline and clears on atmosphere reset', () => {
     const floor = buildUniversityFloor()
     const atmo = new AtmosphereDirector(floor)
     atmo.syncFromProgress({
       logicalFloor: 2,
       highestNarrativeStage: 2,
-      incorrectCount: 1,
     })
     const peakDetails = floor.decayDetails.getActiveCount()
     expect(peakDetails).toBeGreaterThan(10)
     atmo.syncFromProgress({
       logicalFloor: 8,
       highestNarrativeStage: 2,
-      incorrectCount: 2,
     })
     expect(floor.decayDetails.getActiveCount()).toBe(peakDetails)
     expect(floor.materials.getVariant()).toBe('DETERIORATED')

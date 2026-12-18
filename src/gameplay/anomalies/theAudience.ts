@@ -184,7 +184,7 @@ export function canApplyTheAudience(ctx: AnomalyContext): boolean {
 
 /**
  * Eligible roughly Floors 7–3 via persistent applied decay
- * (survives wrong-route floor reset to 8).
+ * (persists until restart).
  */
 export function isTheAudienceEligible(ctx: AnomalyContext): boolean {
   if (!canApplyTheAudience(ctx)) {

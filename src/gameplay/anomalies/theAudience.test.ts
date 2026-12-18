@@ -9,7 +9,6 @@ import { DoorController } from '../../world/interaction/DoorController'
 import { PlayerCollider } from '../../physics/PlayerCollider'
 import { AnomalyDirector } from './AnomalyDirector'
 import { ANOMALY_CATALOGUE } from './anomalyCatalogue'
-import { evaluateDecision } from '../progression/RouteDecision'
 import {
   applyTheAudience,
   audienceDoorFocalLocal,
@@ -397,12 +396,10 @@ describe('The Audience (the_audience) — both classrooms', () => {
     floor.dispose()
   })
 
-  it('correct RETURN and incorrect FORWARD scoring when present', () => {
+  it('reports a successful direct application', () => {
     const { floor, director } = setup()
     const r = director.applySpecific(THE_AUDIENCE_ID)
     expect(r.present).toBe(true)
-    expect(evaluateDecision('RETURN', r.present)).toBe('correct')
-    expect(evaluateDecision('FORWARD', r.present)).toBe('incorrect')
     floor.dispose()
   })
 
@@ -416,18 +413,8 @@ describe('The Audience (the_audience) — both classrooms', () => {
     expect(meta?.diagnostics).toMatch(/ATA-206: 12 chairs/)
 
     const prog: ProgressionSnapshot = {
-      phase: 'OBSERVATION',
-      floor: 5,
-      attemptId: 3,
-      entrySide: 'A',
-      correctCount: 3,
-      incorrectCount: 0,
-      anomalyPresent: true,
-      anomalyId: THE_AUDIENCE_ID,
-      attemptScored: false,
-      lastDecision: null,
-      lastResult: null,
-      onboardingComplete: true,
+      phase: 'DESCENT', floor: 5, visitId: 4, completedDescents: 3,
+      repetitionComplete: true, descentAvailable: true, blockReason: null,
     }
     const snap = buildDevInspectionSnapshot({
       progression: prog,
@@ -441,13 +428,13 @@ describe('The Audience (the_audience) — both classrooms', () => {
       environmentPreviewActive: false,
       recoveryCount: 0,
       forwardTriggerArmed: true,
-      returnTriggerArmed: true,
+      anomalyId: THE_AUDIENCE_ID, arrivalDoorState: 'open', arrivalLocked: false, pendingRestores: 0,
     })
     const text = formatDevInspectionLines(snap).join('\n')
     expect(text).toContain('ANOMALY: The Audience')
     expect(text).toContain('TARGETS: ATA-204 and ATA-206')
     expect(text).toContain('CLUE: All student chairs face their room entrances')
     expect(text).toContain('DIAG: ATA-204: 12 chairs; ATA-206: 12 chairs')
-    expect(text).toContain('CORRECT ROUTE: RETURN — STAIRWELL A')
+    expect(text).toContain('B: OPEN')
   })
 })

@@ -1,6 +1,6 @@
 /**
  * The Watcher — corridor chair that reorients (then optionally approaches)
- * only while confidently unobserved. One scored anomaly; silent by default.
+ * only while confidently unobserved. Silent by default.
  */
 import { PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import type { AnomalyContext } from './AnomalyDefinition'

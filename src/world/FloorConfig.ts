@@ -27,7 +27,8 @@ export interface FloorConfig {
   /**
    * Staircase entrance access:
    * - prologue: arrival fire door locked; descent open (initial awakening)
-   * - loop: both stair routes available
+   * - loop: scripted arrival through A
+   * - sealed: A locked after safe exit
    * - dev: both unlocked for inspection
    */
   stairAccessMode: StairAccessMode
@@ -97,7 +98,7 @@ export function mergeFloorConfig(
  * Layout (Phase 1.5.1):
  * - Long EW main hallway south of ATA-204
  * - One south-going quiet wing at the east end (LOS break)
- * - West stair (arrival / return) + south stair (descent / forward)
+ * - West stair (arrival) + south stair (descent)
  * - ATA-206 on the south wall of the main hallway
  */
 export interface CorridorPlan {

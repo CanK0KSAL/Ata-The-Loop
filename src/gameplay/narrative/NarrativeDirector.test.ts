@@ -23,17 +23,17 @@ function mockPresenter() {
 }
 
 describe('NarrativeDirector', () => {
-  it('unlocks deeper stages and preserves them after wrong-route reset', () => {
+  it('unlocks deeper stages and keeps the deepest unlocked stage', () => {
     const floor = buildUniversityFloor()
     registerUniversityFloorColliders(new CollisionWorld(), floor)
     const { presenter } = mockPresenter()
     const thoughts = new ThoughtController(presenter)
     const narrative = new NarrativeDirector(floor, thoughts)
 
-    narrative.syncFromFloor(5, false)
+    narrative.unlockStage(5)
     expect(narrative.getHighestStage()).toBe(5)
 
-    narrative.syncFromFloor(8, true)
+    narrative.unlockStage(8)
     expect(narrative.getHighestStage()).toBe(5)
 
     const content = noticeboardForStage(5)
@@ -55,7 +55,7 @@ describe('NarrativeDirector', () => {
     const { presenter } = mockPresenter()
     const thoughts = new ThoughtController(presenter)
     const narrative = new NarrativeDirector(floor, thoughts)
-    narrative.syncFromFloor(3, false)
+    narrative.unlockStage(3)
     thoughts.tryTrigger('admit.knew', 2)
     thoughts.update(0.01)
     thoughts.update(5)

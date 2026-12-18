@@ -1,4 +1,4 @@
-# Spatial Loop System (Phase 1.7 / 1.8)
+# Spatial Loop System (Phase 2.5)
 
 ## Overview
 
@@ -11,16 +11,10 @@ LOOP:      corridor ← Stair A vestibule ←───────────�
            └──────────→ Stair B ↓ → … (repeat)
 ```
 
-## State machine
+## Descent from B
 
-| Stage | Meaning |
-| --- | --- |
-| `PROLOGUE` | Fire door A locked; intentional count 0; spawn ATA-204 |
-| `LOOP_ACTIVE` | After first successful forward transfer; A fire door unlocked/open |
+A has no transition source. Only a successful physical crossing of B increments the transfer number. The first transfer establishes the repetition. See [the journey model](GAMEPLAY_SYSTEM.md).
 
-Pause/resume does **not** reset loop state. `Game.restartGameplay()` / `LoopController.resetToPrologue()` restores prologue.
-
-## Forward route (implemented)
 
 1. Descend B to lower landing (`y ≈ −3.4`).
 2. Enter +X turn stub.
@@ -55,30 +49,19 @@ Exact world origins are built by `buildLoopRouteFrames()` — inspect `__ATA_GAM
 
 Swept segment–plane crossing (`detectForwardCrossing`): previous signed distance &lt; 0, current ≥ 0, within lateral/vertical bounds. No E key.
 
-After success: disarm → require leaving source region → rearm. Secondary cooldown ≈ 0.35 s.
+A crossing disarms the trigger. A sample at least 0.2 m back on the approach side rearms it. Successful transfers also start a 0.35 s cooldown. Repositioning and recovery rebase the sample.
 
 ## Destination validation
 
 `CollisionWorld.isPositionSafe` + walk-surface sample. Failure: no counter bump, no prologue completion, DEV reason string — never classroom recovery as a stand-in.
 
-## Emergency recovery (separate)
+## Arrival and recovery
 
-Intentional loop ≠ recovery. Recovery still uses `worldMinY ≈ −4.9`. After `LOOP_ACTIVE`, recovery checkpoint prefers A corridor safe.
+The fire door starts locked. Validation samples the landing with the open leaf, then restores its exact previous pose before committing. A successful transfer opens A under scripted control. E is inactive until the door has shut and reports Locked.
 
-## Return route (Phase 1.8 — shipped)
+The exit plane is the corridor face of the entrance wall. The player centre must pass it by the capsule radius plus 8 cm. The whole swing must be clear before closure. Each animation step retains rotated collision and checks the swept segment. Moving back into the threshold interrupts closure. The latch engages only on full closure and can emit the optional onArrivalLocked hook.
 
-Complementary mapping using the same `mapPoseAcrossFrames` maths:
-
-| Frame | Role | Ground Y | Forward |
-| --- | --- | --- | --- |
-| `loop.source.arrival.return` | Into A vestibule from corridor | `0` | Toward stair (−corridor exit) |
-| `loop.dest.descent.corridor` | B corridor landing | `0` | Out into NS wing |
-
-Return is enabled after the first successful intentional transfer. Logical FORWARD/RETURN depends on **entry side** (see `docs/GAMEPLAY_SYSTEM.md`), not permanent A/B labels.
-
-### Door presentation status
-
-Preferred natural door-mediated concealment was investigated. **Reliable visual concealment without compromising the accepted remap was not claimed this milestone.** The working coordinate remap remains the transition. Opening/closing doors never scores; only plane crossing scores. Documented limitation: short remap can still feel abrupt.
+Emergency recovery uses the classroom spawn in the prologue. After a transfer the checkpoint lies on the corridor centreline beyond the door reach, capsule radius and 10 cm of clearance. It remains accessible with A locked. Recovery cannot advance the visit.
 
 ## DEV
 
@@ -98,5 +81,4 @@ Preferred natural door-mediated concealment was investigated. **Reliable visual 
 ## Known limitations
 
 - Transition remains instantaneous coordinate remap (no wormhole mesh / fade).
-- Door-mediated presentation deferred pending reliable occlusion architecture.
 - Concealment relies on matching materials/lighting in short stubs; manual visual check required.

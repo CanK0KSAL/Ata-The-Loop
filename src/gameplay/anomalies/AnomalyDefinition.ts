@@ -34,7 +34,7 @@ export interface AnomalyContext {
 export interface AnomalyDefinition {
   id: string
   category: AnomalyCategory
-  difficulty: 'teaching' | 'easy' | 'medium'
+  difficulty: 'introductory' | 'easy' | 'medium'
   requiresAudio: boolean
   /** When false, exclude from random selection (DEV applySpecific may still force). */
   isEligible?: (ctx: AnomalyContext) => boolean

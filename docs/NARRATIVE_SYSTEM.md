@@ -1,14 +1,14 @@
-# Narrative System (Phase 1.8)
+# Narrative System (Phase 2.5)
 
 ## Premise (developer-facing — not shown as a slogan)
 
-The protagonist heard someone in distress in the university late at night and chose not to investigate. The looping building confronts that knowledge, inaction, denial, and guilt. Whether the space is supernatural, psychological, or memory remains ambiguous.
+Daniel reconstructs the night he left Anna behind. Each descent undermines his false statement that the building was empty. See [Game Design](GAME_DESIGN.md) for the developer premise.
 
 All incidents and documents are **fictional**. Do not use real student/staff names or claim a real ATA incident.
 
 ## Persistence
 
-`NarrativeDirector` tracks `highestStage` (8 → 1). Wrong-route floor resets do **not** erase stage unlocks or delivered one-time thoughts. Full session restart clears narrative.
+`NarrativeDirector` tracks `highestStage` (8 → 1). A committed descent unlocks the stage for the new floor. Full restart clears narrative history.
 
 ## Noticeboards
 
@@ -16,7 +16,7 @@ Existing corridor noticeboards receive stage-based content via canvas textures (
 
 ## Internal thoughts
 
-`ThoughtController` + `SubtitleOverlay`: bottom-center italic subtitles, queue/priority, pause-aware, once-per-session/stage. No TTS, no speaker labels, no constant commentary. Route answers are never spoilered during scored observation.
+`ThoughtController` + `SubtitleOverlay`: bottom-center italic subtitles, queue/priority, pause-aware, once-per-session/stage. No TTS, no speaker labels, no constant commentary. Daniel notices the repeated eighth floor once. Still Working can prompt “Who’s using them?” when a monitor activates. Leaving the floor clears unfinished thoughts. The pause reminder reads “Find a way out of the building.”
 
 ## Final thought
 

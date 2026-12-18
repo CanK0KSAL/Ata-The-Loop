@@ -1,51 +1,18 @@
 # ATA: The Loop — Game Design
 
-## Concept
+## Premise
 
-**ATA: The Loop** is a browser-based first-person psychological horror game set inside the ATA university building in Warsaw at night.
+Daniel wakes in ATA-204 after hours. He wants to leave the university. At the bottom of the stairs, the eighth floor appears again. Each subsequent descent reveals another version of the same building.
 
-The player is a student who fell asleep in a computer classroom and woke up late. After leaving the room and trying to go downstairs, they keep returning to the same impossible floor.
+## Narrative context for developers
 
-Observation mechanics structure play. Psychological horror — isolation, uncertainty, guilt — is the experience.
+The empty building reconstructs Daniel's false witness statement. He had promised to leave with Anna, who was working in ATA-206. He recognized her distress, read her message and left by another staircase without calling for help. Anna survived. His statement made her account harder to corroborate.
 
-Creative references (*P.T.*, *The Exit 8*) inform feel only. Characters, layouts, and events must remain original.
+Familiar rooms deteriorate as that account falls apart. The player can linger over an incongruous detail or keep walking. A change does not prescribe a route. The experience relies on vulnerability, absence and uncertainty. There is no combat or death state.
 
-## Narrative premise (developer-facing)
+## Playable foundation
 
-At some point in the past, late at night in the university, the protagonist heard sounds suggesting a woman nearby was suffering. He recognized something was wrong, chose not to investigate, rationalized inaction, and waited for the sounds to stop.
-
-The precise incident remains unresolved. He did not murder her; the story is knowledge, denial, and guilt. The looping building confronts what he refused to acknowledge. Whether the space is supernatural, psychological, or memory stays ambiguous.
-
-**Thematic principle (never shown as a slogan):** He heard someone who needed help. He chose not to listen. Now he is trapped somewhere nobody can hear him.
-
-All narrative content is fictional.
-
-## What the game is / is not
-
-| Is | Is not |
-| --- | --- |
-| Observation + environmental storytelling | Puzzle escape room / spot-the-difference grind |
-| Psychological atmosphere, unseen threats | Jump-scare spam / combat / weapons |
-| Sparse internal-thought subtitles | TTS / constant VO narration |
-| Progressive oppressive but navigable lighting | Flashlight / pitch-black maze |
-| Persistent story across wrong-route resets | Arcade lives / health / score |
-
-## Core loop (Phase 1.8)
-
-1. Wake in ATA-204 (prologue).
-2. Experience the first impossible spatial loop (onboarding).
-3. Observe the corridor for unnatural deviations (vs narrative/atmosphere baseline).
-4. Normal → continue FORWARD; anomaly → RETURN the way you entered.
-5. Correct decisions descend logical floors 8→0; incorrect returns floor to 8.
-6. Reach Floor 0 for a minimal functional ending; Play Again / Menu.
-
-## Design pillars
-
-1. Observation over combat.
-2. Familiar becoming wrong.
-3. Fair distinction: story/atmosphere vs attempt anomaly.
-4. Absence can frighten more than spectacle.
-5. Original implementation.
+[The Descent](GAMEPLAY_SYSTEM.md) uses one university floor, a single introductory repetition, eight downward steps and a temporary Floor 0 completion screen. The authored opening, mandatory encounters, confrontation and testimony remain future work.
 
 ## Technology constraints
 

@@ -29,15 +29,12 @@ function setup() {
 }
 
 describe('AnomalyDirector', () => {
-  it('first scored attempt is normal, second is teaching', () => {
+  it('first visit is ordinary, second features Still Working', () => {
     const { director } = setup()
     const first = director.beginAttempt()
     expect(first.present).toBe(false)
-    expect(first.teaching).toBe(false)
     const second = director.beginAttempt()
     expect(second.present).toBe(true)
-    expect(second.teaching).toBe(true)
-    expect(second.id).toBe(director.getTeachingAnomalyId())
     expect(second.id).toBe('still_working')
   })
 

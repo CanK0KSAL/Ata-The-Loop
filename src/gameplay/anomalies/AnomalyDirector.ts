@@ -16,7 +16,7 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Exactly 0 or 1 decision-relevant anomaly per observation attempt.
+ * Each visit can host one environmental encounter or remain ordinary.
  */
 export class AnomalyDirector {
   private active: AnomalyDefinition | null = null
@@ -24,8 +24,7 @@ export class AnomalyDirector {
   private rng: () => number
   private forcedId: string | null = null
   private forceNormal = false
-  private teachingDone = false
-  private scoredAttemptsStarted = 0
+  private visitsStarted = 0
   private consecutiveNormal = 0
   private consecutiveAnomaly = 0
   private selectionSalt = 0
@@ -74,17 +73,16 @@ export class AnomalyDirector {
   ): {
     present: boolean
     id: string | null
-    teaching: boolean
     rejectedReason?: string
   } {
     this.restoreActive()
     this.ctx.devApplyOptions = undefined
     if (id === null) {
-      return { present: false, id: null, teaching: false }
+      return { present: false, id: null }
     }
     const chosen = ANOMALY_CATALOGUE.find((a) => a.id === id) ?? null
     if (!chosen) {
-      return { present: false, id: null, teaching: false }
+      return { present: false, id: null }
     }
     this.ctx.devApplyOptions = options
     this.nextSelectionSalt()
@@ -98,7 +96,6 @@ export class AnomalyDirector {
       return {
         present: false,
         id: null,
-        teaching: false,
         rejectedReason: reason,
       }
     }
@@ -106,19 +103,14 @@ export class AnomalyDirector {
       chosen.apply(this.ctx)
     } catch {
       this.ctx.devApplyOptions = undefined
-      return { present: false, id: null, teaching: false }
+      return { present: false, id: null }
     }
     this.ctx.devApplyOptions = undefined
     this.active = chosen
     return {
       present: true,
       id: chosen.id,
-      teaching: chosen.difficulty === 'teaching',
     }
-  }
-
-  getTeachingAnomalyId(): string | null {
-    return ANOMALY_CATALOGUE.find((a) => a.difficulty === 'teaching')?.id ?? null
   }
 
   getActiveId(): string | null {
@@ -147,19 +139,17 @@ export class AnomalyDirector {
   }
 
   /**
-   * Select and apply for a new observation attempt.
+   * Select and apply for a new floor visit.
    * Returns whether an anomaly is present.
    */
-  beginAttempt(options: { teaching?: boolean } = {}): {
+  beginAttempt(): {
     present: boolean
     id: string | null
-    teaching: boolean
   } {
     this.restoreActive()
-    this.scoredAttemptsStarted += 1
+    this.visitsStarted += 1
 
     let chosen: AnomalyDefinition | null = null
-    let asTeaching = false
     const available = this.getAvailable().filter(
       (a) => !this.recent.includes(a.id) || this.recent.length >= availableCap(),
     )
@@ -175,24 +165,15 @@ export class AnomalyDirector {
       if (forced && (!forced.canApply || forced.canApply(this.ctx))) {
         chosen = forced
       }
-    } else if (options.teaching) {
-      chosen =
-        ANOMALY_CATALOGUE.find((a) => a.difficulty === 'teaching') ??
-        available[0] ??
-        null
-      this.teachingDone = true
-      asTeaching = true
-    } else if (this.scoredAttemptsStarted === 1) {
-      // First scored observation: normal baseline (discover floor decrement).
+    } else if (this.visitsStarted === 1) {
+      // The first repeated Floor 8 stays ordinary.
       chosen = null
-    } else if (!this.teachingDone) {
-      // Second scored attempt: guaranteed obvious teaching anomaly.
+    } else if (this.visitsStarted === 2) {
+      // Keep the existing first encounter before randomized selection.
       chosen =
-        ANOMALY_CATALOGUE.find((a) => a.difficulty === 'teaching') ??
+        ANOMALY_CATALOGUE.find((a) => a.difficulty === 'introductory') ??
         available[0] ??
         null
-      this.teachingDone = true
-      asTeaching = true
     } else {
       const wantAnomaly =
         this.consecutiveNormal >= 2
@@ -224,28 +205,25 @@ export class AnomalyDirector {
 
     if (chosen) {
       this.active = chosen
-      this.recent = [...this.recent.filter((id) => id !== chosen!.id), chosen.id].slice(
-        -4,
-      )
+      const { id } = chosen
+      this.recent = [...this.recent.filter((recentId) => recentId !== id), id].slice(-4)
       this.consecutiveAnomaly += 1
       this.consecutiveNormal = 0
       return {
         present: true,
         id: chosen.id,
-        teaching: asTeaching || chosen.difficulty === 'teaching',
       }
     }
 
     this.consecutiveNormal += 1
     this.consecutiveAnomaly = 0
-    return { present: false, id: null, teaching: false }
+    return { present: false, id: null }
   }
 
   reset(): void {
     this.restoreActive()
     this.recent = []
-    this.teachingDone = false
-    this.scoredAttemptsStarted = 0
+    this.visitsStarted = 0
     this.consecutiveNormal = 0
     this.consecutiveAnomaly = 0
     this.clearForce()
@@ -255,7 +233,6 @@ export class AnomalyDirector {
     return {
       active: this.active?.id ?? null,
       recent: [...this.recent],
-      teachingDone: this.teachingDone,
     }
   }
 }

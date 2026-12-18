@@ -1,49 +1,36 @@
-# Gameplay System (Phase 1.8)
+# The Descent · Phase 2.5
 
-## Overview
+Daniel wakes in ATA-204 and needs to get out. Walk through the classroom door, follow the corridor to B and descend to the turn at the bottom. The same building reappears beyond A. The first repetition is ordinary. On later visits the player can investigate disturbances or walk past them.
 
-Phase 1.8 establishes the complete Week 1 gameplay foundation: session flow, floor progression, entry-relative route decisions, natural onboarding, Floor 0 completion, and restart.
+**Logical journey**  8 → 8 → 7 → 6 → 5 → 4 → 3 → 2 → 1 → 0
 
-Orchestration lives in `src/gameplay/session/GameSession.ts`. `Game.ts` owns rendering, input lock, and UI shells.
+Phase 2.5 retires entry-relative route decisions, anomaly scoring, failure counters and the Floor 8 penalty. Opening a door, noticing an encounter and returning up an unfinished descent have no effect on progression.
 
-## Session UI states
+## Session flow
 
-| State | Meaning |
-| --- | --- |
-| `START_SCREEN` | Before Enter |
-| `PLAYING` | Active gameplay |
-| `PAUSED` | Orthogonal pause (pointer unlock) |
-| `VICTORY` | Floor 0 reached; ending screen |
+- `PROLOGUE` starts with visit 0, A locked and B open.
+- `DESCENT` begins on visit 1 with the repeated Floor 8. Visits 2–9 each complete one floor of descent. The physical transfer number is the visit ID. The controller rejects skipped or repeated IDs.
+- `VICTORY` begins at Floor 0. No new encounter starts. Play Again and Menu reset the whole session, including encounter work, temporary ownership, gates, recovery, thoughts, lighting and decay. Preferences survive.
+- Pause freezes simulation, including door motion, scheduled actions and subtitles. The temporary final thought can play over the ending screen.
 
-Progression phases (inside `ProgressionController`): `PROLOGUE` → `ONBOARDING` → `OBSERVATION` → `FINAL_SEQUENCE` → `VICTORY`.
+[LoopController](LOOP_SYSTEM.md) validates and relocates before notifying GameSession. The session rebases footsteps, commits the visit, cancels the old encounter, restores snapshots and normalizes ordinary doors. The loop retains ownership of A. Signs, stage, noticeboards and atmosphere are synchronized before selection. AnomalyDirector alone reports the active encounter. The ordinary first repetition is followed by Still Working, then the existing seeded selection with ordinary visits and decay eligibility. DEV overrides remain available.
 
-## Progression rules
+## Future authored gates
 
-- Start Floor **8**. Classroom awakening once per session.
-- First intentional spatial loop = **onboarding** (unscored, floor stays 8).
-- Scored attempts:
-  - No anomaly → **FORWARD** correct, **RETURN** incorrect
-  - Anomaly present → **RETURN** correct, **FORWARD** incorrect
-- Correct → `floor = floor - 1`
-- Incorrect → `floor = 8` (never respawn ATA-204)
-- Floor **0** → final sequence / victory
+B has no entrance door. The default is open on every playable visit. No physical barrier or mandatory scene is active yet. Capture the visit token when the encounter starts, before scheduling work.
 
-Wrong decisions reset **progression floor only**. Narrative stage, delivered thoughts, and atmosphere deterioration persist until full restart.
+```ts
+const visit = progression.getVisitToken()
+const release = progression.blockDescent(visit, 'archive-projector')
+// Call on either completion or cancellation.
+release?.()
+```
 
-## Entry-relative routes
+A stale token, occupied gate, blank reason or completed journey returns null. A release only affects its own gate. Restart invalidates tokens even when the new visit number matches. A blocked crossing leaves B navigable. Step back more than 20 cm and cross again after release. Future scenes must communicate the block through the environment before the player reaches the lower landing. F8 shows the current reason.
 
-Physical planes are not permanently FORWARD/RETURN:
+## Physical floor signage
 
-| Entry side | B→A (`forward`) | A→B (`return`) |
-| --- | --- | --- |
-| A | FORWARD | RETURN |
-| B | RETURN | FORWARD |
-
-See `docs/LOOP_SYSTEM.md` for spatial mapping.
-
-## Physical floor signage (Phase 1.8.1)
-
-Authoritative logical floor drives canvas plaques via `setLogicalFloorLabel`:
+The session passes each logical floor to `setLogicalFloorLabel` to update the canvas plaques.
 
 | Entity | Location |
 | --- | --- |
@@ -52,30 +39,4 @@ Authoritative logical floor drives canvas plaques via `setLogicalFloorLabel`:
 | `staircase.arrival.sign` | Inside arrival vestibule |
 | `staircase.descent.sign` | Inside descent vestibule |
 
-All four stay synchronized. Floor label changes are **not** anomalies.
-
-## Onboarding (no instructional noticeboard)
-
-1. Wake in ATA-204 — internal thoughts only.
-2. Descend B → first impossible loop.
-3. Thoughts: back here + still eighth floor (sign feedback).
-4. First scored attempt: **normal** (discover floor decrement → Floor 7).
-5. Second scored attempt: teaching anomaly (`still_working` — empty classrooms, monitors activate) + “Those computers were off / turn back” thought.
-6. First incorrect → “Eight again?” + full rules clarification.
-7. Pause menu keeps a short optional rules reminder.
-
-After teaching, correct answers are no longer narrated.
-
-## Restart
-
-`Game.restartGameplay()` / `GameSession.restart()` restores progression, narrative, atmosphere, anomalies, encounters, audio, thoughts, and prologue loop state; player returns to ATA-204 spawn.
-
-## DEV
-
-`window.__ATA_GAME__.getDebugInfo()` and `window.__ATA_DEV__` expose seed, force normal/anomaly, atmosphere/thought preview, restart. DEV actions do not score decisions.
-
-## Known limitations
-
-- Door-mediated loop presentation deferred; coordinate remap remains the transition (see LOOP_SYSTEM).
-- No licensed horror audio yet — systems degrade silently.
-- Atmosphere is lighting/profile based; full material decay is Week 2.
+All four labels stay synchronized.

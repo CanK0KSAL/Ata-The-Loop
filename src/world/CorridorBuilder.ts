@@ -200,7 +200,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     collisionMeshes,
   )
 
-  // West end — opening into Staircase A (arrival / return).
+  // West end — opening into Staircase A (arrival).
   {
     const openW = plan.stairOpeningWidth
     const openH = plan.stairOpeningHeight

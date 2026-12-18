@@ -10,7 +10,6 @@ import { DoorController } from '../../world/interaction/DoorController'
 import { PlayerCollider } from '../../physics/PlayerCollider'
 import { AnomalyDirector } from './AnomalyDirector'
 import { ANOMALY_CATALOGUE } from './anomalyCatalogue'
-import { evaluateDecision } from '../progression/RouteDecision'
 import { EncounterDirector } from '../encounters/EncounterDirector'
 import { THE_AUDIENCE_ID } from './theAudience'
 import { STILL_WORKING_ID } from './stillWorking'
@@ -571,9 +570,7 @@ describe('Behind You (behind_you)', () => {
     ctx.floor.dispose()
   })
 
-  it('scores RETURN when active; normal attempts remain possible', () => {
-    expect(evaluateDecision('RETURN', true)).toBe('correct')
-    expect(evaluateDecision('FORWARD', false)).toBe('correct')
+  it('keeps normal visits available', () => {
     const ctx = setup()
     ctx.director.forceNormalNext()
     expect(ctx.director.beginAttempt().present).toBe(false)

@@ -1,7 +1,3 @@
-/**
- * Bidirectional intentional spatial-loop detection and execution.
- * Separate from emergency CollisionWorld recovery.
- */
 import { Vector3 } from 'three'
 import type { CollisionWorld } from '../../physics/CollisionWorld'
 import type { PlayerCollider } from '../../physics/PlayerCollider'
@@ -10,21 +6,17 @@ import type { UniversityFloorBuild } from '../../world/UniversityFloorBuilder'
 import {
   buildLoopRouteFrames,
   FORWARD_TRANSITION_ID,
-  RETURN_TRANSITION_ID,
   type LoopRouteFrames,
 } from './LoopConfig'
 import {
   createInitialLoopState,
-  type LoopDirection,
   type LoopStateSnapshot,
   type LoopTransitionEvent,
 } from './LoopState'
 import {
   detectForwardCrossing,
   mapPoseAcrossFrames,
-  type CrossingSample,
-  type TransitionFrame,
-  type Vec3,
+  signedPlaneDistance,
 } from './LoopTransition'
 
 export interface LoopPlayerHandle {
@@ -42,393 +34,215 @@ export interface LoopPlayerHandle {
   ): void
 }
 
-export type LoopEventListener = (event: LoopTransitionEvent) => void
-
-/** Optional gate: return false to abort before relocation (session transaction). */
-export type LoopTransitionGate = (
-  direction: LoopDirection,
-  frames: LoopRouteFrames,
-) => boolean
-
 export interface LoopControllerOptions {
   floor: UniversityFloorBuild
   world: CollisionWorld
   player: LoopPlayerHandle
   getArrivalFireDoor: () => DoorController | undefined
-  onTransition?: LoopEventListener
-  /** Called after a successful physical transition for scoring / attempt setup. */
-  afterTransition?: LoopEventListener
-  /** If provided, may veto a transition before relocate (no counter bump). */
-  beforeTransition?: LoopTransitionGate
+  beforeTransition?: () => boolean
+  afterTransition?: (event: LoopTransitionEvent) => void
+  onArrivalLocked?: () => void
   cooldownSeconds?: number
-  /** When false, return crossings are ignored (prologue). Default true after loop. */
-  returnEnabled?: boolean
 }
 
+/** One concealed crossing at the bottom of B. A is only a destination. */
 export class LoopController {
-  private readonly floor: UniversityFloorBuild
-  private readonly world: CollisionWorld
-  private readonly player: LoopPlayerHandle
-  private readonly getArrivalFireDoor: () => DoorController | undefined
-  private readonly cooldownSeconds: number
-  private readonly listeners: LoopEventListener[] = []
-  private readonly afterListeners: LoopEventListener[] = []
-  private beforeTransition: LoopTransitionGate | null = null
-
-  private state: LoopStateSnapshot = createInitialLoopState()
-  private frames: LoopRouteFrames
-  private previousFeet: Vector3 | null = null
+  private state = createInitialLoopState()
+  private readonly frames: LoopRouteFrames
+  private readonly sample = { previous: new Vector3(), current: new Vector3() }
+  private sampled = false
   private cooldownRemaining = 0
-  private insideForwardSource = false
-  private insideReturnSource = false
-  private returnEnabled = false
-  private forwardArmed = true
-  private returnArmed = true
-
-  private readonly scratchFeet = new Vector3()
+  private readonly door: DoorController | undefined
+  private readonly exitPlane = new Vector3()
+  private readonly corridorRecovery = new Vector3()
+  private readonly options: LoopControllerOptions
 
   constructor(options: LoopControllerOptions) {
-    this.floor = options.floor
-    this.world = options.world
-    this.player = options.player
-    this.getArrivalFireDoor = options.getArrivalFireDoor
-    this.cooldownSeconds = options.cooldownSeconds ?? 0.35
-    this.returnEnabled = options.returnEnabled ?? false
-    this.beforeTransition = options.beforeTransition ?? null
-    if (options.onTransition) {
-      this.listeners.push(options.onTransition)
+    this.options = options
+    const { floor, player } = options
+    this.frames = buildLoopRouteFrames(floor)
+    this.door = options.getArrivalFireDoor()
+    // The fire door is centred halfway through the entrance wall. Measure
+    // clearance from its corridor face, along the actual exit normal.
+    const arrival = floor.staircases.arrival.build
+    const normal = this.frames.forwardDestination.forward
+    const outward = new Vector3(normal.x, 0, normal.z)
+    if (this.door) {
+      this.door.build.group.getWorldPosition(this.exitPlane)
+      this.exitPlane.addScaledVector(outward, arrival.config.wallThickness / 2)
+    } else {
+      arrival.group.getWorldPosition(this.exitPlane)
     }
-    if (options.afterTransition) {
-      this.afterListeners.push(options.afterTransition)
-    }
-    this.frames = buildLoopRouteFrames(options.floor)
+    const reach = this.door?.build.width ?? arrival.config.fireDoorWidth
+    this.corridorRecovery.copy(this.exitPlane).addScaledVector(outward, reach + player.getCollider().radius + 0.1)
   }
 
   getState(): LoopStateSnapshot {
-    return { ...this.state, forwardTriggerArmed: this.forwardArmed }
+    return { ...this.state }
   }
 
   getFrames(): LoopRouteFrames {
     return this.frames
   }
 
-  setReturnEnabled(enabled: boolean): void {
-    this.returnEnabled = enabled
-  }
-
-  setBeforeTransition(gate: LoopTransitionGate | null): void {
-    this.beforeTransition = gate
-  }
-
-  onTransition(listener: LoopEventListener): void {
-    this.listeners.push(listener)
-  }
-
-  afterTransition(listener: LoopEventListener): void {
-    this.afterListeners.push(listener)
-  }
-
   resetToPrologue(): void {
     this.state = createInitialLoopState()
-    this.frames = buildLoopRouteFrames(this.floor)
-    this.previousFeet = null
+    this.sampled = false
     this.cooldownRemaining = 0
-    this.insideForwardSource = false
-    this.insideReturnSource = false
-    this.forwardArmed = true
-    this.returnArmed = true
-    this.returnEnabled = false
-    this.floor.applyStairAccessMode('prologue')
-    this.world.setRecoveryPosition(this.floor.recoveryFeet)
-    this.world.resetRecoveryCount()
+    this.options.floor.applyStairAccessMode('prologue')
+    this.options.world.setRecoveryPosition(this.options.floor.recoveryFeet)
+    this.options.world.resetRecoveryCount()
   }
 
   notifyExternalReposition(): void {
-    const feet = this.player.getCollider().getFeetPosition(this.scratchFeet)
-    this.previousFeet = feet.clone()
-    this.insideForwardSource = this.isNearFrame(this.frames.forwardSource, feet)
-    this.insideReturnSource = this.isNearFrame(this.frames.returnSource, feet)
-    const alongF = this.along(this.frames.forwardSource, feet)
-    const alongR = this.along(this.frames.returnSource, feet)
-    this.forwardArmed = !(this.insideForwardSource && alongF >= 0)
-    this.returnArmed = !(this.insideReturnSource && alongR >= 0)
-    this.cooldownRemaining =
-      (!this.forwardArmed || !this.returnArmed) &&
-      (this.insideForwardSource || this.insideReturnSource)
-        ? this.cooldownSeconds
-        : 0
+    const feet = this.options.player.getCollider().getFeetPosition(this.sample.previous)
+    this.sampled = true
+    this.state.forwardTriggerArmed = signedPlaneDistance(this.frames.forwardSource, feet) < 0
+    this.cooldownRemaining = 0
   }
 
   update(deltaSeconds: number): LoopTransitionEvent | null {
     const dt = Math.max(0, deltaSeconds)
-    if (this.cooldownRemaining > 0) {
-      this.cooldownRemaining = Math.max(0, this.cooldownRemaining - dt)
+    const body = this.options.player.getCollider()
+    const { previous, current } = this.sample
+    body.getFeetPosition(current)
+    const source = this.frames.forwardSource
+    this.cooldownRemaining = Math.max(0, this.cooldownRemaining - dt)
+    if (!this.state.forwardTriggerArmed && signedPlaneDistance(source, current) < -0.2) {
+      this.state.forwardTriggerArmed = true
     }
-
-    const feet = this.player.getCollider().getFeetPosition(this.scratchFeet)
-    const nearF = this.isNearFrame(this.frames.forwardSource, feet)
-    const nearR = this.isNearFrame(this.frames.returnSource, feet)
-
-    if (!this.forwardArmed && !nearF && !this.insideForwardSource) {
-      this.forwardArmed = true
-    }
-    if (!this.returnArmed && !nearR && !this.insideReturnSource) {
-      this.returnArmed = true
-    }
-    this.insideForwardSource = nearF
-    this.insideReturnSource = nearR
 
     let event: LoopTransitionEvent | null = null
-
     if (
-      this.cooldownRemaining <= 0 &&
-      this.previousFeet
+      this.sampled &&
+      this.cooldownRemaining === 0 &&
+      this.state.forwardTriggerArmed &&
+      detectForwardCrossing(source, this.sample)
     ) {
-      const sample: CrossingSample = {
-        previous: {
-          x: this.previousFeet.x,
-          y: this.previousFeet.y,
-          z: this.previousFeet.z,
-        },
-        current: { x: feet.x, y: feet.y, z: feet.z },
-      }
-
-      if (
-        this.forwardArmed &&
-        detectForwardCrossing(this.frames.forwardSource, sample)
-      ) {
-        event = this.executeTransition('forward')
-      } else if (
-        this.returnEnabled &&
-        this.returnArmed &&
-        detectForwardCrossing(this.frames.returnSource, sample)
-      ) {
-        event = this.executeTransition('return')
-      }
+      // A refused crossing also requires a deliberate step back before retry.
+      event = this.executeTransition(current)
+      if (!event) this.state.forwardTriggerArmed = false
     }
-
-    this.previousFeet = feet.clone()
-    this.state.forwardTriggerArmed = this.forwardArmed
+    if (!event) this.updateArrival(dt, body, current)
+    body.getFeetPosition(previous)
+    this.sampled = true
     return event
   }
 
-  tryForwardTransition(): LoopTransitionEvent | null {
-    return this.executeTransition('forward')
+  /** F5 can expose the physical flight, never a reverse transfer. */
+  setDevAccess(enabled: boolean): void {
+    const door = this.door
+    if (!door) return
+    if (enabled) {
+      this.options.floor.applyStairAccessMode('dev')
+      door.setAccessMode('interactive')
+      door.unlock()
+      return
+    }
+    // Returning control inside A must leave a way out.
+    this.options.floor.applyStairAccessMode('loop')
+    door.setAccessMode('scripted')
+    if (!this.hasExited(this.options.player.getCollider().getFeetPosition())) door.open()
   }
 
-  tryReturnTransition(): LoopTransitionEvent | null {
-    if (!this.returnEnabled) {
-      this.state.lastRejectedReason = 'return-disabled'
-      return null
+  private hasExited(feet: Vector3): boolean {
+    const normal = this.frames.forwardDestination.forward
+    const distance = (feet.x - this.exitPlane.x) * normal.x + (feet.z - this.exitPlane.z) * normal.z
+    return distance >= this.options.player.getCollider().radius + 0.08
+  }
+
+  private updateArrival(dt: number, body: PlayerCollider, feet: Vector3): void {
+    const door = this.door
+    if (!door || door.isLocked()) return
+    const scripted = door.getAccessMode() === 'scripted'
+    if (scripted) {
+      if (!this.hasExited(feet)) {
+        if (door.getState() === 'closing' || door.isClosed()) door.open()
+      } else if (door.isOpen()) {
+        // close checks the whole arc. DoorController checks each moving segment too.
+        door.close(body)
+      }
     }
-    return this.executeTransition('return')
+    door.update(dt, body)
+    if (scripted && door.isClosed()) {
+      this.options.floor.applyStairAccessMode('sealed')
+      door.setAccessMode('locked')
+      door.lock()
+      this.options.onArrivalLocked?.()
+    }
   }
 
   getDebugSnapshot(): Record<string, unknown> {
-    const feet = this.player.getCollider().getFeetPosition()
-    const vel = this.player.getVelocity()
+    const { player, world } = this.options
+    const feet = player.getCollider().getFeetPosition()
+    const vel = player.getVelocity()
     return {
       ...this.state,
-      forwardArmed: this.forwardArmed,
-      returnArmed: this.returnArmed,
-      returnEnabled: this.returnEnabled,
       feet: { x: feet.x, y: feet.y, z: feet.z },
-      yaw: this.player.getLookYaw(),
-      pitch: this.player.getLookPitch(),
+      yaw: player.getLookYaw(),
+      pitch: player.getLookPitch(),
       velocity: { x: vel.x, y: vel.y, z: vel.z },
-      activeWalkSurface: this.world.getActiveWalkSurfaceId(),
-      recoveryCount: this.world.getRecoveryCount(),
+      activeWalkSurface: world.getActiveWalkSurfaceId(),
+      recoveryCount: world.getRecoveryCount(),
       cooldownRemaining: this.cooldownRemaining,
-      forwardSource: frameToPlain(this.frames.forwardSource),
-      forwardDestination: frameToPlain(this.frames.forwardDestination),
-      returnSource: frameToPlain(this.frames.returnSource),
-      returnDestination: frameToPlain(this.frames.returnDestination),
+      forwardSource: this.frames.forwardSource,
+      forwardDestination: this.frames.forwardDestination,
     }
   }
 
-  private executeTransition(
-    direction: LoopDirection,
-  ): LoopTransitionEvent | null {
-    if (this.beforeTransition && !this.beforeTransition(direction, this.frames)) {
+  private executeTransition(feet: Vector3): LoopTransitionEvent | null {
+    const { world, player, floor, beforeTransition, afterTransition } = this.options
+    if (beforeTransition && !beforeTransition()) {
       this.state.lastRejectedReason = 'session-gate-rejected'
       return null
     }
-
-    const source =
-      direction === 'forward'
-        ? this.frames.forwardSource
-        : this.frames.returnSource
-    const destination =
-      direction === 'forward'
-        ? this.frames.forwardDestination
-        : this.frames.returnDestination
-    const transitionId =
-      direction === 'forward' ? FORWARD_TRANSITION_ID : RETURN_TRANSITION_ID
-
-    const body = this.player.getCollider()
-    const feet = body.getFeetPosition(this.scratchFeet)
-    const velocity = this.player.getVelocity()
-    const yaw = this.player.getLookYaw()
-    const pitch = this.player.getLookPitch()
-
+    const { forwardSource: source, forwardDestination: destination } = this.frames
+    const body = player.getCollider()
     const mapped = mapPoseAcrossFrames(
-      source,
-      destination,
-      { x: feet.x, y: feet.y, z: feet.z },
-      yaw,
-      pitch,
-      { x: velocity.x, y: velocity.y, z: velocity.z },
+      source, destination, feet, player.getLookYaw(), player.getLookPitch(), player.getVelocity(),
     )
-
     const destFeet = new Vector3(mapped.feet.x, mapped.feet.y, mapped.feet.z)
-    // Validate A against the actual open leaf, but publish access only on success.
-    const fireDoor = this.getArrivalFireDoor()
-    const safe = direction === 'forward' && fireDoor
-      ? fireDoor.isSafeWithDoorOpen(body, destFeet)
-      : this.world.isPositionSafe(body, destFeet)
-    if (!safe) {
-      this.state.lastRejectedReason = 'destination-unsafe'
-      // eslint-disable-next-line no-console
-      console.warn(`[LOOP] Rejected ${direction}: destination unsafe`)
-      return null
-    }
-
-    const supportY = this.world.sampleWalkHeight(
-      destFeet.x,
-      destFeet.z,
-      destFeet.y,
-    )
+    const supportY = world.sampleWalkHeight(destFeet.x, destFeet.z, destFeet.y)
     if (supportY === null || Math.abs(supportY - destFeet.y) > 0.45) {
       this.state.lastRejectedReason = 'destination-no-support'
       return null
     }
     destFeet.y = supportY
+    const safe = this.door
+      ? this.door.isSafeWithDoorOpen(body, destFeet)
+      : world.isPositionSafe(body, destFeet)
+    if (!safe) {
+      this.state.lastRejectedReason = 'destination-unsafe'
+      return null
+    }
 
-    const previousState = { ...this.state }
-    const previousStage = this.state.stage
-
-    // Settling at A needs the validated leaf pose. On the reverse crossing
-    // release A only after the player has left its sweep.
-    if (direction === 'forward') this.prepareArrivalRoute()
-    this.player.relocateForLoop(destFeet, {
+    const previousState = this.getState()
+    floor.applyStairAccessMode('loop')
+    this.door?.setAccessMode('scripted')
+    this.door?.unlock()
+    this.door?.open(true)
+    player.relocateForLoop(destFeet, {
       yawRadians: mapped.yawRadians,
       pitchRadians: mapped.pitchRadians,
-      velocity: new Vector3(
-        mapped.velocity.x,
-        mapped.velocity.y,
-        mapped.velocity.z,
-      ),
+      velocity: new Vector3(mapped.velocity.x, mapped.velocity.y, mapped.velocity.z),
     })
-
-    if (direction === 'return') this.prepareArrivalRoute()
-    this.state.stage = 'LOOP_ACTIVE'
-    this.state.prologueComplete = true
-    if (direction === 'forward') {
-      this.state.forwardTransitionCount += 1
-    } else {
-      this.state.returnTransitionCount += 1
-    }
-    this.state.intentionalTransitionCount += 1
-    this.state.lastTransitionId = transitionId
-    this.state.lastDirection = direction
+    world.setRecoveryPosition(this.corridorRecovery)
+    this.cooldownRemaining = this.options.cooldownSeconds ?? 0.35
+    this.state.forwardTriggerArmed = false
+    this.state.intentionalTransitionCount++
+    this.state.lastTransitionId = FORWARD_TRANSITION_ID
     this.state.lastSourceId = source.id
     this.state.lastDestinationId = destination.id
     this.state.lastRejectedReason = null
-    this.cooldownRemaining = this.cooldownSeconds
-
-    if (direction === 'forward') {
-      this.forwardArmed = false
-      this.insideForwardSource = false
-      this.world.setRecoveryPosition(this.floor.staircases.arrival.corridorSafe)
-    } else {
-      this.returnArmed = false
-      this.insideReturnSource = false
-      this.world.setRecoveryPosition(this.floor.staircases.descent.corridorSafe)
-    }
-
-    // Enable return after first successful intentional transfer.
-    this.returnEnabled = true
-
-    const after = this.player.getCollider().getFeetPosition(this.scratchFeet)
-    this.previousFeet = after.clone()
-
-    const event: LoopTransitionEvent = {
-      transitionId,
-      direction,
+    const event = {
+      transitionId: FORWARD_TRANSITION_ID,
       iteration: this.state.intentionalTransitionCount,
       previousState,
-      currentState: { ...this.state },
+      currentState: this.getState(),
       sourceId: source.id,
       destinationId: destination.id,
     }
-
-    if (import.meta.env.DEV) {
-      // eslint-disable-next-line no-console
-      console.info(
-        `[LOOP] ${direction} transition #${event.iteration}\n` +
-          `State: ${previousStage} -> ${this.state.stage}\n` +
-          `Source: ${event.sourceId}\n` +
-          `Destination: ${event.destinationId}\n` +
-          `Emergency recoveries: ${this.world.getRecoveryCount()}`,
-      )
-    }
-
-    for (const listener of this.listeners) {
-      listener(event)
-    }
-    for (const listener of this.afterListeners) {
-      listener(event)
-    }
+    afterTransition?.(event)
     return event
   }
-
-  private prepareArrivalRoute(): void {
-    this.floor.applyStairAccessMode('loop')
-    const door = this.getArrivalFireDoor()
-    if (!door) {
-      return
-    }
-    door.setAccessMode('interactive')
-    door.unlock()
-    door.open(true)
-  }
-
-  private along(frame: TransitionFrame, feet: Vector3): number {
-    return (
-      (feet.x - frame.origin.x) * frame.forward.x +
-      (feet.z - frame.origin.z) * frame.forward.z -
-      frame.planeOffset
-    )
-  }
-
-  private isNearFrame(frame: TransitionFrame, feet: Vector3): boolean {
-    const dx = feet.x - frame.origin.x
-    const dz = feet.z - frame.origin.z
-    const along = dx * frame.forward.x + dz * frame.forward.z
-    const across = dx * frame.right.x + dz * frame.right.z
-    return (
-      Math.abs(across) <= frame.halfWidth + 0.35 &&
-      along > -1.2 &&
-      along < 1.6 &&
-      Math.abs(feet.y - frame.groundY) <= frame.verticalTolerance + 0.2
-    )
-  }
 }
-
-function frameToPlain(frame: TransitionFrame): Record<string, unknown> {
-  return {
-    id: frame.id,
-    origin: frame.origin,
-    forward: frame.forward,
-    right: frame.right,
-    groundY: frame.groundY,
-    halfWidth: frame.halfWidth,
-    planeOffset: frame.planeOffset,
-  }
-}
-
-export function toVec3(v: Vector3): Vec3 {
-  return { x: v.x, y: v.y, z: v.z }
-}
-
-export type { LoopDirection }

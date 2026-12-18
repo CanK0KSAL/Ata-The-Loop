@@ -98,7 +98,7 @@ function walkWithLoop(
     `[${options.routeName}] waypoint ${options.waypointIndex} not reached ` +
       `target=(${target.x.toFixed(2)},${target.y.toFixed(2)},${target.z.toFixed(2)}) ` +
       `actual=(${feet.x.toFixed(2)},${feet.y.toFixed(2)},${feet.z.toFixed(2)}) ` +
-      `recoveries=${world.getRecoveryCount()} loop=${loop.getState().forwardTransitionCount}`,
+      `recoveries=${world.getRecoveryCount()} loop=${loop.getState().intentionalTransitionCount}`,
   )
 }
 
@@ -157,9 +157,7 @@ describe('Loop integration routes', () => {
       maxSeconds: 10,
     })
     expect(cross.transitioned).toBe(true)
-    expect(loop.getState().stage).toBe('LOOP_ACTIVE')
-    expect(loop.getState().prologueComplete).toBe(true)
-    expect(loop.getState().forwardTransitionCount).toBe(1)
+    expect(loop.getState().intentionalTransitionCount).toBe(1)
     expect(world.getRecoveryCount() - recoveries0).toBe(0)
     expect(fireDoor?.isClosed()).toBe(false)
 
@@ -183,7 +181,7 @@ describe('Loop integration routes', () => {
       3,
     )
     expect(unauthorizedTeleport).toBe(false)
-    expect(loop.getState().forwardTransitionCount).toBe(1)
+    expect(loop.getState().intentionalTransitionCount).toBe(1)
 
     floor.dispose()
   })
@@ -231,7 +229,7 @@ describe('Loop integration routes', () => {
         waypointIndex: 1,
       }).transitioned,
     ).toBe(true)
-    expect(loop.getState().forwardTransitionCount).toBe(1)
+    expect(loop.getState().intentionalTransitionCount).toBe(1)
     walkWithLoop(player, world, loop, afterExit, {
       routeName: 'ROUTE-B-first-exit',
       waypointIndex: 2,
@@ -259,7 +257,7 @@ describe('Loop integration routes', () => {
           waypointIndex: 3,
         }).transitioned,
       ).toBe(true)
-      expect(loop.getState().forwardTransitionCount).toBe(n)
+      expect(loop.getState().intentionalTransitionCount).toBe(n)
       expect(world.getRecoveryCount()).toBe(0)
       walkWithLoop(player, world, loop, afterExit, {
         routeName: `ROUTE-B-loop${n}-exit`,
@@ -303,7 +301,6 @@ describe('Loop integration routes', () => {
     }
 
     expect(loop.getState().intentionalTransitionCount).toBe(0)
-    expect(loop.getState().prologueComplete).toBe(false)
     expect(world.getRecoveryCount()).toBe(0)
     floor.dispose()
   })
@@ -318,7 +315,7 @@ describe('Loop integration routes', () => {
     player.body.setFeetPosition(src.origin.x + 0.25, src.groundY, src.origin.z)
     expect(loop.update(1 / 60)).not.toBeNull()
 
-    const count = loop.getState().forwardTransitionCount
+    const count = loop.getState().intentionalTransitionCount
     for (let i = 0; i < 180; i += 1) {
       player.velocity.set(0, 0, 0)
       stepLocomotion(player.body, world, player.velocity, 0, 0, 0, 1 / 60, LOCO)
@@ -328,7 +325,7 @@ describe('Loop integration routes', () => {
     for (let i = 0; i < 60; i += 1) {
       expect(loop.update(1 / 60)).toBeNull()
     }
-    expect(loop.getState().forwardTransitionCount).toBe(count)
+    expect(loop.getState().intentionalTransitionCount).toBe(count)
     expect(world.getRecoveryCount()).toBe(0)
     floor.dispose()
   })
@@ -349,7 +346,7 @@ describe('Loop integration routes', () => {
         maxSeconds: 8,
       }).transitioned,
     ).toBe(true)
-    expect(loop.getState().forwardTransitionCount).toBe(1)
+    expect(loop.getState().intentionalTransitionCount).toBe(1)
     expect(world.getRecoveryCount()).toBe(0)
     floor.dispose()
   })
@@ -395,7 +392,9 @@ describe('Loop integration routes', () => {
     player.spawn(new Vector3(src.origin.x - 0.3, src.groundY, src.origin.z), 0)
     loop.notifyExternalReposition()
     const before = loop.getState().intentionalTransitionCount
-    expect(loop.tryForwardTransition()).toBeNull()
+    player.body.setFeetPosition(src.origin.x + 0.1, src.groundY, src.origin.z)
+    expect(loop.update(1 / 30)).toBeNull()
+    expect(loop.getState().lastRejectedReason).toMatch(/destination/)
     expect(loop.getState().intentionalTransitionCount).toBe(before)
     expect(world.getRecoveryCount()).toBe(0)
     expect(world.isPositionSafe(player.body, player.body.getFeetPosition())).toBe(
@@ -413,7 +412,6 @@ describe('Loop integration routes', () => {
     loop.update(1 / 60)
     player.body.setFeetPosition(src.origin.x + 0.3, src.groundY, src.origin.z)
     loop.update(1 / 60)
-    expect(loop.getState().stage).toBe('LOOP_ACTIVE')
 
     loop.resetToPrologue()
     if (fireDoor) {
@@ -426,8 +424,7 @@ describe('Loop integration routes', () => {
     player.spawn(floor.spawnFeet.clone(), floor.spawnYawRadians)
     loop.notifyExternalReposition()
 
-    expect(loop.getState().stage).toBe('PROLOGUE')
-    expect(loop.getState().forwardTransitionCount).toBe(0)
+    expect(loop.getState().intentionalTransitionCount).toBe(0)
     expect(fireDoor?.isLocked()).toBe(true)
     expect(player.body.getFeetPosition().y).toBeCloseTo(floor.spawnFeet.y, 1)
     expect(world.getRecoveryCount()).toBe(0)

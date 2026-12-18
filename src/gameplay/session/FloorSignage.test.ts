@@ -8,7 +8,7 @@ import { CollisionWorld } from '../../physics/CollisionWorld'
 import { DoorController } from '../../world/interaction/DoorController'
 import { TestLoopPlayer } from '../loop/testLoopPlayer'
 import { GameSession } from './GameSession'
-import { ANOMALY_CATALOGUE } from '../anomalies/anomalyCatalogue'
+import { countActiveStillWorkingScreens } from '../anomalies/stillWorking'
 
 function mockThoughts() {
   return { show() {}, hide() {}, setEnabled() {} }
@@ -29,6 +29,7 @@ function setup() {
       }),
   )
   const session = new GameSession(floor, world, player, doors, mockThoughts())
+  void session.beginPlay()
   return { floor, world, player, doors, session }
 }
 
@@ -49,26 +50,17 @@ function expectAllSigns(floor: ReturnType<typeof buildUniversityFloor>, label: s
   }
 }
 
-function placeAtForwardSource(player: TestLoopPlayer, session: GameSession): void {
+function descend(player: TestLoopPlayer, session: GameSession): void {
   const src = session.loop.getFrames().forwardSource
   player.spawn(new Vector3(src.origin.x - 0.25, src.groundY, src.origin.z), 0)
   session.notifyExternalReposition()
+  player.body.setFeetPosition(src.origin.x + 0.1, src.groundY, src.origin.z)
+  const before = session.progression.getSnapshot().visitId
+  session.update(1 / 30, player.body, 4.2, true)
+  expect(session.progression.getSnapshot().visitId).toBe(before + 1)
 }
 
-function placeAtReturnSource(player: TestLoopPlayer, session: GameSession): void {
-  const src = session.loop.getFrames().returnSource
-  player.spawn(
-    new Vector3(
-      src.origin.x - src.forward.x * 0.25,
-      src.groundY,
-      src.origin.z - src.forward.z * 0.25,
-    ),
-    0,
-  )
-  session.notifyExternalReposition()
-}
-
-describe('Floor signage + onboarding clarity (1.8.1)', () => {
+describe('Floor signage and first repetition', () => {
   it('starts synchronized at Floor 8 with presentation text', () => {
     const { floor } = setup()
     expectAllSigns(floor, '8')
@@ -86,58 +78,13 @@ describe('Floor signage + onboarding clarity (1.8.1)', () => {
     floor.dispose()
   })
 
-  it('prologue unscored transition keeps Floor 8 on signs', () => {
+  it('updates all four signs even when an encounter is missed', () => {
     const { floor, session, player } = setup()
-    placeAtForwardSource(player, session)
-    const event = session.loop.tryForwardTransition()
-    expect(event).not.toBeNull()
-    expect(session.progression.getSnapshot().floor).toBe(8)
-    expect(session.progression.getSnapshot().lastResult).toBe('unscored')
-    expectAllSigns(floor, '8')
-    floor.dispose()
-  })
-
-  it('correct decision updates signs; incorrect restores 8; narrative persists', () => {
-    const { floor, session, player } = setup()
-    placeAtForwardSource(player, session)
-    expect(session.loop.tryForwardTransition()).not.toBeNull() // onboarding
-    session.overrideCurrentAnomaly(null)
-    placeAtForwardSource(player, session)
-    expect(session.loop.tryForwardTransition()).not.toBeNull() // correct → 7
-    expect(session.progression.getSnapshot().floor).toBe(7)
-    expectAllSigns(floor, '7')
-
-    session.narrative.unlockStage(5)
-    session.overrideCurrentAnomaly('time_is_wrong')
-    placeAtForwardSource(player, session)
-    expect(session.loop.tryForwardTransition()).not.toBeNull() // incorrect → 8
-    expect(session.progression.getSnapshot().floor).toBe(8)
-    expectAllSigns(floor, '8')
-    expect(session.narrative.getHighestStage()).toBe(5)
-    expect(session.atmosphere.getProfile()).not.toBeUndefined()
-    floor.dispose()
-  })
-
-  it('Floor 0 completion updates signage', () => {
-    const { floor, session, player } = setup()
-    placeAtForwardSource(player, session)
-    expect(session.loop.tryForwardTransition()).not.toBeNull()
-
-    for (let i = 0; i < 8; i += 1) {
-      session.overrideCurrentAnomaly(null)
-      session.queueNormalNextAttempt()
-      const entry = session.progression.getSnapshot().entrySide
-      if (entry === 'A') {
-        placeAtForwardSource(player, session)
-        expect(session.loop.tryForwardTransition()).not.toBeNull()
-      } else {
-        placeAtReturnSource(player, session)
-        expect(session.loop.tryReturnTransition()).not.toBeNull()
-      }
-      expect(session.progression.getSnapshot().lastResult).toBe('correct')
+    for (const logicalFloor of [8, 7, 6, 5, 4, 3, 2, 1, 0]) {
+      descend(player, session)
+      expectAllSigns(floor, String(logicalFloor))
+      expect(session.narrative.getHighestStage()).toBe(Math.max(1, logicalFloor))
     }
-
-    expect(session.progression.getSnapshot().floor).toBe(0)
     expect(session.getUiState()).toBe('VICTORY')
     expectAllSigns(floor, '0')
     floor.dispose()
@@ -178,20 +125,29 @@ describe('Floor signage + onboarding clarity (1.8.1)', () => {
     floor.dispose()
   })
 
-  it('teaching anomaly is Still Working (empty classrooms activate)', () => {
-    expect(ANOMALY_CATALOGUE.find((a) => a.difficulty === 'teaching')?.id).toBe(
-      'still_working',
-    )
-    const { session } = setup()
-    session.anomalies.beginAttempt()
-    const teaching = session.anomalies.beginAttempt()
-    expect(teaching.id).toBe('still_working')
-    expect(teaching.teaching).toBe(true)
-    session.narrative.onTeachingAnomaly()
-    expect(session.thoughts.getPendingIds()).toContain('teach.anomaly')
+  it('reacts to Still Working only on activation and clears monitors on descent', () => {
+    const { session, player, floor } = setup()
+    descend(player, session)
+    expect(session.anomalies.getActiveId()).toBeNull()
+    descend(player, session)
+    expect(session.anomalies.getActiveId()).toBe('still_working')
+    expect(session.thoughts.getPendingIds()).toEqual([])
+    const opening = floor.corridor.openings.secondClassroomDoor
+    player.body.setFeetPosition(opening.x, 0, opening.z - 0.8)
+    session.notifyExternalReposition()
+    for (let i = 0; i < 36; i++) session.update(1 / 60, player.body, 0, false)
+    expect(countActiveStillWorkingScreens(session.anomalies.getContext())).toBeGreaterThan(0)
+    expect(session.thoughts.getPendingIds()).toEqual(['still_working.who'])
+    expect(session.progression.getSnapshot().floor).toBe(7)
+    session.queueNormalNextAttempt()
+    descend(player, session)
+    expect(countActiveStillWorkingScreens(session.anomalies.getContext())).toBe(0)
+    expect(session.encounters.getDebug().queued).toEqual([])
+    expect(session.thoughts.getPendingIds()).not.toContain('still_working.who')
+    floor.dispose()
   })
 
-  it('DEV reposition does not score and leaves signs unchanged', () => {
+  it('DEV reposition does not advance and leaves signs unchanged', () => {
     const { floor, session, player, world } = setup()
     player.spawn(floor.spawnFeet.clone(), floor.spawnYawRadians)
     session.notifyExternalReposition()
@@ -201,8 +157,7 @@ describe('Floor signage + onboarding clarity (1.8.1)', () => {
       floor.staircases.descent.entranceYaw,
     )
     session.notifyExternalReposition()
-    expect(session.progression.getSnapshot().attemptId).toBe(before.attemptId)
-    expect(session.progression.getSnapshot().correctCount).toBe(before.correctCount)
+    expect(session.progression.getSnapshot()).toEqual(before)
     expectAllSigns(floor, '8')
     expect(world.getRecoveryCount()).toBe(0)
     floor.dispose()

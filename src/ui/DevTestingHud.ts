@@ -1,5 +1,5 @@
 /**
- * DEV-only answer overlay (upper-left). Never constructed in production builds.
+ * DEV-only journey and encounter overlay (upper-left). Never constructed in production builds.
  */
 import {
   formatDevInspectionLines,

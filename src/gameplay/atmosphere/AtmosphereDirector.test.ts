@@ -10,7 +10,6 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 8,
       highestNarrativeStage: 8,
-      incorrectCount: 0,
     })
     expect(atmo.getProfile()).toBe('PRISTINE')
     expect(floor.materials.getVariant()).toBe('PRISTINE')
@@ -19,7 +18,6 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 5,
       highestNarrativeStage: 5,
-      incorrectCount: 0,
     })
     expect(atmo.getProfile()).toBe('ABANDONED')
     expect(floor.materials.getVariant()).toBe('ABANDONED')
@@ -28,7 +26,6 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 2,
       highestNarrativeStage: 2,
-      incorrectCount: 0,
     })
     expect(atmo.getProfile()).toBe('DETERIORATED')
     expect(floor.materials.getDecay()).toBeCloseTo(decayForFloor(2), 5)
@@ -36,20 +33,18 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 0,
       highestNarrativeStage: 1,
-      incorrectCount: 0,
       ending: true,
     })
     expect(atmo.getProfile()).toBe('FINAL_SILENCE')
     floor.dispose()
   })
 
-  it('keeps tension bounded under failures', () => {
+  it('keeps tension bounded on early floors', () => {
     const floor = buildUniversityFloor()
     const atmo = new AtmosphereDirector(floor)
     atmo.syncFromProgress({
       logicalFloor: 7,
       highestNarrativeStage: 7,
-      incorrectCount: 100,
     })
     const t = atmo.getTension()
     expect(t.eventDensity).toBeLessThanOrEqual(0.85)
@@ -57,13 +52,12 @@ describe('AtmosphereDirector', () => {
     floor.dispose()
   })
 
-  it('persists decay when logical floor resets to 8', () => {
+  it('persists decay when reapplying a shallower baseline', () => {
     const floor = buildUniversityFloor()
     const atmo = new AtmosphereDirector(floor)
     atmo.syncFromProgress({
       logicalFloor: 4,
       highestNarrativeStage: 4,
-      incorrectCount: 1,
     })
     expect(atmo.getProfile()).toBe('ABANDONED')
     const peak = atmo.getPeakDecay()
@@ -72,7 +66,6 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 8,
       highestNarrativeStage: 4,
-      incorrectCount: 3,
     })
     expect(atmo.getPeakDecay()).toBeCloseTo(peak, 5)
     expect(atmo.getProfile()).toBe('ABANDONED')
@@ -89,7 +82,6 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 7,
       highestNarrativeStage: 7,
-      incorrectCount: 0,
     })
     const d7 = floor.materials.getDecay()
     const color7 = floor.materials.wallPaint.color.clone()
@@ -97,7 +89,6 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 6,
       highestNarrativeStage: 6,
-      incorrectCount: 0,
     })
     const d6 = floor.materials.getDecay()
     const color6 = floor.materials.wallPaint.color.clone()
@@ -116,7 +107,6 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 6,
       highestNarrativeStage: 6,
-      incorrectCount: 0,
     })
     const peak = atmo.getPeakDecay()
     atmo.previewFloor(1)
@@ -133,7 +123,6 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 3,
       highestNarrativeStage: 3,
-      incorrectCount: 0,
     })
     expect(floor.lights.getGlobalIntensityScale()).toBeLessThan(1)
     expect(atmo.getTension().lightingScale).toBe(
@@ -148,7 +137,6 @@ describe('AtmosphereDirector', () => {
     atmo.syncFromProgress({
       logicalFloor: 2,
       highestNarrativeStage: 2,
-      incorrectCount: 2,
     })
     atmo.previewFloor(1)
     atmo.reset()

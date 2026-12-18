@@ -125,7 +125,7 @@ export class Game {
           }
           if (event.code === 'F5') {
             event.preventDefault()
-            this.cycleStairAccessMode()
+            this.toggleStairAccess()
             return
           }
           if (event.code === 'F6') {
@@ -357,7 +357,7 @@ export class Game {
     }
   }
 
-  /** DEV controls — never score legitimate decisions. */
+  /** DEV controls — never advance the journey. */
   getDevApi(): Record<string, unknown> {
     return {
       setSeed: (seed: number) => this.session?.setSeed(seed),
@@ -367,11 +367,7 @@ export class Game {
         if (!this.session) {
           return
         }
-        this.session.narrative.syncFromFloor(floor, false)
-        this.session.applyEnvironmentalBaseline({
-          logicalFloor: floor,
-          ending: floor <= 0,
-        })
+        this.session.atmosphere.previewFloor(floor)
         this.applyLightingPresentation()
       },
       previewThought: (id: string) => this.session?.thoughts.tryTrigger(id, 100),
@@ -392,8 +388,8 @@ export class Game {
         snapshot: () => this.session?.getDevInspectionSnapshot() ?? null,
       },
       /**
-       * Deterministic inspection setup: seed + queue normal attempts + optional restart.
-       * Does not score routes by itself.
+       * Deterministic inspection setup: seed + queue ordinary visits + optional restart.
+       * Does not advance the journey.
        */
       preparePlaythrough: (options?: {
         seed?: number
@@ -434,19 +430,14 @@ export class Game {
           ...getAnomalyInspectionMeta(a.id),
         })),
       meta: () => listAnomalyInspectionMeta(),
-      /** Live active anomaly on the current attempt. */
+      /** Live active anomaly on the current visit. */
       active: () => {
         const id = this.session?.anomalies.getActiveId() ?? null
-        const prog = this.session?.progression.getSnapshot()
-        return {
-          id: prog?.anomalyId ?? id,
-          present: prog?.anomalyPresent ?? false,
-          meta: getAnomalyInspectionMeta(prog?.anomalyId ?? id),
-        }
+        return { id, present: id !== null, meta: getAnomalyInspectionMeta(id) }
       },
       /**
-       * Replace the current attempt anomaly without scoring or progressing.
-       * Pass null for a normal baseline attempt.
+       * Replace the current visit anomaly without advancing the journey.
+       * Pass null for a normal baseline visit.
        * Optional second arg: { target: 'classroom.start' | 'classroom.second' }
        * for the_missing_room (rejects if that room is occupied — no silent swap).
        */
@@ -472,7 +463,7 @@ export class Game {
       '__ATA_DEV__.anomaly.list() / .active() / .apply("time_is_wrong") / .apply(null)',
       '__ATA_DEV__.anomaly.apply("the_missing_room", { target: "classroom.start" })',
       '__ATA_DEV__.anomaly.apply("the_missing_room", { target: "classroom.second" })',
-      '__ATA_DEV__.forceNormal() / forceAnomaly(id) — queue next attempt',
+      '__ATA_DEV__.forceNormal() / forceAnomaly(id) — queue next visit',
       '__ATA_DEV__.environment.previewFloor(1) / .restore() / .state() / .peakDecay()',
       '__ATA_DEV__.hud.toggle() / .snapshot()',
       '__ATA_DEV__.preparePlaythrough({ seed: 1 }) / .restart()',
@@ -483,7 +474,7 @@ export class Game {
     return {
       /**
        * Preview production environmental look for a floor stage.
-       * Does not score routes, unlock narrative, or change peakDecay.
+       * Does not advance the journey or change peakDecay.
        */
       previewFloor: (floor: number) => {
         const presentation = this.session?.atmosphere.previewFloor(floor)
@@ -562,7 +553,6 @@ export class Game {
     this.doorInteraction = new DoorInteraction(this.doorControllers, {
       interactDistance: floor.config.doorInteractDistance,
     })
-    this.syncArrivalFireDoorFromAccessMode()
 
     this.session = new GameSession(
       floor,
@@ -573,7 +563,6 @@ export class Game {
       () => this.applyLightingPresentation(),
     )
     this.session.encounters.bindCamera(this.camera)
-    this.session.narrative.applyNoticeboards()
 
     this.player.resetToSpawn(floor.spawnFeet)
     this.player.setLookOrientation(floor.spawnYawRadians)
@@ -599,36 +588,11 @@ export class Game {
     console.info(`[DEV] Lighting profile → ${next}`)
   }
 
-  private cycleStairAccessMode(): void {
+  private toggleStairAccess(): void {
     if (!this.floor) {
       return
     }
-    const order = ['prologue', 'loop', 'dev'] as const
-    const current = this.floor.config.stairAccessMode
-    const next = order[(order.indexOf(current) + 1) % order.length]
-    this.floor.applyStairAccessMode(next)
-    this.syncArrivalFireDoorFromAccessMode()
-    // eslint-disable-next-line no-console
-    console.info(`[DEV] Stair access → ${next}`)
-  }
-
-  private syncArrivalFireDoorFromAccessMode(): void {
-    if (!this.floor) {
-      return
-    }
-    const mode = this.floor.config.stairAccessMode
-    const fireDoor = this.doorControllers.find(
-      (d) => d.build.entityId === 'staircase.arrival.firedoor',
-    )
-    if (!fireDoor) {
-      return
-    }
-    if (mode === 'prologue') {
-      fireDoor.restoreDefaultState(this.player.getCollider())
-    } else {
-      fireDoor.setAccessMode('interactive')
-      fireDoor.unlock()
-    }
+    this.session?.loop.setDevAccess(this.floor.config.stairAccessMode !== 'dev')
   }
 
   private devTeleportToStair(which: 'arrival' | 'descent'): void {
@@ -638,8 +602,7 @@ export class Game {
     const stair = this.floor.staircases[which]
     this.player.teleportTo(stair.corridorSafe)
     if (which === 'arrival') {
-      this.floor.applyStairAccessMode('dev')
-      this.syncArrivalFireDoorFromAccessMode()
+      this.session?.loop.setDevAccess(true)
       const fireDoor = this.doorControllers.find(
         (d) => d.build.entityId === 'staircase.arrival.firedoor',
       )

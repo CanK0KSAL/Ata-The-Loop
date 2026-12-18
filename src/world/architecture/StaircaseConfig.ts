@@ -3,7 +3,7 @@
  */
 
 export type StaircaseRole = 'arrival' | 'descent'
-export type StairAccessMode = 'prologue' | 'loop' | 'dev'
+export type StairAccessMode = 'prologue' | 'loop' | 'sealed' | 'dev'
 export type StairCorridorAttach = 'corridor-at-bottom' | 'corridor-at-top'
 
 export interface StaircaseConfig {

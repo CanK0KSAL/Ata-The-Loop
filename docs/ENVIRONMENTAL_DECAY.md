@@ -39,7 +39,7 @@ Textures: procedural masks in `DetailTextures.ts` (non-circular scuff/drip/peel/
 
 ## Persistence
 
-Wrong route → Floor 8 plaques, peakDecay kept, details stay.  
+Both visits to Floor 8 are pristine. Only committed descents advance the baseline.
 Full restart / `atmosphere.reset()` → PRISTINE, 0 details.
 
 ## DEV

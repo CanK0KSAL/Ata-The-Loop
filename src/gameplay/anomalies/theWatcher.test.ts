@@ -10,7 +10,6 @@ import { PlayerCollider } from '../../physics/PlayerCollider'
 import { stepLocomotion } from '../../physics/locomotionHarness'
 import { AnomalyDirector } from './AnomalyDirector'
 import { ANOMALY_CATALOGUE } from './anomalyCatalogue'
-import { evaluateDecision } from '../progression/RouteDecision'
 import { EncounterDirector } from '../encounters/EncounterDirector'
 import { THE_AUDIENCE_ID } from './theAudience'
 import { STILL_WORKING_ID } from './stillWorking'
@@ -334,13 +333,6 @@ describe('The Watcher (the_watcher)', () => {
     expect(chair.rotation.y).toBeCloseTo(yaw0, 5)
     restoreTheWatcher(ctx)
     ctx.floor.dispose()
-  })
-
-  it('scores RETURN when active and FORWARD when normal', () => {
-    expect(evaluateDecision('RETURN', true)).toBe('correct')
-    expect(evaluateDecision('FORWARD', true)).toBe('incorrect')
-    expect(evaluateDecision('FORWARD', false)).toBe('correct')
-    expect(evaluateDecision('RETURN', false)).toBe('incorrect')
   })
 
   it('survives repeated apply/restore and anomaly swaps', () => {

@@ -92,7 +92,6 @@ export function lightingProfileForAtmosphere(
   }
 }
 
-/** Base lightingScale before bounded incorrect-streak bump. */
 export function baseLightingScale(decay: number, ending: boolean): number {
   if (ending) {
     return 0.62
@@ -108,16 +107,12 @@ export function detailOpacityFromDecay(decay: number): number {
 
 export function buildDecayPresentation(
   decay: number,
-  options: { ending?: boolean; incorrectStreak?: number } = {},
+  options: { ending?: boolean } = {},
 ): DecayPresentation {
   const ending = options.ending ?? false
-  const streak = Math.min(options.incorrectStreak ?? 0, 6)
   const clamped = Math.min(1, Math.max(0, decay))
   const atmosphereProfile = atmosphereProfileFromDecay(clamped, ending)
-  const lightingScale = Math.max(
-    0.5,
-    baseLightingScale(clamped, ending) - streak * 0.02,
-  )
+  const lightingScale = baseLightingScale(clamped, ending)
   return {
     decay: clamped,
     materialVariant: ending

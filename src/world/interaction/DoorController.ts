@@ -249,8 +249,8 @@ export class DoorController {
     if (this.state === 'open' && this.canPlayerOperate() && Math.abs(this.currentAngle) < 1.15) {
       return 'Press E to open'
     }
-    if (this.access === 'scripted' && this.locked) {
-      return 'It will not budge'
+    if (this.access === 'scripted') {
+      return this.locked ? 'It will not budge' : null
     }
     if (this.locked || this.access === 'locked') {
       return 'Locked'
@@ -285,7 +285,7 @@ export class DoorController {
       this.syncPrecisePose()
       return
     }
-    this.manualMotion = this.currentAngle === 0
+    this.manualMotion = this.access === 'interactive' && this.currentAngle === 0
     this.state = 'opening'
   }
 
@@ -298,7 +298,7 @@ export class DoorController {
       this.state = 'closed'
       this.syncPrecisePose()
     } else {
-      this.manualMotion = true
+      this.manualMotion = this.access === 'interactive'
       this.state = 'closing'
     }
     return true

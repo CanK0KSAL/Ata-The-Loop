@@ -166,7 +166,6 @@ export interface StillWorkingRestoreState {
   sharedDesktopMap: Texture | null
   lights: PointLight[]
   thoughtWhoFired: boolean
-  teachingHintPending: boolean
   audioHooksFired: string[]
   /** Cumulative unpaused encounter time for diagnostics. */
   encounterClock: number
@@ -566,10 +565,7 @@ function activateMonitor(
 /**
  * Apply Still Working. All monitors stay inactive until approach choreography.
  */
-export function applyStillWorking(
-  ctx: AnomalyContext,
-  options: { teachingHintPending?: boolean } = {},
-): boolean {
+export function applyStillWorking(ctx: AnomalyContext): boolean {
   if (!canApplyStillWorking(ctx)) {
     return false
   }
@@ -662,7 +658,6 @@ export function applyStillWorking(
       sharedDesktopMap: desktopMap,
       lights,
       thoughtWhoFired: false,
-      teachingHintPending: Boolean(options.teachingHintPending),
       audioHooksFired: [],
       encounterClock: 0,
     }
@@ -772,9 +767,6 @@ function scheduleRoomChoreography(
         }
         activateMonitor(ctx, live, liveRoom, monitorId, () => {
           hooks?.onFirstMonitorActivated?.(liveRoom.label)
-          if (live.teachingHintPending) {
-            live.teachingHintPending = false
-          }
         })
       },
       `still_working_${host.attemptId}_${room.roomKey}_mon_${i}`,
@@ -927,26 +919,4 @@ export function peekStillWorkingScreenMaterial(
 ): MeshStandardMaterial | null {
   const mesh = getScreenMesh(ctx.floor.entities, monitorId)
   return mesh ? getScreenMaterial(mesh) : null
-}
-
-/** Mark teaching hint so first monitor can release narrative guidance. */
-export function setStillWorkingTeachingHintPending(
-  floor: UniversityFloorBuild,
-  pending: boolean,
-): void {
-  const state = getStillWorkingState(floor)
-  if (state) {
-    state.teachingHintPending = pending
-  }
-}
-
-export function consumeStillWorkingTeachingHint(
-  floor: UniversityFloorBuild,
-): boolean {
-  const state = getStillWorkingState(floor)
-  if (!state?.teachingHintPending) {
-    return false
-  }
-  state.teachingHintPending = false
-  return true
 }
