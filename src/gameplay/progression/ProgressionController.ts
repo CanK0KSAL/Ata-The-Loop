@@ -168,6 +168,7 @@ export class ProgressionController {
   }
 
   markVictory(): void {
+    this.setCurrentAnomaly(false, null)
     this.phase = 'VICTORY'
   }
 

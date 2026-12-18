@@ -151,7 +151,7 @@ export class Game {
       if (event.code !== 'KeyE' || event.repeat) {
         return
       }
-      if (!this.player.isLocked() || !this.doorInteraction) {
+      if (!this.player.isLocked() || this.session?.getUiState() !== 'PLAYING' || !this.doorInteraction) {
         return
       }
       event.preventDefault()
@@ -181,7 +181,7 @@ export class Game {
 
     this.endingScreen.onMenuClick(() => {
       this.endingScreen.hide()
-      this.restartGameplay()
+      this.restartGameplay(true)
       this.startScreen.show()
     })
 
@@ -196,6 +196,7 @@ export class Game {
     })
 
     this.player.onLock(() => {
+      this.timer.reset()
       this.pauseOverlay.hide()
     })
 
@@ -292,17 +293,13 @@ export class Game {
    * Full gameplay restart (Start again / explicit reset).
    * Pause/resume must not call this — loop state survives pause.
    */
-  restartGameplay(): void {
+  restartGameplay(toMenu = false): void {
     if (!this.floor || !this.session) {
       return
     }
     this.endingScreen.hide()
-    this.session.restart()
-    // Atmosphere.reset already restores PRISTINE materials + clears DEV preview.
-    this.syncArrivalFireDoorFromAccessMode()
-    this.player.resetToSpawn(this.floor.spawnFeet)
-    this.player.setLookOrientation(this.floor.spawnYawRadians)
-    this.session.notifyExternalReposition()
+    this.interactionPrompt.hide()
+    this.session.restart(toMenu)
     this.applyLightingPresentation()
   }
 
@@ -627,11 +624,7 @@ export class Game {
       return
     }
     if (mode === 'prologue') {
-      fireDoor.setAccessMode('locked')
-      fireDoor.lock()
-      if (!fireDoor.isClosed()) {
-        fireDoor.slamClosed(this.player.getCollider())
-      }
+      fireDoor.restoreDefaultState(this.player.getCollider())
     } else {
       fireDoor.setAccessMode('interactive')
       fireDoor.unlock()
@@ -643,6 +636,7 @@ export class Game {
       return
     }
     const stair = this.floor.staircases[which]
+    this.player.teleportTo(stair.corridorSafe)
     if (which === 'arrival') {
       this.floor.applyStairAccessMode('dev')
       this.syncArrivalFireDoorFromAccessMode()
@@ -651,7 +645,6 @@ export class Game {
       )
       fireDoor?.open(true)
     }
-    this.player.teleportTo(stair.corridorSafe)
     this.player.setLookOrientation(stair.entranceYaw)
     this.session?.notifyExternalReposition()
     const feet = this.player.getCollider().getFeetPosition()
@@ -688,38 +681,34 @@ export class Game {
     }
 
     this.timer.update(timestamp)
-    const deltaSeconds = this.timer.getDelta()
+    const deltaSeconds = Math.max(0, this.timer.getDelta())
     this.update(deltaSeconds)
     this.renderer.render(this.scene, this.camera)
     this.animationFrameId = requestAnimationFrame(this.tick)
   }
 
   private update(deltaSeconds: number): void {
-    const paused = this.session?.getUiState() === 'PAUSED'
-    const victory = this.session?.getUiState() === 'VICTORY'
-
-    if (!paused && !victory) {
-      this.player.update(deltaSeconds)
-    }
-
+    const playing = this.session?.getUiState() === 'PLAYING' && this.player.isLocked()
     const playerBody = this.player.getCollider()
-    const vel = this.player.getVelocity()
-    const horizontalSpeed = Math.hypot(vel.x, vel.z)
-
-    if (this.player.isLocked() && !paused && !victory) {
-      this.session?.update(deltaSeconds, playerBody, horizontalSpeed, this.player.isSprinting())
-    } else if (this.session && !paused) {
+    if (playing) {
+      this.player.update(deltaSeconds)
+      const vel = this.player.getVelocity()
+      this.session?.update(deltaSeconds, playerBody, Math.hypot(vel.x, vel.z), this.player.isSprinting())
+    } else if (this.session?.getUiState() === 'VICTORY') {
       this.session.thoughts.update(deltaSeconds)
     }
 
+    // A crossing can end the session during the current update.
+    const victory = this.session?.getUiState() === 'VICTORY'
     if (victory && !this.endingScreen.isVisible()) {
+      this.interactionPrompt.hide()
       this.endingScreen.show()
       if (this.player.isLocked()) {
         document.exitPointerLock?.()
       }
     }
 
-    if (this.player.isLocked() && this.doorInteraction && !paused && !victory) {
+    if (playing && this.doorInteraction && !victory) {
       const prompt = this.doorInteraction.update(this.camera, playerBody)
       if (prompt) {
         this.interactionPrompt.show(prompt)

@@ -54,6 +54,10 @@ export class TestLoopPlayer implements LoopPlayerHandle {
     this.setLookOrientation(options.yawRadians, options.pitchRadians)
   }
 
+  resetToSpawn(feet: Vector3): void {
+    this.world.resetPlayerToSpawn(this.body, feet, this.velocity)
+  }
+
   spawn(feet: Vector3, yaw = 0): void {
     this.world.teleportPlayer(this.body, feet, this.velocity)
     this.setLookOrientation(yaw, 0)

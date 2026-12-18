@@ -45,10 +45,15 @@ export class ThoughtController {
 
   reset(): void {
     this.delivered.clear()
-    this.queue.length = 0
-    this.clearVisual()
+    this.clearPending()
     this.highestStage = 8
     this.paused = false
+  }
+
+  /** End in-flight presentation without losing delivery history or preferences. */
+  clearPending(): void {
+    this.queue.length = 0
+    this.clearVisual()
   }
 
   pause(): void {

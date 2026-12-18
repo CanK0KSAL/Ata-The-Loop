@@ -155,6 +155,9 @@ export class EncounterDirector {
     restoreAllOpen(this.floor)
     this.actions.length = 0
     this.fired.clear()
+    this.attemptId = 0
+    this.entrySide = null
+    this.playerRef = null
     this.paused = false
   }
 

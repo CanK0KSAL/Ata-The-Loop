@@ -1,4 +1,5 @@
 import type { CollisionWorld } from '../../physics/CollisionWorld'
+import type { Vector3 } from 'three'
 import type { DoorController } from '../../world/interaction/DoorController'
 import type { UniversityFloorBuild } from '../../world/UniversityFloorBuilder'
 import type { LightingProfileId } from '../../world/lighting/LightingProfiles'
@@ -53,6 +54,11 @@ export type SessionUiState =
   | 'PAUSED'
   | 'VICTORY'
 
+interface SessionPlayer extends LoopPlayerHandle {
+  resetToSpawn(feet: Vector3): void
+  setLookOrientation(yaw: number): void
+}
+
 /**
  * Orchestrates progression, narrative, anomalies, atmosphere, encounters, audio.
  */
@@ -74,13 +80,13 @@ export class GameSession {
   private readonly floor: UniversityFloorBuild
   private readonly world: CollisionWorld
   private readonly doors: DoorController[]
-  private readonly player: LoopPlayerHandle
+  private readonly player: SessionPlayer
   private relocationId = 0
 
   constructor(
     floor: UniversityFloorBuild,
     world: CollisionWorld,
-    player: LoopPlayerHandle,
+    player: SessionPlayer,
     doors: DoorController[],
     thoughtPresenter: ThoughtPresenter,
     onLighting?: (id: LightingProfileId) => void,
@@ -139,6 +145,7 @@ export class GameSession {
       getArrivalFireDoor: () =>
         this.doors.find((d) => d.build.entityId === 'staircase.arrival.firedoor'),
       afterTransition: (e) => this.onLoopTransition(e),
+      beforeTransition: () => this.uiState !== 'VICTORY' && this.uiState !== 'PAUSED',
       returnEnabled: false,
     })
     this.syncFloorSigns(8)
@@ -149,12 +156,14 @@ export class GameSession {
   }
 
   async beginPlay(): Promise<void> {
+    if (this.uiState === 'VICTORY') return
     this.uiState = 'PLAYING'
-    await this.audio.startFromUserGesture()
     this.narrative.onPrologueStart()
+    await this.audio.startFromUserGesture()
   }
 
   pause(): void {
+    if (this.uiState !== 'PLAYING') return
     this.uiState = 'PAUSED'
     this.thoughts.pause()
     this.encounters.pause()
@@ -162,27 +171,32 @@ export class GameSession {
   }
 
   resume(): void {
+    if (this.uiState !== 'PAUSED') return
     this.uiState = 'PLAYING'
     this.thoughts.resume()
     this.encounters.resume()
     void this.audio.resume()
   }
 
-  restart(): void {
-    this.anomalies.reset()
+  restart(toMenu = false): void {
+    this.pendingTeachingHint = false
     this.encounters.reset()
+    this.anomalies.reset()
+    this.anomalies.getContext().entrySide = null
     this.progression.reset()
     this.narrative.reset()
     this.atmosphere.reset()
     this.thoughts.reset()
     this.audio.reset()
-    this.footsteps.reset()
-    this.doorAudio.reset()
     this.loop.resetToPrologue()
+    this.player.resetToSpawn(this.floor.spawnFeet)
+    this.player.setLookOrientation(this.floor.spawnYawRadians)
+    this.notifyExternalReposition()
+    this.restoreInteractiveBaseline(true)
     this.syncFloorSigns(8)
-    this.uiState = 'PLAYING'
+    this.uiState = toMenu ? 'START_SCREEN' : 'PLAYING'
     this.narrative.applyNoticeboards()
-    this.narrative.onPrologueStart()
+    if (!toMenu) this.narrative.onPrologueStart()
   }
 
   /** Apply production environmental baseline from current narrative + progression. */
@@ -211,10 +225,7 @@ export class GameSession {
     // Physics can recover the player during movement, before loop detection.
     if (player.relocationId !== this.relocationId) this.notifyExternalReposition()
     this.loop.update(deltaSeconds)
-    const progSnap = this.progression.getSnapshot()
-    this.encounters.setAttemptId(progSnap.attemptId)
-    this.encounters.setEntrySide(progSnap.entrySide)
-    this.anomalies.getContext().entrySide = progSnap.entrySide
+    if (this.getUiState() !== 'PLAYING') return
     this.encounters.update(deltaSeconds, player)
     this.thoughts.update(deltaSeconds)
     this.footsteps.update(player, horizontalSpeed, sprinting)
@@ -231,6 +242,15 @@ export class GameSession {
     const body = this.player.getCollider()
     this.relocationId = body.relocationId
     this.footsteps.rebase(body)
+  }
+
+  private restoreInteractiveBaseline(restart = false): void {
+    for (const door of this.doors) {
+      // The loop owns the arrival route until a full prologue reset.
+      if (!restart && door.build.entityId === 'staircase.arrival.firedoor') continue
+      door.restoreDefaultState(this.player.getCollider())
+    }
+    this.doorAudio.reset()
   }
 
   getDebugSnapshot(): Record<string, unknown> {
@@ -346,6 +366,10 @@ export class GameSession {
     id: string | null
     rejectedReason?: string
   } {
+    if (this.uiState === 'VICTORY') {
+      return { present: false, id: null, rejectedReason: 'session ended' }
+    }
+    this.pendingTeachingHint = false
     this.encounters.cancelAttempt()
     const entrySide = this.progression.getSnapshot().entrySide
     this.encounters.setEntrySide(entrySide)
@@ -376,12 +400,15 @@ export class GameSession {
       return
     }
 
-    // Observation boundary transaction:
-    // 1) restore attempt anomaly  2) cancel encounters  3) progression already scored
-    // 4) narrative / persistent decay  5) environmental baseline  6) noticeboards
-    // 7) new anomaly  8) spatial transition already completed by LoopController
-    this.anomalies.restoreActive()
+    // Only a committed relocation reaches this boundary. Restore local snapshots
+    // before dropping any manual changes made during the previous observation.
+    this.pendingTeachingHint = false
     this.encounters.cancelAttempt()
+    this.anomalies.restoreActive()
+    this.restoreInteractiveBaseline()
+    const entrySide = this.progression.getSnapshot().entrySide
+    this.encounters.setEntrySide(entrySide)
+    this.anomalies.getContext().entrySide = entrySide
 
     if (scored.result === 'unscored') {
       this.syncFloorSigns(8)
@@ -406,7 +433,9 @@ export class GameSession {
     this.narrative.applyNoticeboards()
 
     if (scored.victory) {
-      this.syncFloorSigns(0)
+      this.encounters.reset()
+      this.audio.reset()
+      this.thoughts.clearPending()
       this.narrative.onFinalSequence()
       this.progression.markVictory()
       this.uiState = 'VICTORY'
@@ -417,10 +446,6 @@ export class GameSession {
   }
 
   private beginNextAttempt(): void {
-    // The loop callback runs before update() publishes the new arrival side.
-    const entrySide = this.progression.getSnapshot().entrySide
-    this.encounters.setEntrySide(entrySide)
-    this.anomalies.getContext().entrySide = entrySide
     const { present, id, teaching } = this.anomalies.beginAttempt()
     this.progression.beginAttempt(present, id)
     this.encounters.setAttemptId(this.progression.getSnapshot().attemptId)

@@ -58,6 +58,8 @@ The three north-wall cupboards use real openings through the wall and dado, with
 
 Manual and directed doors retain a solid leaf throughout the swing. Diagonal poses use an oriented collision box. See [door sweep safety](COLLISION.md#directed-doors).
 
+After a successful loop, `GameSession` cancels the old encounter, restores its temporary state and restores the authored classroom and cupboard defaults before selecting another anomaly. The loop separately owns the stair access. Narrative progress and deterioration persist. Full restart returns to the prologue spawn, resets both stair access and ordinary doors, and clears deterioration. A blocked restore waits at the current solid pose until the swing clears. A door awaiting restoration cannot be captured by a new encounter.
+
 ### ATA-206 doorway fix (1.5.2)
 
 Root cause: `corridor.wall.ew.south.west` was a continuous slab from the west end to the NS junction, sealing the ATA-206 opening. The wall is now segmented with a real door gap + header.

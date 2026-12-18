@@ -51,7 +51,8 @@ describe('LoopController', () => {
   })
 
   it('rejects invalid destination without advancing counters', () => {
-    const { floor, world, player, loop } = setup()
+    const { floor, world, player, loop, doors } = setup()
+    const beforeDoors = doors.map((door) => door.snapshot())
     const frames = loop.getFrames()
     const blocker = createInvisibleBoxMesh(2, 2.5, 2, 0, 1.2, 0)
     // Place blocker at destination origin.
@@ -75,6 +76,8 @@ describe('LoopController', () => {
     const before = loop.getState()
     const event = loop.tryForwardTransition()
     expect(event).toBeNull()
+    expect(floor.config.stairAccessMode).toBe('prologue')
+    expect(doors.map((door) => door.snapshot())).toEqual(beforeDoors)
     expect(loop.getState().intentionalTransitionCount).toBe(
       before.intentionalTransitionCount,
     )

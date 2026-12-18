@@ -271,8 +271,6 @@ export class LoopController {
     const yaw = this.player.getLookYaw()
     const pitch = this.player.getLookPitch()
 
-    this.prepareArrivalRoute()
-
     const mapped = mapPoseAcrossFrames(
       source,
       destination,
@@ -283,7 +281,12 @@ export class LoopController {
     )
 
     const destFeet = new Vector3(mapped.feet.x, mapped.feet.y, mapped.feet.z)
-    if (!this.world.isPositionSafe(body, destFeet)) {
+    // Validate A against the actual open leaf, but publish access only on success.
+    const fireDoor = this.getArrivalFireDoor()
+    const safe = direction === 'forward' && fireDoor
+      ? fireDoor.isSafeWithDoorOpen(body, destFeet)
+      : this.world.isPositionSafe(body, destFeet)
+    if (!safe) {
       this.state.lastRejectedReason = 'destination-unsafe'
       // eslint-disable-next-line no-console
       console.warn(`[LOOP] Rejected ${direction}: destination unsafe`)
@@ -304,6 +307,9 @@ export class LoopController {
     const previousState = { ...this.state }
     const previousStage = this.state.stage
 
+    // Settling at A needs the validated leaf pose. On the reverse crossing
+    // release A only after the player has left its sweep.
+    if (direction === 'forward') this.prepareArrivalRoute()
     this.player.relocateForLoop(destFeet, {
       yawRadians: mapped.yawRadians,
       pitchRadians: mapped.pitchRadians,
@@ -314,6 +320,7 @@ export class LoopController {
       ),
     })
 
+    if (direction === 'return') this.prepareArrivalRoute()
     this.state.stage = 'LOOP_ACTIVE'
     this.state.prologueComplete = true
     if (direction === 'forward') {
@@ -383,9 +390,7 @@ export class LoopController {
     }
     door.setAccessMode('interactive')
     door.unlock()
-    if (door.isClosed()) {
-      door.open(true)
-    }
+    door.open(true)
   }
 
   private along(frame: TransitionFrame, feet: Vector3): number {
