@@ -11,7 +11,7 @@ This is foundation geometry for future loop / anomaly / encounter systems — **
 | Start computer classroom (ATA-204) | Embedded, vestibule removed |
 | Spacious L-shaped corridor (~3.4 m wide, ~30 m walk) | Yes (1.5.1 redesign) |
 | Second accessible classroom (ATA-206) | Yes |
-| Locked inaccessible side rooms | Yes (stubs + locked doors) |
+| Locked archive cupboards | 208, 210 and 212 have finished recesses and solid shelving |
 | Straight enclosed staircases at opposite ends | Yes (Phase 1.6.3) — see `docs/STAIRCASES.md` |
 | EW east terminal wall (void seal) | Yes (`corridor.wall.ew.east`) |
 | Prologue / loop / dev stair access modes | Yes (fire door on arrival) |
@@ -52,13 +52,17 @@ Blown-out near-white walls were caused by a combination of:
 - Secondary corridor fixtures can shut off in **NIGHTMARE**
 - Stair fixtures on `light.stair` / `light.stair.secondary`
 
-## Door collision (Phase 1.5.2)
+The three north-wall cupboards use real openings through the wall and dado, with headers, floors, ceilings, side walls and backs. The full-width lower cabinets prevent entry behind the shelving. Their doors normally stay locked. They're All Open can move the leaves without changing stair access.
+
+## Door collision
 
 Leaf AABBs are registered when **nearly closed** or **nearly fully open**.
 
 At ±90° the rotated leaf AABB stays thin (axis swap), so the open panel is solid without sealing the doorway. Mid-swing the leaf collider is removed to avoid a fat diagonal AABB choking the opening — that mid-swing gap is the remaining documented limitation.
 
 Closing refuses / aborts if the player overlaps the closed doorway or current leaf volume.
+
+They're All Open uses continuous leaf collision during directed motion. See [door sweep safety](COLLISION.md#directed-doors) for the exception to the normal mid-swing behavior.
 
 ### ATA-206 doorway fix (1.5.2)
 

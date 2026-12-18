@@ -31,6 +31,7 @@ import {
   updateBehindYouEncounter,
 } from '../anomalies/behindYou'
 import type { AnomalyContext } from '../anomalies/AnomalyDefinition'
+import { getAllOpen, restoreAllOpen } from '../anomalies/theyreAllOpen'
 import type { StairSide } from '../loop/LoopConfig'
 
 interface ScheduledAction {
@@ -147,9 +148,11 @@ export class EncounterDirector {
     cancelTheWatcherEncounter(this.floor)
     cancelYouHeardItEncounter(this.floor)
     cancelBehindYouEncounter(this.floor)
+    restoreAllOpen(this.floor)
   }
 
   reset(): void {
+    restoreAllOpen(this.floor)
     this.actions.length = 0
     this.fired.clear()
     this.paused = false
@@ -269,6 +272,12 @@ export class EncounterDirector {
       }
     }
 
+    const openDoors = getAllOpen(this.floor)
+    if (openDoors) {
+      const ctx = this.anomalyContext(player)
+      if (ctx) openDoors.update(ctx, deltaSeconds)
+    }
+
     const next: ScheduledAction[] = []
     for (const action of this.actions) {
       if (action.attemptId !== this.attemptId) {
@@ -306,6 +315,7 @@ export class EncounterDirector {
       theWatcher: watcher,
       youHeardIt: youHeard,
       behindYou: behind,
+      theyreAllOpen: getAllOpen(this.floor)?.diagnostics() ?? null,
       playerPresent: this.playerRef !== null,
     }
   }

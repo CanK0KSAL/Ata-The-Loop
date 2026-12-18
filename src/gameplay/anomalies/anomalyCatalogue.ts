@@ -1,4 +1,5 @@
 import type { AnomalyDefinition } from './AnomalyDefinition'
+import { ALL_OPEN_ID, applyAllOpen, canApplyAllOpen, restoreAllOpen } from './theyreAllOpen'
 import {
   applyTheAudience,
   canApplyTheAudience,
@@ -159,6 +160,16 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
     restore(ctx) {
       restoreBehindYou(ctx)
     },
+  },
+  {
+    id: ALL_OPEN_ID,
+    category: 'scripted',
+    difficulty: 'medium',
+    requiresAudio: false,
+    canApply: canApplyAllOpen,
+    isEligible: (ctx) => ctx.floor.materials.getDecay() >= 0.35,
+    apply: applyAllOpen,
+    restore: (ctx) => restoreAllOpen(ctx.floor),
   },
   {
     id: 'time_is_wrong',

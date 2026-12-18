@@ -1,6 +1,7 @@
 import { Box3, Vector3 } from 'three'
 import type { CollisionWorld } from '../../physics/CollisionWorld'
 import type { PlayerCollider } from '../../physics/PlayerCollider'
+import type { Aabb } from '../../physics/collisionMath'
 import type { DoorBuild, DoorHingeSide } from '../architecture/DoorFactory'
 
 export type DoorMotionState = 'closed' | 'open' | 'opening' | 'closing'
@@ -24,6 +25,12 @@ export interface DoorDefaultState {
   angle: number
   locked: boolean
   access: DoorAccessMode
+}
+
+export interface DoorSnapshot extends DoorDefaultState {
+  target: number
+  state: DoorMotionState
+  registered: boolean
 }
 
 /**
@@ -54,6 +61,10 @@ export class DoorController {
   private currentAngle = 0
   private state: DoorMotionState = 'closed'
   private leafColliderRegistered = false
+  private readonly leafBox: Aabb
+  private precise = false
+  private directed = false
+  private deferredRestore: DoorSnapshot | null = null
 
   private readonly scratchBox = new Box3()
   private readonly scratchVec = new Vector3()
@@ -64,6 +75,13 @@ export class DoorController {
     options: DoorControllerOptions = {},
   ) {
     this.build = build
+    const geometry = build.doorCollider.geometry
+    geometry.computeBoundingBox()
+    const { min, max } = geometry.boundingBox!
+    this.leafBox = {
+      minX: min.x, minY: min.y, minZ: min.z,
+      maxX: max.x, maxY: max.y, maxZ: max.z,
+    }
     this.world = world
     this.openAngle = options.openAngle ?? defaultOpenAngle(build.hingeSide)
     this.openSpeed = options.openSpeed ?? 2.6
@@ -89,6 +107,88 @@ export class DoorController {
 
   getAngle(): number {
     return this.currentAngle
+  }
+
+  getOpenAngle(): number {
+    return this.openAngle
+  }
+
+  isDirected(): boolean {
+    return this.directed
+  }
+
+  hasPendingRestore(): boolean {
+    return this.deferredRestore !== null
+  }
+
+  snapshot(): DoorSnapshot {
+    return {
+      angle: this.currentAngle, target: this.targetAngle, state: this.state,
+      locked: this.locked, access: this.access, registered: this.leafColliderRegistered,
+    }
+  }
+
+  /** Sweep the actual hinged rectangle, including intermediate poses on long
+   * frames. Inflate by the maximum travel to the nearest angular sample. */
+  sweepClear(player: PlayerCollider, to: number): boolean {
+    const { group, hinge, doorCollider } = this.build
+    const p = group.worldToLocal(player.getFeetPosition(this.scratchVec)).sub(hinge.position)
+    const b = this.leafBox
+    const center = doorCollider.position
+    if (p.y >= center.y + b.maxY || p.y + player.height <= center.y + b.minY) return true
+    const arc = to - this.currentAngle
+    const reach = Math.hypot(Math.abs(center.x) + b.maxX, b.maxZ)
+    if (Math.hypot(p.x, p.z) > reach + player.radius + 0.02) return true
+    const samples = Math.max(1, Math.ceil(Math.abs(arc) * reach / 0.018))
+    const padding = player.radius + Math.abs(arc) * reach / (2 * samples)
+    for (let i = 0; i <= samples; i++) {
+      const a = this.currentAngle + arc * i / samples
+      const c = Math.cos(a), s = Math.sin(a)
+      const x = c * p.x - s * p.z - center.x
+      const z = s * p.x + c * p.z - center.z
+      const dx = Math.max(b.minX - x, 0, x - b.maxX)
+      const dz = Math.max(b.minZ - z, 0, z - b.maxZ)
+      if (dx * dx + dz * dz < padding * padding) return false
+    }
+    return true
+  }
+
+  /** Encounter owns the clock. E on a classroom immediately returns control to the player. */
+  directPose(angle: number, moving = false): void {
+    this.directed = true
+    this.precise = true
+    this.currentAngle = angle
+    this.targetAngle = moving ? 0 : angle
+    this.state = moving ? 'closing' : angle === 0 ? 'closed' : 'open'
+    this.syncPrecisePose()
+  }
+
+  private syncPrecisePose(): void {
+    this.build.hinge.rotation.y = this.currentAngle
+    this.build.group.updateMatrixWorld(true)
+    if (!this.leafColliderRegistered) this.syncLeafCollider(true)
+    this.world.setOrientedBox(this.colliderId, this.leafBox)
+  }
+
+  restoreSnapshot(saved: DoorSnapshot, player?: PlayerCollider): void {
+    this.directed = false
+    this.access = saved.access
+    this.locked = saved.locked
+    if (player && !this.sweepClear(player, saved.angle)) {
+      // DEV removal at the threshold: leave the current solid leaf in place
+      // until the player steps clear. Never displace the capsule.
+      this.deferredRestore = saved
+      this.state = this.currentAngle === 0 ? 'closed' : 'open'
+      return
+    }
+    this.deferredRestore = null
+    this.precise = false
+    this.currentAngle = saved.angle
+    this.targetAngle = saved.target
+    this.state = saved.state
+    this.build.hinge.rotation.y = saved.angle
+    this.syncLeafCollider(saved.registered)
+    if (saved.registered) this.world.setOrientedBox(this.colliderId)
   }
 
   getAccessMode(): DoorAccessMode {
@@ -117,6 +217,9 @@ export class DoorController {
 
   /** Prompt text while focused, or null if this door should not prompt. */
   getInteractionPrompt(): string | null {
+    if (this.precise && this.canPlayerOperate() && Math.abs(this.currentAngle) < 1.15) {
+      return 'Press E to open'
+    }
     if (this.access === 'scripted' && this.locked) {
       return 'It will not budge'
     }
@@ -180,6 +283,17 @@ export class DoorController {
     if (!this.canPlayerOperate()) {
       return false
     }
+    if (this.precise) {
+      this.directed = false
+      this.deferredRestore = null
+      if (Math.abs(this.currentAngle) < 1.15 || this.state === 'closing') {
+        this.open()
+      } else {
+        this.state = 'closing'
+        this.targetAngle = 0
+      }
+      return true
+    }
     if (this.state === 'open' || this.state === 'opening') {
       return this.close(player)
     }
@@ -227,7 +341,28 @@ export class DoorController {
   }
 
   update(deltaSeconds: number, player: PlayerCollider): void {
+    if (this.directed) return
+    if (this.deferredRestore) {
+      this.restoreSnapshot(this.deferredRestore, player)
+      return
+    }
     if (this.state !== 'opening' && this.state !== 'closing') {
+      return
+    }
+
+    if (this.precise) {
+      const delta = this.targetAngle - this.currentAngle
+      const step = Math.min(Math.abs(delta), this.openSpeed * Math.max(0, deltaSeconds))
+      const next = this.currentAngle + Math.sign(delta) * step
+      if (!this.sweepClear(player, next)) {
+        this.state = this.currentAngle === 0 ? 'closed' : 'open'
+        return
+      }
+      this.currentAngle = next
+      if (step === Math.abs(delta)) {
+        this.state = this.targetAngle === 0 ? 'closed' : 'open'
+      }
+      this.syncPrecisePose()
       return
     }
 

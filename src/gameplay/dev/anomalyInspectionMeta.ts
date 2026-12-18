@@ -78,6 +78,13 @@ const META: Record<string, AnomalyInspectionMeta> = {
     clue: 'Both classrooms contain accusatory writing',
     diagnostics: 'YOU HEARD IT. / YOU KNEW.',
   },
+  theyre_all_open: {
+    id: 'theyre_all_open',
+    displayName: "They're All Open",
+    target: 'ATA-204, ATA-206 and archive cupboards 208, 210, 212',
+    clue: 'Normally locked archive doors stand open.',
+    diagnostics: 'Door movement and surviving evidence',
+  },
   behind_you: {
     id: 'behind_you',
     displayName: 'Behind You',

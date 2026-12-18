@@ -59,7 +59,13 @@ collisionWorld.updateCollider('collision:classroom.chair.01')
 collisionWorld.removeCollider('collision:classroom.door.main')
 ```
 
-Classroom doors use `DoorController`, which registers the leaf only near the closed pose and removes it while open. Prefer that API over keeping a permanently registered rotating leaf AABB.
+Normal classroom doors use `DoorController`, which keeps the leaf solid near closed and fully open poses and removes its collider during the diagonal part of the swing.
+
+### Directed doors
+
+They're All Open keeps each leaf registered. `CollisionWorld.setOrientedBox` uses the world AABB for the initial overlap check, then tests the upright capsule in the rotated leaf's local coordinates and rotates the contact normal back into world space.
+
+`DoorController.sweepClear` checks the remaining hinge arc and pads each sample for the travel between samples. If the player enters the arc, movement pauses. After two failed retries the encounter abandons that beat. If restoration would cross the player, the controller retains the solid leaf and restores the saved pose and collider registration once the arc clears. No player repositioning is required.
 
 Phase 1.5 floor assembly avoids stacking duplicate wall colliders where classroom and corridor meet (corridor north wall only outside the classroom footprint; second classroom omits its door-wall slabs when embedded).
 

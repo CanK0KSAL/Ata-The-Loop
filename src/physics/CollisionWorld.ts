@@ -72,6 +72,8 @@ interface ColliderEntry {
   id: string
   object: Object3D
   aabb: Aabb
+  /** Optional rigid, yaw-only box in mesh-local coordinates. */
+  localBox?: Aabb
 }
 
 /**
@@ -152,6 +154,20 @@ export class CollisionWorld {
       throw new Error(`Unknown collider id: ${id}`)
     }
     this.dirty = true
+  }
+
+  /** Keep the same collider handle and broad bounds while a door is diagonal. */
+  setOrientedBox(id: string, localBox?: Aabb): void {
+    const entry = this.colliders.get(id)
+    if (!entry) throw new Error(`Unknown collider id: ${id}`)
+    entry.localBox = localBox
+    entry.object.updateWorldMatrix(true, false)
+    this.worldBox.setFromObject(entry.object)
+    const { min, max } = this.worldBox
+    entry.aabb = {
+      minX: min.x, minY: min.y, minZ: min.z,
+      maxX: max.x, maxY: max.y, maxZ: max.z,
+    }
   }
 
   clear(): void {
@@ -809,11 +825,30 @@ export class CollisionWorld {
     }
 
     for (const entry of this.colliders.values()) {
-      const hit = collideCapsuleAabb(
+      let hit = collideCapsuleAabb(
         endpoints,
         entry.aabb,
         this.options.contactEpsilon,
       )
+      if (hit && entry.localBox) {
+        // Transform the upright capsule into leaf space and rotate the contact
+        // normal back. A diagonal AABB alone would fill the open doorway.
+        const m = entry.object.matrixWorld.elements
+        const dx = endpoints.startX - m[12]
+        const dz = endpoints.startZ - m[14]
+        const x = m[0] * dx + m[2] * dz
+        const z = m[8] * dx + m[10] * dz
+        hit = collideCapsuleAabb({
+          startX: x, endX: x, startZ: z, endZ: z,
+          startY: endpoints.startY - m[13], endY: endpoints.endY - m[13],
+          radius: endpoints.radius,
+        }, entry.localBox, this.options.contactEpsilon)
+        if (hit) {
+          const { normalX, normalZ } = hit
+          hit.normalX = m[0] * normalX + m[8] * normalZ
+          hit.normalZ = m[2] * normalX + m[10] * normalZ
+        }
+      }
       if (!hit) {
         continue
       }

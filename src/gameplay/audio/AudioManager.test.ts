@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   AudioManager,
   SilentAudioBackend,
@@ -99,6 +99,8 @@ describe('DoorAudioBinding', () => {
     const door = {
       build: { entityId: 'test.door' },
       getState: () => state,
+      isDirected: () => false,
+      hasPendingRestore: () => false,
     } as unknown as DoorController
     const audio = new AudioManager(new SilentAudioBackend())
     const binding = new DoorAudioBinding([door], audio)
@@ -108,5 +110,29 @@ describe('DoorAudioBinding', () => {
     binding.update()
     state = 'closing'
     binding.update()
+  })
+
+  it.each(['directed', 'pending restore'])('tracks %s transitions silently and resumes manual cues', (mode) => {
+    let suppressed = true
+    let state: DoorMotionState = 'closed'
+    const door = {
+      build: { entityId: 'test.door' },
+      getState: () => state,
+      isDirected: () => suppressed && mode === 'directed',
+      hasPendingRestore: () => suppressed && mode === 'pending restore',
+    } as unknown as DoorController
+    const audio = new AudioManager(new SilentAudioBackend())
+    // Spy before the silent asset fallback so duplicate requests are observable.
+    const play = vi.spyOn(audio, 'play')
+    const binding = new DoorAudioBinding([door], audio)
+    for (state of ['opening', 'open', 'closing', 'closed', 'opening', 'open'] as const) {
+      binding.update()
+    }
+    suppressed = false
+    expect(play).not.toHaveBeenCalled()
+    state = 'closing'
+    binding.update()
+    binding.update()
+    expect(play).toHaveBeenCalledExactlyOnceWith('door.close', 'SFX')
   })
 })

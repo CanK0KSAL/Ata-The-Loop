@@ -27,6 +27,9 @@ export class DoorAudioBinding {
         continue
       }
       this.lastState.set(id, state)
+      // Directed motion has its own positional cues. Still track its state so
+      // the next manual interaction starts from the right pose.
+      if (door.isDirected() || door.hasPendingRestore()) continue
       if (state === 'opening' && prev === 'closed') {
         this.audio.play('door.open', 'SFX')
       } else if (state === 'closing' && (prev === 'open' || prev === 'opening')) {

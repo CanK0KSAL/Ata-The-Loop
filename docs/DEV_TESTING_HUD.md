@@ -56,6 +56,7 @@ __ATA_DEV__.anomaly.apply('the_missing_room', { target: 'classroom.second' })
 __ATA_DEV__.anomaly.apply('the_watcher')    // lone corridor chair (observation-reactive)
 __ATA_DEV__.anomaly.apply('you_heard_it')   // ATA-204 / ATA-206 accusatory whiteboard writing
 __ATA_DEV__.anomaly.apply('behind_you')     // walk down the hall, stop and look back
+__ATA_DEV__.anomaly.apply('theyre_all_open') // start clear of all five door swings
 __ATA_DEV__.anomaly.apply(null)             // normal baseline, no score
 __ATA_DEV__.forceAnomaly('time_is_wrong')   // queue next beginAttempt
 __ATA_DEV__.forceNormal()                   // queue next beginAttempt normal
@@ -118,6 +119,24 @@ CORRECT ROUTE: RETURN — STAIRWELL <entry side>
 ```
 
 When `behind_you` is active, F8 shows the lighting phase, entry side, route distance, footfall count, gaze state and fixture overrides. Walk 8–10 m from either stair, stop, turn back and hold for a second. The footfall count should increase once and stay fixed until you turn away and advance.
+
+### They're All Open
+
+Start an observation in the corridor, away from the doorways. Run the first two commands together. Repeat with Floor 1 after clearing the anomaly.
+
+```js
+__ATA_DEV__.environment.previewFloor(4)
+__ATA_DEV__.anomaly.apply('theyre_all_open')
+```
+
+Walk past an open doorway and look along the hall. Watch a second door drift and hesitate. Check ATA-206 last. F8 shows the arrival stair, correct route, participating IDs, beat, movement phase, door counts, pending target, obstruction and surviving evidence. One locked cupboard should remain ajar. Return immediately on a separate attempt to check scoring from either stair.
+
+Clear the anomaly while standing in an open classroom threshold. The leaf should wait until the player steps clear. Restore the environment when finished.
+
+```js
+__ATA_DEV__.anomaly.apply(null)
+__ATA_DEV__.environment.restore()
+```
 
 ## Environment previews (no progression change)
 

@@ -9,6 +9,7 @@ import { ThoughtController } from '../narrative/ThoughtController'
 import { NarrativeDirector } from '../narrative/NarrativeDirector'
 import { AtmosphereDirector } from '../atmosphere/AtmosphereDirector'
 import { AnomalyDirector } from '../anomalies/AnomalyDirector'
+import { getAllOpen } from '../anomalies/theyreAllOpen'
 import {
   consumeStillWorkingTeachingHint,
   formatStillWorkingDiagnostics,
@@ -298,6 +299,8 @@ export class GameSession {
         this.anomalies.getContext().player,
       )
     }
+    const openDoors = getAllOpen(this.floor)
+    if (openDoors) snap.anomalyDiagnostics = openDoors.diagnostics()
     return snap
   }
 

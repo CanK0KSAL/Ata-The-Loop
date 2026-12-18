@@ -187,6 +187,13 @@ Work proceeds one milestone at a time. Do not implement later-phase features ear
 - Eligible ~Floors 5–1 via persistent decay (≥0.34)
 - DEV: `__ATA_DEV__.anomaly.apply('behind_you')`
 
+#### 2.3.7 They're All Open (implemented, pending manual acceptance)
+
+- Five hinged doors, including three furnished archive cupboards, participate from either stair.
+- Seeded closures respond to movement and observation. One open cupboard preserves evidence.
+- Directed leaves retain collision throughout the swing and defer unsafe restoration.
+- [Manual evaluation and F8 diagnostics](DEV_TESTING_HUD.md#theyre-all-open)
+
 ### 2.4 Lighting and shadows
 
 ### 2.5 Architecture and furniture art

@@ -33,6 +33,7 @@ Ordinary darkness, story documents, aged walls, and permanent deterioration are 
 | `the_watcher` | Corridor chair `anomaly.the_watcher.chair` | Empty corridor (no lone chair) | Chair appears; rotates / optionally approaches while unobserved | Phase 2.3.4; scripted/observation-reactive; eligible ~decay ≥0.34; evidence persists |
 | `you_heard_it` | ATA-204 + ATA-206 whiteboards | Clean boards | Accusatory handwriting overlays; both doors open | Phase 2.3.5; visual; eligible ~decay ≥0.34; one coordinated anomaly |
 | `behind_you` | Corridor lights and floor | Normal corridor pools | Light fails behind you and wet tracks follow | Scripted, eligible at decay ≥0.34 |
+| `theyre_all_open` | ATA-204, ATA-206, cupboards 208, 210 and 212 | Interactive classrooms and locked cupboards | Five open doors, selective closures and a cupboard left ajar | Scripted, eligible at decay ≥0.35 |
 | `time_is_wrong` | corridor clock | Baseline 23:47 | 03:17 | Easy visual; no audio |
 | `impossible_change` | `floor.sign.main` | Visible plaque | Sign hidden | Easy; approach-dependent |
 | `occupied_room` | ATA-206 whiteboard | Default yaw | Rotated +0.4 rad | Subtle; room entry helps |
@@ -114,11 +115,17 @@ Optional `canApply` / `isEligible` on catalogue entries:
 - `setBehindYouAudioHooks` accepts `onFootfall(worldPosition)` alongside the existing fixture cues. Footsteps can continue after the electrical sequence ends.
 - **Eligibility:** decay ≥ 0.34; `canApply` requires enough baseline-lit non-protected fixtures.
 
-## Remaining Phase 2.3 candidates (not implemented yet)
+### They're All Open (2.3.7)
 
-- Multi-door open state (`they_are_all_open`)
+All five leaves must be available and clear to open. The encounter captures their poses, animation targets, access, locks and collider registration before applying the seeded angles. A failed application rolls back without activating anomaly scoring. An active attempt scores RETURN relative to the arrival stair, even before any door moves.
 
-Weak catalogue entries will be rebalanced as stronger replacements land after Phase 2.3.7.
+1. **PASS** waits for travel beyond the first selected doorway and a short delay before the leaf accelerates shut.
+2. **WATCH** looks for a different visible, unobstructed leaf. It drifts inward, holds, then closes. If the player passes ATA-206 without seeing a suitable leaf, the encounter can skip this beat.
+3. **LAST** reserves ATA-206 for a slight movement and a longer pause before closure. One normally locked archive cupboard stays open through completion.
+
+The attempt salt varies the angles, first door, delays and motion durations. Manual classroom interaction takes priority. A blocked motion receives two delayed retries before the encounter retires that beat. Removing the anomaly cancels its clock and restores each saved door state when the swing is clear.
+
+The optional `getAllOpen(floor).onCue` hook receives a cue, door ID and world position. Cues are `door_drift`, `door_hesitation`, `door_slam`, `door_impact` and `final_door_closure`. The ordinary door audio binding tracks directed and pending-restoration states silently. This milestone adds no playback or dialogue.
 
 ## API
 

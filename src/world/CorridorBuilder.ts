@@ -133,49 +133,32 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   // North wall only outside classroom footprint (avoid double colliders).
   const classroomHalfW = 4
   const northZ = ewNorthZ - t / 2
-  buildWallSegments(
-    [
-      {
-        x: (ewMinX - classroomHalfW) / 2,
-        y: h / 2,
-        z: northZ,
-        width: Math.max(-classroomHalfW - ewMinX, 0.2),
-        height: h,
-        depth: t,
-        name: 'corridor.wall.ew.north.west',
-      },
-      {
-        x: (classroomHalfW + ewMaxX) / 2,
-        y: h / 2,
-        z: northZ,
-        width: Math.max(ewMaxX - classroomHalfW, 0.2),
-        height: h,
-        depth: t,
-        name: 'corridor.wall.ew.north.east',
-      },
-    ],
-    materials.wallPaint,
-    group,
-    collisionMeshes,
-  )
-  addDadoBand(
-    group,
-    materials,
-    (ewMinX - classroomHalfW) / 2,
-    northZ + 0.01,
-    Math.max(-classroomHalfW - ewMinX, 0.2),
-    t * 0.6,
-    'corridor.dado.ew.north.west',
-  )
-  addDadoBand(
-    group,
-    materials,
-    (classroomHalfW + ewMaxX) / 2,
-    northZ + 0.01,
-    Math.max(ewMaxX - classroomHalfW, 0.2),
-    t * 0.6,
-    'corridor.dado.ew.north.east',
-  )
+  const lockedSpecs = [
+    { x: -9.2, label: '208', id: 'room.locked.01' },
+    { x: -6.4, label: '210', id: 'room.locked.02' },
+    { x: 7.2, label: '212', id: 'room.locked.03' },
+  ]
+  // Split both layers of the wall. A continuous dado would seal the lower
+  // half of an otherwise open cupboard.
+  for (const [start, end] of [[ewMinX, -classroomHalfW], [classroomHalfW, ewMaxX]]) {
+    let left = start
+    const span = (right: number) => {
+      const x = (left + right) / 2
+      const width = right - left
+      const id = `corridor.wall.ew.north.${left}`
+      buildWallSegments([{ x, y: h / 2, z: northZ, width, height: h, depth: t, name: id }],
+        materials.wallPaint, group, collisionMeshes)
+      addDadoBand(group, materials, x, northZ + 0.01, width, t * 0.6, id + '.dado')
+    }
+    for (const spec of lockedSpecs) {
+      if (spec.x <= start || spec.x >= end) continue
+      span(spec.x - doorW / 2)
+      left = spec.x + doorW / 2
+      addBox(group, materials.wallPaint, doorW, h - doorH, t, spec.x,
+        (h + doorH) / 2, northZ, spec.id + '.header', collisionMeshes, entities)
+    }
+    span(end)
+  }
 
   // South wall of EW hallway with a real opening for ATA-206.
   // BUG FIX (1.5.2): previous continuous slab ewMinX→nsWestX sealed the doorway.
@@ -380,12 +363,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   }
 
   // --- Locked rooms (north wall, classroom section + waiting) ---
-  const lockedSpecs: Array<{ x: number; label: string; id: string }> = [
-    { x: -9.2, label: '208', id: 'room.locked.01' },
-    { x: -6.4, label: '210', id: 'room.locked.02' },
-    { x: 7.2, label: '212', id: 'room.locked.03' },
-  ]
-  lockedSpecs.forEach((spec) => {
+  lockedSpecs.forEach((spec, index) => {
     const doorId = `${spec.id}.door`
     const door = createClassroomDoor(doorW, doorH, materials, {
       entityId: doorId,
@@ -399,15 +377,42 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     doors.push(door)
     lockedDoorIds.push(doorId)
 
-    const stub = new Mesh(
-      new BoxGeometry(doorW + 0.5, h, 0.55),
-      materials.wallPaint,
-    )
-    stub.position.set(spec.x, h / 2, ewNorthZ - t - 0.4)
-    stub.name = `${spec.id}.stub`
-    group.add(stub)
-    collisionMeshes.push(stub)
-    entities.register(`${spec.id}.stub`, stub)
+    // Reach-in records cupboards. The full-width steel base stops the player
+    // at the shelving, with no walkable pocket behind a locked leaf.
+    const solid = (name: string, mat: Material, w: number, height: number,
+      depth: number, dx: number, y: number, inset: number) =>
+      addBox(group, mat, w, height, depth, spec.x + dx, y, ewNorthZ - inset,
+        spec.id + '.' + name, collisionMeshes, entities)
+    const depth = 0.88
+    solid('floor', materials.floor, doorW, t, depth, 0, -t / 2, depth / 2)
+    solid('ceiling', materials.ceiling, doorW, t, depth, 0, h + t / 2, depth / 2)
+    solid('rear', materials.wallPaint, doorW + 2 * t, h, t, 0, h / 2, depth + t / 2)
+    for (const side of [-1, 1]) {
+      solid('side.' + side, materials.wallPaint, t, h, depth - t,
+        side * (doorW + t) / 2, h / 2, (depth + t) / 2)
+    }
+    solid('cabinet', materials.metalPainted, doorW, 0.69, 0.59, 0, 0.345, 0.565)
+    const detail = (mat: Material, w: number, height: number, d: number,
+      dx: number, y: number, inset: number) => {
+      const part = new Mesh(new BoxGeometry(w, height, d), mat)
+      part.position.set(spec.x + dx, y, ewNorthZ - inset)
+      group.add(part)
+    }
+    for (let row = 0; row < 3; row++) {
+      const y = 0.71 + row * 0.44
+      detail(materials.metalDark, doorW, 0.04, 0.57, 0, y, 0.56)
+      for (const side of [-1, 1]) {
+        if (row === index && side === 1) continue
+        const x = side * doorW * 0.223
+        const inset = 0.53 + 0.03 * ((row + side + index + 1) % 3)
+        const height = 0.24 + 0.045 * ((row + index) % 3)
+        const bottom = y + 0.02
+        detail(materials.corkBoard, 0.39, height, 0.42, x, bottom + height / 2, inset)
+        detail(materials.woodDark, 0.405, 0.035, 0.435, x, bottom + height, inset)
+        detail(materials.signPlate, 0.145, 0.056, 0.006, x, bottom + 0.11, inset - 0.212)
+        detail(materials.metalDark, 0.085, 0.022, 0.007, x, bottom + 0.18, inset - 0.212)
+      }
+    }
 
     // Mount clear of the door leaf / frame (plate ≈0.48 wide → ≥0.95 from centre).
     const sign = createRoomNumberSign(

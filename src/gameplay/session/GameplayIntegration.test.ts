@@ -18,6 +18,7 @@ import { createInvisibleBoxMesh } from '../../physics/CollisionWorld'
 import { TestLoopPlayer } from '../loop/testLoopPlayer'
 import { GameSession } from './GameSession'
 import { BEHIND_YOU_ID, getBehindYouRuntime } from '../anomalies/behindYou'
+import { ALL_OPEN_ID, getAllOpen } from '../anomalies/theyreAllOpen'
 
 const LOCO: LocomotionSettings = {
   walkSpeed: 2.4,
@@ -160,6 +161,54 @@ function prologueToFirstLoop(
 }
 
 describe('GameplayIntegration Phase 1.8', () => {
+  it("scores consecutive They're All Open returns through A and B and restores on restart", () => {
+    const { floor, world, player, classroomDoor, session } = setupSession()
+    prologueToFirstLoop(floor, world, player, classroomDoor, session)
+    walk(player, world, session, corridorExitA(floor), { routeName: 'archive exit A' })
+    expect(session.overrideCurrentAnomaly(ALL_OPEN_ID).present).toBe(true)
+    const first = getAllOpen(floor)!
+    expect(first.entry).toBe('A')
+    const baseline = first.leaves.map((leaf) => leaf.saved)
+    const colliders = world.getColliderIds().length
+
+    session.queueAnomalyNextAttempt(ALL_OPEN_ID)
+    expect(walk(player, world, session, approachReturnPast(session), {
+      routeName: 'archive return A',
+    }).transitioned).toBe(true)
+    expect(session.progression.getSnapshot()).toMatchObject({
+      entrySide: 'B', lastDecision: 'RETURN', lastResult: 'correct',
+      anomalyId: ALL_OPEN_ID, correctCount: 1, floor: 7,
+    })
+    const second = getAllOpen(floor)!
+    expect(second).not.toBe(first)
+    expect(second.entry).toBe('B')
+    expect(second.leaves.map((leaf) => leaf.saved)).toEqual(baseline)
+    expect(second.leaves.every((leaf) => leaf.door.isOpen())).toBe(true)
+
+    const descent = floor.staircases.descent
+    walk(player, world, session, descent.corridorSafe.clone(), { routeName: 'archive exit B' })
+    session.queueAnomalyNextAttempt(ALL_OPEN_ID)
+    walk(player, world, session, descent.farSafe.clone(), { routeName: 'archive enter B' })
+    walk(player, world, session, approachForward(session), { routeName: 'archive approach B' })
+    expect(walk(player, world, session, approachForwardPast(session), {
+      routeName: 'archive return B',
+    }).transitioned).toBe(true)
+    expect(session.progression.getSnapshot()).toMatchObject({
+      entrySide: 'A', lastDecision: 'RETURN', lastResult: 'correct',
+      anomalyId: ALL_OPEN_ID, correctCount: 2, floor: 6,
+    })
+    const third = getAllOpen(floor)!
+    expect(third).not.toBe(second)
+    expect(third.entry).toBe('A')
+    expect(third.leaves.every((leaf) => leaf.door.isOpen())).toBe(true)
+    expect(world.getColliderIds()).toHaveLength(colliders)
+    session.restart()
+    expect(getAllOpen(floor)).toBeUndefined()
+    expect(third.leaves.map((leaf) => leaf.door.snapshot())).toEqual(baseline)
+    expect(world.getRecoveryCount()).toBe(0)
+    floor.dispose()
+  }, 60_000)
+
   it('selects the initial Behind You fixture from the new stair on consecutive returns', () => {
     const { floor, world, player, classroomDoor, session } = setupSession()
     prologueToFirstLoop(floor, world, player, classroomDoor, session)
