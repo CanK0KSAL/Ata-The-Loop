@@ -74,6 +74,8 @@ export class GameSession {
   private readonly floor: UniversityFloorBuild
   private readonly world: CollisionWorld
   private readonly doors: DoorController[]
+  private readonly player: LoopPlayerHandle
+  private relocationId = 0
 
   constructor(
     floor: UniversityFloorBuild,
@@ -84,6 +86,7 @@ export class GameSession {
     onLighting?: (id: LightingProfileId) => void,
   ) {
     this.floor = floor
+    this.player = player
     this.world = world
     this.doors = doors
     this.thoughts = new ThoughtController(thoughtPresenter)
@@ -205,6 +208,8 @@ export class GameSession {
     if (this.uiState !== 'PLAYING') {
       return
     }
+    // Physics can recover the player during movement, before loop detection.
+    if (player.relocationId !== this.relocationId) this.notifyExternalReposition()
     this.loop.update(deltaSeconds)
     const progSnap = this.progression.getSnapshot()
     this.encounters.setAttemptId(progSnap.attemptId)
@@ -219,6 +224,13 @@ export class GameSession {
 
   notifyExternalReposition(): void {
     this.loop.notifyExternalReposition()
+    this.rebaseFootsteps()
+  }
+
+  private rebaseFootsteps(): void {
+    const body = this.player.getCollider()
+    this.relocationId = body.relocationId
+    this.footsteps.rebase(body)
   }
 
   getDebugSnapshot(): Record<string, unknown> {
@@ -357,6 +369,7 @@ export class GameSession {
   }
 
   private onLoopTransition(event: LoopTransitionEvent): void {
+    this.rebaseFootsteps()
     const scored = this.progression.scoreTransition(event.direction)
 
     if (!scored) {

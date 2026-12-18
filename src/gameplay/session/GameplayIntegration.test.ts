@@ -591,6 +591,30 @@ describe('GameplayIntegration Phase 1.8', () => {
   }, 120_000)
 })
 
+// Exercise the production detectors and session order, including audio sampling on the
+// crossing frame. Only the approach is shortened here. The route tests above walk it.
+function prepareCrossing({ player, session, world }: ReturnType<typeof setupSession>, from: 'A' | 'B') {
+  const frames = session.loop.getFrames()
+  const src = from === 'B' ? frames.forwardSource : frames.returnSource
+  const { x, z } = src.forward
+  const dt = 1 / 60
+  const speed = LOCO.walkSpeed
+  player.spawn(new Vector3(src.origin.x - x * 0.06, src.groundY, src.origin.z - z * 0.06))
+  player.velocity.set(x * speed, 0, z * speed)
+  session.notifyExternalReposition()
+  const before = session.loop.getState().intentionalTransitionCount
+  const step = () => {
+    stepLocomotion(player.body, world, player.velocity, x, z, speed, dt, LOCO)
+    session.update(dt, player.body, speed, false)
+  }
+  step()
+  expect(session.loop.getState().intentionalTransitionCount).toBe(before)
+  return () => {
+    step()
+    expect(session.loop.getState().intentionalTransitionCount).toBe(before + 1)
+  }
+}
+
 function reliabilitySession() {
   const setup = setupSession()
   const { player, session, doors, floor } = setup
@@ -599,6 +623,7 @@ function reliabilitySession() {
   const archives = doors.filter((d) => d.build.entityId.startsWith('room.locked.'))
   const play = vi.spyOn(session.audio, 'play')
   const tick = (dt = 1 / 60) => session.update(dt, player.body, 0, false)
+  const cross = (from: 'A' | 'B') => prepareCrossing(setup, from)()
   const expectBaseline = () => {
     expect(archives).toHaveLength(3)
     for (const door of [setup.classroomDoor, second, ...archives]) {
@@ -613,10 +638,49 @@ function reliabilitySession() {
   }
   player.spawn(floor.spawnFeet)
   session.notifyExternalReposition()
-  return { ...setup, second, fire, archives, play, tick, expectBaseline }
+  return { ...setup, second, fire, archives, play, tick, cross, expectBaseline }
 }
 
 describe('Observation integrity and session reliability', () => {
+  it.each(['A', 'B'] as const)('does not count the relocation from stair %s as travelled distance', (from) => {
+    const setup = reliabilitySession()
+    const { player, session, cross, play, floor } = setup
+    if (from === 'A') cross('B')
+    session.queueNormalNextAttempt()
+    const finish = prepareCrossing(setup, from)
+    play.mockClear()
+    finish()
+    expect(play).not.toHaveBeenCalled()
+    expect(player.velocity.length()).toBeGreaterThan(2)
+    expect(player.body.grounded).toBe(true)
+    const feet = player.body.getFeetPosition().clone()
+    // First genuine post-arrival movement counts immediately, even in a long frame.
+    player.body.setFeetPosition(feet.x + 0.86, feet.y, feet.z)
+    session.update(0.36, player.body, LOCO.walkSpeed, false)
+    expect(play).toHaveBeenCalledExactlyOnceWith('footstep.concrete', 'SFX')
+    floor.dispose()
+  })
+
+  it('rebases external moves, recovery and restart without muting subsequent travel', () => {
+    const { floor, world, session, player, play } = reliabilitySession()
+    const sample = () => session.update(1 / 60, player.body, 2.4, false)
+    sample()
+    player.body.setFeetPositionFromVector(floor.staircases.descent.corridorSafe)
+    session.notifyExternalReposition()
+    sample()
+    world.teleportPlayer(player.body, floor.staircases.arrival.corridorSafe)
+    sample()
+    player.body.setFeetPosition(-14, floor.worldMinY - 2, 0)
+    world.movePlayer(player.body, player.velocity, 1 / 60)
+    expect(world.getRecoveryCount()).toBe(1)
+    sample()
+    session.restart()
+    sample()
+    expect(play).not.toHaveBeenCalled()
+    expect(session.loop.getState().intentionalTransitionCount).toBe(0)
+    floor.dispose()
+  })
+
   it.each([ALL_OPEN_ID, 'still_working', 'the_audience', 'you_heard_it',
     'the_missing_room', 'the_uninvited', 'closing_door'])(
     'defers %s cleanup in the doorway and rejects unsafe replacement snapshots', (id) => {

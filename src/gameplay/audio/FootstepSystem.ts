@@ -24,6 +24,13 @@ export class FootstepSystem {
     this.hasLast = false
   }
 
+  /** Start measuring from the destination, including the very next real step. */
+  rebase(player: PlayerCollider): void {
+    this.accum = 0
+    player.getFeetPosition(this.last)
+    this.hasLast = true
+  }
+
   setEnabled(enabled: boolean): void {
     this.enabled = enabled
   }
@@ -45,6 +52,7 @@ export class FootstepSystem {
     }
     const dist = Math.hypot(feet.x - this.last.x, feet.z - this.last.z)
     this.last.copy(feet)
+    if (dist === 0) return
     this.accum += dist
     const stride = sprinting ? this.strideSprint : this.strideWalk
     while (this.accum >= stride) {

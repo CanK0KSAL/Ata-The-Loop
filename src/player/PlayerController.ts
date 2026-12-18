@@ -175,6 +175,10 @@ export class PlayerController {
     return this.controls.isLocked
   }
 
+  isSprinting(): boolean {
+    return this.inputEnabled && shouldSprint(this.keys)
+  }
+
   hasStarted(): boolean {
     return this.started
   }
@@ -204,6 +208,8 @@ export class PlayerController {
   }
 
   resetToSpawn(feetPosition: Vector3): void {
+    this.resetInput()
+    this.horizontalSpeed = this.bobPhase = this.bobWeight = 0
     this.world.resetPlayerToSpawn(this.body, feetPosition, this.velocity)
     this.syncCameraFromBody()
   }
@@ -257,7 +263,7 @@ export class PlayerController {
       return
     }
 
-    const sprinting = shouldSprint(this.keys)
+    const sprinting = this.isSprinting()
     const speed = selectLocomotionSpeed(
       sprinting,
       this.settings.walkSpeed,

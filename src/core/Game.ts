@@ -707,7 +707,7 @@ export class Game {
     const horizontalSpeed = Math.hypot(vel.x, vel.z)
 
     if (this.player.isLocked() && !paused && !victory) {
-      this.session?.update(deltaSeconds, playerBody, horizontalSpeed, false)
+      this.session?.update(deltaSeconds, playerBody, horizontalSpeed, this.player.isSprinting())
     } else if (this.session && !paused) {
       this.session.thoughts.update(deltaSeconds)
     }

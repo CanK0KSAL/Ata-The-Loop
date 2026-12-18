@@ -32,6 +32,12 @@ export class PlayerCollider {
   readonly eyeHeight: number
 
   grounded = false
+  /** Changes only on explicit relocations, never on collision or ordinary travel. */
+  private teleportRevision = 0
+
+  get relocationId(): number {
+    return this.teleportRevision
+  }
 
   private readonly feet = new Vector3()
   private readonly eye = new Vector3()
@@ -75,6 +81,7 @@ export class PlayerCollider {
    * Does not touch camera look rotation — caller decides orientation.
    */
   teleportTo(feetPosition: Vector3, _options: TeleportOptions = {}): void {
+    this.teleportRevision += 1
     this.setFeetPositionFromVector(feetPosition)
     this.grounded = false
   }

@@ -36,6 +36,7 @@ export interface DoorSnapshot extends DoorDefaultState {
  * Reusable hinged-door controller for gameplay and future scripted events.
  *
  * The registered leaf follows the actual hinge, including diagonal poses.
+ * Only manual motion can produce generic opening or closing events.
  */
 export class DoorController {
   readonly build: DoorBuild
@@ -51,6 +52,8 @@ export class DoorController {
   private targetAngle = 0
   private currentAngle = 0
   private state: DoorMotionState = 'closed'
+  private manualMotion = false
+  private motionEvent: 'opened' | 'closed' | null = null
   private readonly leafBox: Aabb
   private directed = false
   private deferredRestore: DoorSnapshot | null = null
@@ -113,6 +116,12 @@ export class DoorController {
       doorId: this.build.entityId, angle: this.currentAngle, target: this.targetAngle, state: this.state,
       locked: this.locked, access: this.access, registered: true,
     }
+  }
+
+  takeMotionEvent(): 'opened' | 'closed' | null {
+    const event = this.motionEvent
+    this.motionEvent = null
+    return event
   }
 
   /** Check a proposed arrival without transferring control or changing motion history. */
@@ -182,6 +191,8 @@ export class DoorController {
   private cancelMotion(): void {
     this.deferredRestore = null
     this.directed = false
+    this.manualMotion = false
+    this.motionEvent = null
   }
 
   private syncPrecisePose(): void {
@@ -274,6 +285,7 @@ export class DoorController {
       this.syncPrecisePose()
       return
     }
+    this.manualMotion = this.currentAngle === 0
     this.state = 'opening'
   }
 
@@ -286,6 +298,7 @@ export class DoorController {
       this.state = 'closed'
       this.syncPrecisePose()
     } else {
+      this.manualMotion = true
       this.state = 'closing'
     }
     return true
@@ -338,9 +351,14 @@ export class DoorController {
       if (this.state === 'closing') this.open()
       return
     }
+    if (this.manualMotion && this.state === 'opening' && this.currentAngle === 0 && step > 0) {
+      this.motionEvent = 'opened'
+    }
     this.currentAngle = next
     if (done) {
       this.state = next === 0 ? 'closed' : 'open'
+      if (this.manualMotion && this.state === 'closed') this.motionEvent = 'closed'
+      this.manualMotion = false
     }
     this.syncPrecisePose()
   }

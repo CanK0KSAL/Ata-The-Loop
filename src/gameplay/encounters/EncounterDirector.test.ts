@@ -44,6 +44,7 @@ describe('EncounterDirector', () => {
     door.update(1 / 60, player)
     expect(door.isClosed()).toBe(true)
     expect(door.hasPendingRestore()).toBe(false)
+    expect(door.takeMotionEvent()).toBeNull()
 
     door.open(true)
     encounters.update(0.016, player)
