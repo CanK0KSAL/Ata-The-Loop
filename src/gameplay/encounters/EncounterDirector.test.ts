@@ -32,18 +32,28 @@ describe('EncounterDirector', () => {
     const opening = floor.corridor.openings.secondClassroomDoor
     player.setFeetPosition(opening.x, 0, opening.z + 0.5)
 
+    const angle = door.getAngle()
     encounters.update(0.016, player)
     encounters.update(0.1, player)
     expect(door.isClosed() || door.getState() === 'closing').toBe(true)
+    // Both endpoints are clear here, but the swing would cross the player.
+    expect(door.hasPendingRestore()).toBe(true)
+    door.update(1, player)
+    expect(door.getAngle()).toBe(angle)
+    player.setFeetPosition(opening.x, 0, opening.z - 1.5)
+    door.update(1 / 60, player)
+    expect(door.isClosed()).toBe(true)
+    expect(door.hasPendingRestore()).toBe(false)
 
     door.open(true)
     encounters.update(0.016, player)
     encounters.update(0.1, player)
-    // Once-key prevents re-schedule same attempt; door may stay open if not re-triggered.
+    expect(door.isOpen()).toBe(true)
     const debug = encounters.getDebug()
     expect((debug.fired as string[]).some((k) => k.startsWith('closing_door_'))).toBe(
       true,
     )
+    floor.dispose()
   })
 
   it('cancels delayed actions and supports pause', () => {

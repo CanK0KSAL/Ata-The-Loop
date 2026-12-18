@@ -59,7 +59,7 @@ collisionWorld.updateCollider('collision:classroom.chair.01')
 collisionWorld.removeCollider('collision:classroom.door.main')
 ```
 
-Normal classroom doors use `DoorController`, which keeps the leaf solid near closed and fully open poses and removes its collider during the diagonal part of the swing.
+Manual and directed leaves keep the same collider throughout motion. Axis-aligned poses use the thin world bounds. Diagonal poses use the oriented leaf test. Manual movement checks each angular step, including long frames. A blocked close reverses without a closing impact.
 
 ### Directed doors
 

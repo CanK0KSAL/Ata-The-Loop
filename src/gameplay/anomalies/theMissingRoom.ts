@@ -5,8 +5,7 @@
  */
 import { BoxGeometry, Mesh, Vector3 } from 'three'
 import type { AnomalyContext } from './AnomalyDefinition'
-import type { DoorController } from '../../world/interaction/DoorController'
-import type { DoorAccessMode } from '../../world/interaction/DoorController'
+import type { DoorController, DoorSnapshot } from '../../world/interaction/DoorController'
 import type { UniversityFloorBuild } from '../../world/UniversityFloorBuilder'
 import { applyBoxPhysicalUVs } from '../../world/materials/SurfaceMapping'
 import type { PhysicalTileSize } from '../../world/materials/MaterialTypes'
@@ -51,13 +50,6 @@ export const MISSING_ROOM_INSERT = {
   /** Inset from door assembly into the classroom interior (metres). */
   interiorInset: 0.1,
 } as const
-
-interface DoorSnapshot {
-  doorId: string
-  wasClosed: boolean
-  access: DoorAccessMode
-  locked: boolean
-}
 
 interface MissingRoomRestoreState {
   targetKey: MissingRoomTargetKey
@@ -150,7 +142,7 @@ export function listValidMissingRoomTargets(
     if (!ctx.floor.entities.has(target.doorId)) {
       continue
     }
-    if (!findDoor(ctx, target.doorId)) {
+    if (!findDoor(ctx, target.doorId)?.canStageOpen(ctx.player)) {
       continue
     }
     if (isPlayerOccupyingMissingRoomTarget(ctx, target)) {
@@ -168,7 +160,7 @@ export function canApplyTheMissingRoom(ctx: AnomalyContext): boolean {
     if (!spec) {
       return false
     }
-    if (!ctx.floor.entities.has(spec.doorId) || !findDoor(ctx, spec.doorId)) {
+    if (!ctx.floor.entities.has(spec.doorId) || !findDoor(ctx, spec.doorId)?.canStageOpen(ctx.player)) {
       return false
     }
     return !isPlayerOccupyingMissingRoomTarget(ctx, spec)
@@ -311,7 +303,7 @@ export function applyTheMissingRoom(ctx: AnomalyContext): boolean {
     if (!spec) {
       return false
     }
-    if (!ctx.floor.entities.has(spec.doorId) || !findDoor(ctx, spec.doorId)) {
+    if (!ctx.floor.entities.has(spec.doorId) || !findDoor(ctx, spec.doorId)?.canStageOpen(ctx.player)) {
       return false
     }
     if (isPlayerOccupyingMissingRoomTarget(ctx, spec)) {
@@ -337,12 +329,7 @@ export function applyTheMissingRoom(ctx: AnomalyContext): boolean {
     return false
   }
 
-  const doorSnap: DoorSnapshot = {
-    doorId: target.doorId,
-    wasClosed: door.isClosed(),
-    access: door.getAccessMode(),
-    locked: door.isLocked(),
-  }
+  const doorSnap = door.snapshot()
 
   let mesh: Mesh | null = null
   let colliderRegistered = false
@@ -389,18 +376,7 @@ export function applyTheMissingRoom(ctx: AnomalyContext): boolean {
       mesh.parent?.remove(mesh)
       mesh.geometry.dispose()
     }
-    // Restore door presentation from snapshot.
-    if (doorSnap.wasClosed) {
-      door.forceClosed()
-    } else {
-      door.open(true)
-    }
-    door.setAccessMode(doorSnap.access)
-    if (doorSnap.locked) {
-      door.lock()
-    } else {
-      door.unlock()
-    }
+    door.restoreSnapshot(doorSnap, ctx.player)
     delete ctx.floor.group.userData[USERDATA_KEY]
     throw error
   }
@@ -421,22 +397,7 @@ export function restoreTheMissingRoom(ctx: AnomalyContext): void {
   state.insertMesh.geometry.dispose()
   // Shared wallPaint material — do not dispose.
 
-  const door = findDoor(ctx, state.door.doorId)
-  if (door) {
-    door.setAccessMode(state.door.access)
-    if (state.door.locked) {
-      door.lock()
-    } else {
-      door.unlock()
-    }
-    if (state.door.wasClosed) {
-      if (!door.isClosed()) {
-        door.forceClosed()
-      }
-    } else if (!door.isOpen()) {
-      door.open(true)
-    }
-  }
+  findDoor(ctx, state.door.doorId)?.restoreSnapshot(state.door, ctx.player)
 
   delete ctx.floor.group.userData[USERDATA_KEY]
 }

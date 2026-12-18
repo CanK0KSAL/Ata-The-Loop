@@ -1,4 +1,4 @@
-import { Box3, Vector3 } from 'three'
+import { Vector3 } from 'three'
 import type { CollisionWorld } from '../../physics/CollisionWorld'
 import type { PlayerCollider } from '../../physics/PlayerCollider'
 import type { Aabb } from '../../physics/collisionMath'
@@ -13,8 +13,6 @@ export interface DoorControllerOptions {
   /** Radians. Negative opens a left-hinged south door into +Z. */
   openAngle?: number
   openSpeed?: number
-  /** Leaf collider active near closed OR near fully-open poses. */
-  colliderActiveAngle?: number
   colliderId?: string
   access?: DoorAccessMode
   /** Initial locked state (usually true for access='locked'). */
@@ -28,6 +26,7 @@ export interface DoorDefaultState {
 }
 
 export interface DoorSnapshot extends DoorDefaultState {
+  doorId: string
   target: number
   state: DoorMotionState
   registered: boolean
@@ -36,14 +35,7 @@ export interface DoorSnapshot extends DoorDefaultState {
 /**
  * Reusable hinged-door controller for gameplay and future scripted events.
  *
- * Collision model (Phase 1.5.2):
- * - Leaf collider stays registered when **nearly closed** or **nearly fully open**.
- * - At ±90° the rotated leaf AABB is still thin (axes swap), so it blocks the
- *   panel without sealing the doorway.
- * - Mid-swing the leaf collider is removed to avoid a fat diagonal AABB that
- *   would choke the opening (documented remaining limitation).
- * - Closing refuses / aborts if the player overlaps the closed doorway volume
- *   or the current leaf volume.
+ * The registered leaf follows the actual hinge, including diagonal poses.
  */
 export class DoorController {
   readonly build: DoorBuild
@@ -52,21 +44,17 @@ export class DoorController {
   private readonly world: CollisionWorld
   private readonly openAngle: number
   private readonly openSpeed: number
-  private readonly colliderActiveAngle: number
-  private readonly defaults: DoorDefaultState
+  private readonly defaults: DoorSnapshot
 
   private access: DoorAccessMode
   private locked: boolean
   private targetAngle = 0
   private currentAngle = 0
   private state: DoorMotionState = 'closed'
-  private leafColliderRegistered = false
   private readonly leafBox: Aabb
-  private precise = false
   private directed = false
   private deferredRestore: DoorSnapshot | null = null
 
-  private readonly scratchBox = new Box3()
   private readonly scratchVec = new Vector3()
 
   constructor(
@@ -85,20 +73,19 @@ export class DoorController {
     this.world = world
     this.openAngle = options.openAngle ?? defaultOpenAngle(build.hingeSide)
     this.openSpeed = options.openSpeed ?? 2.6
-    this.colliderActiveAngle = options.colliderActiveAngle ?? 0.2
     this.colliderId = options.colliderId ?? `collision:${build.entityId}`
     this.access = options.access ?? 'interactive'
     this.locked =
       options.locked ?? (this.access === 'locked' || this.access === 'scripted')
 
     this.defaults = {
-      angle: 0,
+      doorId: build.entityId, angle: 0, target: 0, state: 'closed', registered: true,
       locked: this.locked,
       access: this.access,
     }
 
     this.build.hinge.rotation.y = 0
-    this.syncLeafCollider(true)
+    this.world.registerCollider(this.build.doorCollider, this.colliderId)
   }
 
   getState(): DoorMotionState {
@@ -123,9 +110,33 @@ export class DoorController {
 
   snapshot(): DoorSnapshot {
     return {
-      angle: this.currentAngle, target: this.targetAngle, state: this.state,
-      locked: this.locked, access: this.access, registered: this.leafColliderRegistered,
+      doorId: this.build.entityId, angle: this.currentAngle, target: this.targetAngle, state: this.state,
+      locked: this.locked, access: this.access, registered: true,
     }
+  }
+
+  /** Check a proposed arrival without transferring control or changing motion history. */
+  isSafeWithDoorOpen(player: PlayerCollider, feet: Vector3): boolean {
+    const hinge = this.build.hinge
+    try {
+      hinge.rotation.y = this.openAngle
+      this.world.setOrientedBox(this.colliderId)
+      return this.world.isPositionSafe(player, feet)
+    } finally {
+      this.syncPrecisePose()
+    }
+  }
+
+  /** A DEV preview can start with the player in the swing. Keep the leaf
+   * solid at its current angle until it is safe to show the open pose. */
+  stageOpen(player: PlayerCollider): void {
+    this.restoreSnapshot({
+      ...this.snapshot(), angle: this.openAngle, target: this.openAngle, state: 'open',
+    }, player)
+  }
+
+  canStageOpen(player: PlayerCollider): boolean {
+    return !this.directed && !this.deferredRestore && this.sweepClear(player, this.openAngle)
   }
 
   /** Sweep the actual hinged rectangle, including intermediate poses on long
@@ -136,6 +147,11 @@ export class DoorController {
     const b = this.leafBox
     const center = doorCollider.position
     if (p.y >= center.y + b.maxY || p.y + player.height <= center.y + b.minY) return true
+    // The records cupboards are recesses behind the local +Z face.
+    // Keep an exit even for a capsule positioned past the closed leaf.
+    if (to === 0 && this.build.entityId.startsWith('room.locked.') &&
+        p.z > 0 && p.z <= 0.88 + player.radius &&
+        Math.abs(p.x + hinge.position.x) <= this.build.width / 2 + player.radius) return false
     const arc = to - this.currentAngle
     const reach = Math.hypot(Math.abs(center.x) + b.maxX, b.maxZ)
     if (Math.hypot(p.x, p.z) > reach + player.radius + 0.02) return true
@@ -155,40 +171,41 @@ export class DoorController {
 
   /** Encounter owns the clock. E on a classroom immediately returns control to the player. */
   directPose(angle: number, moving = false): void {
+    this.cancelMotion()
     this.directed = true
-    this.precise = true
     this.currentAngle = angle
     this.targetAngle = moving ? 0 : angle
     this.state = moving ? 'closing' : angle === 0 ? 'closed' : 'open'
     this.syncPrecisePose()
   }
 
+  private cancelMotion(): void {
+    this.deferredRestore = null
+    this.directed = false
+  }
+
   private syncPrecisePose(): void {
     this.build.hinge.rotation.y = this.currentAngle
     this.build.group.updateMatrixWorld(true)
-    if (!this.leafColliderRegistered) this.syncLeafCollider(true)
-    this.world.setOrientedBox(this.colliderId, this.leafBox)
+    const diagonal = this.currentAngle !== 0 && Math.abs(this.currentAngle) !== Math.PI / 2
+    this.world.setOrientedBox(this.colliderId, diagonal ? this.leafBox : undefined)
   }
 
   restoreSnapshot(saved: DoorSnapshot, player?: PlayerCollider): void {
-    this.directed = false
+    this.cancelMotion()
     this.access = saved.access
     this.locked = saved.locked
-    if (player && !this.sweepClear(player, saved.angle)) {
-      // DEV removal at the threshold: leave the current solid leaf in place
-      // until the player steps clear. Never displace the capsule.
+    if (player && saved.angle !== this.currentAngle && !this.sweepClear(player, saved.angle)) {
+      // Retain the current solid pose until the entire arc is clear.
       this.deferredRestore = saved
+      this.targetAngle = this.currentAngle
       this.state = this.currentAngle === 0 ? 'closed' : 'open'
       return
     }
-    this.deferredRestore = null
-    this.precise = false
     this.currentAngle = saved.angle
     this.targetAngle = saved.target
     this.state = saved.state
-    this.build.hinge.rotation.y = saved.angle
-    this.syncLeafCollider(saved.registered)
-    if (saved.registered) this.world.setOrientedBox(this.colliderId)
+    this.syncPrecisePose()
   }
 
   getAccessMode(): DoorAccessMode {
@@ -196,6 +213,7 @@ export class DoorController {
   }
 
   setAccessMode(mode: DoorAccessMode): void {
+    if (mode !== this.access) this.deferredRestore = null
     this.access = mode
   }
 
@@ -217,7 +235,7 @@ export class DoorController {
 
   /** Prompt text while focused, or null if this door should not prompt. */
   getInteractionPrompt(): string | null {
-    if (this.precise && this.canPlayerOperate() && Math.abs(this.currentAngle) < 1.15) {
+    if (this.state === 'open' && this.canPlayerOperate() && Math.abs(this.currentAngle) < 1.15) {
       return 'Press E to open'
     }
     if (this.access === 'scripted' && this.locked) {
@@ -237,253 +255,94 @@ export class DoorController {
   }
 
   lock(): void {
+    if (!this.locked) this.deferredRestore = null
     this.locked = true
   }
 
   unlock(): void {
+    if (this.locked) this.deferredRestore = null
     this.locked = false
   }
 
-  /** Immediate or animated open — used by interaction and future scripts. */
+  /** Immediate poses are silent. Scripted callers check canStageOpen first. */
   open(immediate = false): void {
+    this.cancelMotion()
     this.targetAngle = this.openAngle
     if (immediate) {
       this.currentAngle = this.openAngle
-      this.build.hinge.rotation.y = this.currentAngle
       this.state = 'open'
-      // Fully-open leaf AABB is thin — keep it solid.
-      this.syncLeafCollider(true)
+      this.syncPrecisePose()
       return
     }
     this.state = 'opening'
   }
 
-  /**
-   * Close unless the player occupies the closed doorway or swinging leaf volume.
-   * Returns false when blocked.
-   */
   close(player: PlayerCollider, immediate = false): boolean {
-    if (this.wouldBlockPlayer(player, true)) {
-      return false
-    }
-
+    if (!this.sweepClear(player, 0)) return false
+    this.cancelMotion()
     this.targetAngle = 0
-    if (immediate) {
+    if (immediate || this.currentAngle === 0) {
       this.currentAngle = 0
-      this.build.hinge.rotation.y = 0
       this.state = 'closed'
-      this.syncLeafCollider(true)
-      return true
+      this.syncPrecisePose()
+    } else {
+      this.state = 'closing'
     }
-    this.state = 'closing'
     return true
   }
 
   toggle(player: PlayerCollider): boolean {
-    if (!this.canPlayerOperate()) {
-      return false
-    }
-    if (this.precise) {
-      this.directed = false
-      this.deferredRestore = null
-      if (Math.abs(this.currentAngle) < 1.15 || this.state === 'closing') {
-        this.open()
-      } else {
-        this.state = 'closing'
-        this.targetAngle = 0
-      }
-      return true
-    }
-    if (this.state === 'open' || this.state === 'opening') {
+    if (!this.canPlayerOperate()) return false
+    if (this.state === 'opening' ||
+        (this.state === 'open' && Math.abs(this.currentAngle) >= 1.15)) {
       return this.close(player)
     }
     this.open()
     return true
   }
 
-  /** Scripted slam helper (no audio yet). Ignores locked for scripts. */
   slamClosed(player: PlayerCollider): boolean {
-    return this.close(player, true)
-  }
-
-  /**
-   * Anomaly/script restore: always return the leaf to closed, even if the
-   * player currently occupies the doorway volume.
-   */
-  forceClosed(): void {
+    // A one-shot scripted close owns its request until the arc clears or
+    // another owner (including attempt cleanup) explicitly replaces it.
+    this.restoreSnapshot({ ...this.defaults, access: this.access, locked: this.locked }, player)
+    if (!this.deferredRestore) return true
     this.targetAngle = 0
-    this.currentAngle = 0
-    this.build.hinge.rotation.y = 0
-    this.state = 'closed'
-    this.build.group.updateMatrixWorld(true)
-    this.syncLeafCollider(true)
+    this.state = 'closing'
+    return false
   }
 
-  /** Restore angle/lock/access captured at construction. */
-  restoreDefaultState(player?: PlayerCollider): void {
-    this.access = this.defaults.access
-    this.locked = this.defaults.locked
-    this.currentAngle = this.defaults.angle
-    this.targetAngle = this.defaults.angle
-    this.build.hinge.rotation.y = this.defaults.angle
-    this.build.group.updateMatrixWorld(true)
-    if (Math.abs(this.defaults.angle) < 1e-4) {
-      this.state = 'closed'
-      if (player && this.wouldBlockPlayer(player, true)) {
-        this.open(true)
-        return
-      }
-      this.syncLeafCollider(true)
-    } else {
-      this.state = 'open'
-      this.syncLeafCollider(true)
-    }
+  /** Unoccupied setup only. Runtime cleanup must supply the player. */
+  forceClosed(): void {
+    this.restoreSnapshot({ ...this.defaults, access: this.access, locked: this.locked })
+  }
+
+  restoreDefaultState(player: PlayerCollider): void {
+    this.restoreSnapshot(this.defaults, player)
   }
 
   update(deltaSeconds: number, player: PlayerCollider): void {
     if (this.directed) return
     if (this.deferredRestore) {
-      this.restoreSnapshot(this.deferredRestore, player)
+      const saved = this.deferredRestore
+      if (this.sweepClear(player, saved.angle)) this.restoreSnapshot(saved)
       return
     }
-    if (this.state !== 'opening' && this.state !== 'closing') {
+    if (!this.isAnimating() || deltaSeconds <= 0) return
+
+    const delta = this.targetAngle - this.currentAngle
+    const step = Math.min(Math.abs(delta), this.openSpeed * deltaSeconds)
+    const done = step === Math.abs(delta)
+    const next = done ? this.targetAngle : this.currentAngle + Math.sign(delta) * step
+    if (!this.sweepClear(player, next)) {
+      // Abort a blocked close. An opening leaf waits for space to swing.
+      if (this.state === 'closing') this.open()
       return
     }
-
-    if (this.precise) {
-      const delta = this.targetAngle - this.currentAngle
-      const step = Math.min(Math.abs(delta), this.openSpeed * Math.max(0, deltaSeconds))
-      const next = this.currentAngle + Math.sign(delta) * step
-      if (!this.sweepClear(player, next)) {
-        this.state = this.currentAngle === 0 ? 'closed' : 'open'
-        return
-      }
-      this.currentAngle = next
-      if (step === Math.abs(delta)) {
-        this.state = this.targetAngle === 0 ? 'closed' : 'open'
-      }
-      this.syncPrecisePose()
-      return
+    this.currentAngle = next
+    if (done) {
+      this.state = next === 0 ? 'closed' : 'open'
     }
-
-    if (this.state === 'closing' && this.wouldBlockPlayer(player, false)) {
-      this.open()
-      return
-    }
-
-    const dt = Math.max(deltaSeconds, 0)
-    const direction = Math.sign(this.targetAngle - this.currentAngle)
-    if (direction === 0) {
-      this.finishMotion()
-      return
-    }
-
-    this.currentAngle += direction * this.openSpeed * dt
-    if (
-      (direction > 0 && this.currentAngle >= this.targetAngle) ||
-      (direction < 0 && this.currentAngle <= this.targetAngle)
-    ) {
-      this.currentAngle = this.targetAngle
-      this.finishMotion()
-    }
-
-    this.build.hinge.rotation.y = this.currentAngle
-    this.build.group.updateMatrixWorld(true)
-    this.syncLeafCollider(this.shouldLeafColliderBeActive())
-  }
-
-  private finishMotion(): void {
-    this.build.hinge.rotation.y = this.currentAngle
-    this.build.group.updateMatrixWorld(true)
-    if (Math.abs(this.currentAngle) < 1e-4) {
-      this.state = 'closed'
-    } else {
-      this.state = 'open'
-    }
-    this.syncLeafCollider(true)
-  }
-
-  private shouldLeafColliderBeActive(): boolean {
-    const nearClosed = Math.abs(this.currentAngle) <= this.colliderActiveAngle
-    const nearOpen =
-      Math.abs(Math.abs(this.currentAngle) - Math.abs(this.openAngle)) <=
-      this.colliderActiveAngle
-    return nearClosed || nearOpen
-  }
-
-  private syncLeafCollider(enabled: boolean): void {
-    this.build.group.updateMatrixWorld(true)
-
-    if (enabled && !this.leafColliderRegistered) {
-      this.world.registerCollider(this.build.doorCollider, this.colliderId)
-      this.leafColliderRegistered = true
-      return
-    }
-
-    if (!enabled && this.leafColliderRegistered) {
-      this.world.removeCollider(this.colliderId)
-      this.leafColliderRegistered = false
-      return
-    }
-
-    if (enabled && this.leafColliderRegistered) {
-      this.world.updateCollider(this.colliderId)
-    }
-  }
-
-  /**
-   * @param closedPoseOnly when true, only test the closed doorway leaf.
-   *        when false (mid-close), also test the current swinging leaf AABB.
-   */
-  private wouldBlockPlayer(
-    player: PlayerCollider,
-    closedPoseOnly: boolean,
-  ): boolean {
-    if (this.overlapsPlayerWithClosedLeaf(player)) {
-      return true
-    }
-    if (!closedPoseOnly && this.overlapsPlayerWithCurrentLeaf(player)) {
-      return true
-    }
-    // Fully open: also treat open-leaf solid as a close blocker.
-    if (
-      closedPoseOnly &&
-      (this.state === 'open' || this.state === 'opening') &&
-      this.overlapsPlayerWithCurrentLeaf(player)
-    ) {
-      return true
-    }
-    return false
-  }
-
-  private overlapsPlayerWithClosedLeaf(player: PlayerCollider): boolean {
-    const hinge = this.build.hinge
-    const saved = hinge.rotation.y
-    hinge.rotation.y = 0
-    this.build.group.updateMatrixWorld(true)
-    this.scratchBox.setFromObject(this.build.doorCollider)
-    hinge.rotation.y = saved
-    this.build.group.updateMatrixWorld(true)
-    return this.capsuleOverlapsBox(player, this.scratchBox)
-  }
-
-  private overlapsPlayerWithCurrentLeaf(player: PlayerCollider): boolean {
-    this.build.group.updateMatrixWorld(true)
-    this.scratchBox.setFromObject(this.build.doorCollider)
-    return this.capsuleOverlapsBox(player, this.scratchBox)
-  }
-
-  private capsuleOverlapsBox(player: PlayerCollider, box: Box3): boolean {
-    const feet = player.getFeetPosition(this.scratchVec)
-    const radius = player.radius
-    const headY = feet.y + player.height
-
-    const overlapsX =
-      feet.x >= box.min.x - radius && feet.x <= box.max.x + radius
-    const overlapsZ =
-      feet.z >= box.min.z - radius && feet.z <= box.max.z + radius
-    const overlapsY = feet.y < box.max.y && headY > box.min.y
-    return overlapsX && overlapsY && overlapsZ
+    this.syncPrecisePose()
   }
 }
 

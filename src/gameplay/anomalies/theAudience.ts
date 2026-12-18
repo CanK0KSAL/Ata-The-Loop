@@ -5,7 +5,7 @@
  */
 import { MathUtils, Object3D, Vector3 } from 'three'
 import type { AnomalyContext } from './AnomalyDefinition'
-import type { DoorController } from '../../world/interaction/DoorController'
+import type { DoorController, DoorSnapshot } from '../../world/interaction/DoorController'
 
 export const THE_AUDIENCE_ID = 'the_audience'
 
@@ -84,11 +84,6 @@ interface ChairSnapshot {
   sx: number
   sy: number
   sz: number
-}
-
-interface DoorSnapshot {
-  doorId: string
-  wasClosed: boolean
 }
 
 interface AudienceRestoreState {
@@ -175,7 +170,7 @@ export function canApplyTheAudience(ctx: AnomalyContext): boolean {
     if (!ctx.floor.entities.has(room.doorId)) {
       return false
     }
-    if (!findDoor(ctx, room.doorId)) {
+    if (!findDoor(ctx, room.doorId)?.canStageOpen(ctx.player)) {
       return false
     }
     for (const id of room.chairIds) {
@@ -279,7 +274,7 @@ export function applyTheAudience(ctx: AnomalyContext): boolean {
       snapshots.push(snapshotChair(id, ctx.floor.entities.require(id)))
     }
     const door = findDoor(ctx, room.doorId)!
-    doorSnaps.push({ doorId: room.doorId, wasClosed: door.isClosed() })
+    doorSnaps.push(door.snapshot())
   }
 
   try {
@@ -305,10 +300,7 @@ export function applyTheAudience(ctx: AnomalyContext): boolean {
       restoreChairSnapshot(ctx, snap)
     }
     for (const doorSnap of doorSnaps) {
-      const door = findDoor(ctx, doorSnap.doorId)
-      if (door && doorSnap.wasClosed && !door.isClosed()) {
-        door.forceClosed()
-      }
+      findDoor(ctx, doorSnap.doorId)?.restoreSnapshot(doorSnap, ctx.player)
     }
     delete ctx.floor.group.userData._audienceRestore
     throw error
@@ -328,10 +320,7 @@ export function restoreTheAudience(ctx: AnomalyContext): void {
   }
 
   for (const doorSnap of state.doors) {
-    const door = findDoor(ctx, doorSnap.doorId)
-    if (door && doorSnap.wasClosed) {
-      door.forceClosed()
-    }
+    findDoor(ctx, doorSnap.doorId)?.restoreSnapshot(doorSnap, ctx.player)
   }
 
   delete ctx.floor.group.userData._audienceRestore

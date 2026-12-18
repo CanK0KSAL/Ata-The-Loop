@@ -49,9 +49,9 @@ From spawn, walk the centre aisle **toward +Z** to reach the rear exit.
 - Handles are visible on both sides.
 - **E** toggles the focused door while looking at it within `doorInteractDistance`.
 - A small bottom-centre prompt appears when a door is focusable.
-- Leaf collision is registered only near the closed pose; when open the leaf AABB is removed so the doorway stays walkable (no permanent fat AABB block).
+- The leaf stays solid throughout its swing. Diagonal poses use a local box so the broad bounds do not block empty space.
 - Closing is refused (or aborted mid-animation) if the player capsule occupies the closed doorway volume.
-- Scripted helpers: `open()`, `close(player)`, `toggle(player)`, `slamClosed(player)` — no horror/audio events yet.
+- `toggle(player)` starts manual motion. Scripted slams and restoration produce no generic door audio requests.
 
 ## Materials & entities
 

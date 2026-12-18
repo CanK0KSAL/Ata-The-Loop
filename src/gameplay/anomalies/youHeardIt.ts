@@ -16,8 +16,7 @@ import {
   type Texture,
 } from 'three'
 import type { AnomalyContext } from './AnomalyDefinition'
-import type { DoorController } from '../../world/interaction/DoorController'
-import type { DoorAccessMode } from '../../world/interaction/DoorController'
+import type { DoorController, DoorSnapshot } from '../../world/interaction/DoorController'
 import type { UniversityFloorBuild } from '../../world/UniversityFloorBuilder'
 import type { PlayerCollider } from '../../physics/PlayerCollider'
 import { createWhiteboardHandwritingTexture } from './whiteboardWritingTexture'
@@ -67,13 +66,6 @@ export const YOU_HEARD_IT_DOOR_IDS: readonly string[] = YOU_HEARD_IT_ROOMS.map(
 
 const USERDATA_KEY = '_youHeardIt'
 const OVERLAY_NAME_PREFIX = 'anomaly.you_heard_it.writing.'
-
-interface DoorSnapshot {
-  doorId: string
-  wasClosed: boolean
-  access: DoorAccessMode
-  locked: boolean
-}
 
 interface WritingLayerRecord {
   roomKey: YouHeardItRoomKey
@@ -220,7 +212,7 @@ export function canApplyYouHeardIt(ctx: AnomalyContext): boolean {
     if (!resolveWhiteboardSurface(entity)) {
       return false
     }
-    if (!findDoor(ctx, room.doorId)) {
+    if (!findDoor(ctx, room.doorId)?.canStageOpen(ctx.player)) {
       return false
     }
   }
@@ -239,41 +231,6 @@ export function isYouHeardItEligible(ctx: AnomalyContext): boolean {
   }
   const decay = ctx.floor.materials.getDecay()
   return decay >= YOU_HEARD_IT_MIN_DECAY && decay <= 1.0
-}
-
-function snapshotDoor(door: DoorController): DoorSnapshot {
-  return {
-    doorId: door.build.entityId,
-    wasClosed: door.isClosed(),
-    access: door.getAccessMode(),
-    locked: door.isLocked(),
-  }
-}
-
-function restoreDoorPresentation(
-  ctx: AnomalyContext,
-  snap: DoorSnapshot,
-): void {
-  const door = findDoor(ctx, snap.doorId)
-  if (!door) {
-    return
-  }
-  door.setAccessMode(snap.access)
-  if (snap.locked) {
-    door.lock()
-  } else {
-    door.unlock()
-  }
-  if (snap.wasClosed) {
-    // Prefer safe close — never trap the player in a doorway leaf.
-    if (!door.isClosed()) {
-      if (!door.slamClosed(ctx.player)) {
-        // Leave open if the leaf would occupy the player.
-      }
-    }
-  } else if (!door.isOpen()) {
-    door.open(true)
-  }
 }
 
 function disposeLayer(layer: WritingLayerRecord): void {
@@ -384,7 +341,7 @@ export function getYouHeardItDiagnostics(
     writingLayers: state.layers.length,
     messages: state.layers.map((l) => l.message),
     doors: state.doors.map(
-      (d) => `${d.doorId}:${d.wasClosed ? 'wasClosed' : 'wasOpen'}`,
+      (d) => `${d.doorId}:${d.state === 'closed' ? 'wasClosed' : 'wasOpen'}`,
     ),
     thoughtFired: state.thoughtFired,
   }
@@ -421,7 +378,7 @@ export function applyYouHeardIt(ctx: AnomalyContext): boolean {
     if (!door) {
       return false
     }
-    doorSnaps.push(snapshotDoor(door))
+    doorSnaps.push(door.snapshot())
   }
 
   const layers: WritingLayerRecord[] = []
@@ -446,7 +403,7 @@ export function applyYouHeardIt(ctx: AnomalyContext): boolean {
       disposeLayer(layer)
     }
     for (const snap of doorSnaps) {
-      restoreDoorPresentation(ctx, snap)
+      findDoor(ctx, snap.doorId)?.restoreSnapshot(snap, ctx.player)
     }
     scrubOrphanOverlays(ctx.floor)
     delete ctx.floor.group.userData[USERDATA_KEY]
@@ -465,7 +422,7 @@ export function restoreYouHeardIt(ctx: AnomalyContext): void {
     disposeLayer(layer)
   }
   for (const snap of state.doors) {
-    restoreDoorPresentation(ctx, snap)
+    findDoor(ctx, snap.doorId)?.restoreSnapshot(snap, ctx.player)
   }
   scrubOrphanOverlays(ctx.floor)
   delete ctx.floor.group.userData[USERDATA_KEY]

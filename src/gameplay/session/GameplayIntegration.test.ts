@@ -2,7 +2,7 @@
  * Continuous gameplay integration (Phase 1.8).
  * After spawn, only intentional loop transitions may relocate the player.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Vector3 } from 'three'
 import {
   buildUniversityFloor,
@@ -589,4 +589,86 @@ describe('GameplayIntegration Phase 1.8', () => {
     expect(floor.entities.size()).toBe(counts.entities)
     floor.dispose()
   }, 120_000)
+})
+
+function reliabilitySession() {
+  const setup = setupSession()
+  const { player, session, doors, floor } = setup
+  const second = doors.find((d) => d.build.entityId === 'classroom.second.door.main')!
+  const fire = doors.find((d) => d.build.entityId === 'staircase.arrival.firedoor')!
+  const archives = doors.filter((d) => d.build.entityId.startsWith('room.locked.'))
+  const play = vi.spyOn(session.audio, 'play')
+  const tick = (dt = 1 / 60) => session.update(dt, player.body, 0, false)
+  const expectBaseline = () => {
+    expect(archives).toHaveLength(3)
+    for (const door of [setup.classroomDoor, second, ...archives]) {
+      const locked = archives.includes(door)
+      expect(door.snapshot()).toMatchObject({
+        angle: 0, target: 0, state: 'closed', locked, access: locked ? 'locked' : 'interactive',
+      })
+      expect(door.isDirected() || door.hasPendingRestore()).toBe(false)
+      expect(door.build.hinge.rotation.y).toBe(0)
+      expect(setup.world.getColliderObject(door.colliderId)).toBe(door.build.doorCollider)
+    }
+  }
+  player.spawn(floor.spawnFeet)
+  session.notifyExternalReposition()
+  return { ...setup, second, fire, archives, play, tick, expectBaseline }
+}
+
+describe('Observation integrity and session reliability', () => {
+  it.each([ALL_OPEN_ID, 'still_working', 'the_audience', 'you_heard_it',
+    'the_missing_room', 'the_uninvited', 'closing_door'])(
+    'defers %s cleanup in the doorway and rejects unsafe replacement snapshots', (id) => {
+      const { world, floor, session, second, player, tick, play } = reliabilitySession()
+      const saved = second.snapshot()
+      const threshold = second.build.group.getWorldPosition(new Vector3())
+      expect(session.overrideCurrentAnomaly(id, { target: 'classroom.second' }).present).toBe(true)
+      player.body.setFeetPositionFromVector(threshold)
+      const open = second.getAngle()
+      expect(open).not.toBe(0)
+      session.overrideCurrentAnomaly(null)
+      tick()
+      expect(second.hasPendingRestore()).toBe(true)
+      expect(second.isDirected()).toBe(false)
+      expect(second.getAngle()).toBe(open)
+      expect(second.build.hinge.rotation.y).toBe(open)
+      expect(world.isPositionSafe(player.body, threshold)).toBe(true)
+      expect(session.overrideCurrentAnomaly('still_working').present).toBe(false)
+      expect(session.overrideCurrentAnomaly(ALL_OPEN_ID).present).toBe(false)
+      expect(player.body.getFeetPosition()).toEqual(threshold)
+      player.body.setFeetPositionFromVector(floor.spawnFeet)
+      tick()
+      expect(second.snapshot()).toEqual(saved)
+      expect(second.hasPendingRestore()).toBe(false)
+      expect(world.isPositionSafe(player.body, threshold)).toBe(false)
+      expect(play).not.toHaveBeenCalled()
+      expect(session.overrideCurrentAnomaly(ALL_OPEN_ID).present).toBe(true)
+      tick()
+      expect(second.isDirected() && second.isOpen()).toBe(true)
+      session.overrideCurrentAnomaly(null)
+      expect(second.snapshot()).toEqual(saved)
+      floor.dispose()
+    })
+
+  it('protects the full arc and cancels an older deferred target on takeover', () => {
+    const { floor, session, player, classroomDoor: door, tick, play } = reliabilitySession()
+    const hinge = door.build.hinge.getWorldPosition(new Vector3())
+    door.open(true)
+    player.body.setFeetPosition(hinge.x + 0.62, 0, hinge.z + 0.62)
+    door.restoreDefaultState(player.body)
+    expect(door.hasPendingRestore()).toBe(true)
+    expect(door.getAngle()).toBe(door.getOpenAngle())
+    player.body.setFeetPositionFromVector(floor.spawnFeet)
+    door.directPose(-0.88)
+    tick()
+    expect(door.hasPendingRestore()).toBe(false)
+    expect(door.getAngle()).toBe(-0.88)
+    door.restoreDefaultState(player.body)
+    tick()
+    expect(door.isClosed()).toBe(true)
+    expect(play).not.toHaveBeenCalled()
+    session.dispose()
+    floor.dispose()
+  })
 })

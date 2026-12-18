@@ -71,6 +71,7 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
   {
     // Former teaching door-open; retained as a weak catalogue entry.
     id: 'the_uninvited',
+    canApply: (ctx) => !!findDoor(ctx, 'classroom.second.door.main')?.canStageOpen(ctx.player),
     category: 'door',
     difficulty: 'easy',
     requiresAudio: false,
@@ -78,7 +79,7 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
       findDoor(ctx, 'classroom.second.door.main')?.open(true)
     },
     restore(ctx) {
-      findDoor(ctx, 'classroom.second.door.main')?.slamClosed(ctx.player)
+      findDoor(ctx, 'classroom.second.door.main')?.restoreDefaultState(ctx.player)
     },
   },
   {
@@ -229,6 +230,7 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
   },
   {
     id: 'closing_door',
+    canApply: (ctx) => !!findDoor(ctx, 'classroom.second.door.main')?.canStageOpen(ctx.player),
     category: 'door',
     difficulty: 'medium',
     requiresAudio: false,
@@ -238,7 +240,7 @@ export const ANOMALY_CATALOGUE: AnomalyDefinition[] = [
     },
     restore(ctx) {
       ctx.floor.group.userData._closingDoorAnomaly = false
-      findDoor(ctx, 'classroom.second.door.main')?.slamClosed(ctx.player)
+      findDoor(ctx, 'classroom.second.door.main')?.restoreDefaultState(ctx.player)
     },
   },
 ]

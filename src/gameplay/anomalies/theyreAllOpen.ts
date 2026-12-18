@@ -27,9 +27,8 @@ function participants(ctx: AnomalyContext): DoorController[] {
   const doors: DoorController[] = []
   for (const id of ids) {
     const door = ctx.doors.find((d) => d.build.entityId === id)
-    if (!door || door.hasPendingRestore() ||
-        ctx.floor.entities.get(id) !== door.build.doorLeaf ||
-        !door.sweepClear(ctx.player, door.getOpenAngle())) return []
+    if (!door || !door.canStageOpen(ctx.player) ||
+        ctx.floor.entities.get(id) !== door.build.doorLeaf) return []
     doors.push(door)
   }
   return doors
@@ -64,7 +63,7 @@ export function applyAllOpen(ctx: AnomalyContext): void {
     }
     active.set(ctx.floor, run)
   } catch (error) {
-    for (const leaf of run.leaves) leaf.door.restoreSnapshot(leaf.saved)
+    for (const leaf of run.leaves) leaf.door.restoreSnapshot(leaf.saved, ctx.player)
     throw error
   }
 }

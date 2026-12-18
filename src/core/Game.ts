@@ -719,10 +719,6 @@ export class Game {
       }
     }
 
-    for (const door of this.doorControllers) {
-      door.update(deltaSeconds, playerBody)
-    }
-
     if (this.player.isLocked() && this.doorInteraction && !paused && !victory) {
       const prompt = this.doorInteraction.update(this.camera, playerBody)
       if (prompt) {

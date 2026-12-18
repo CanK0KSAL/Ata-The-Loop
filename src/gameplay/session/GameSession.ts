@@ -213,6 +213,7 @@ export class GameSession {
     this.encounters.update(deltaSeconds, player)
     this.thoughts.update(deltaSeconds)
     this.footsteps.update(player, horizontalSpeed, sprinting)
+    for (const door of this.doors) door.update(deltaSeconds, player)
     this.doorAudio.update()
   }
 

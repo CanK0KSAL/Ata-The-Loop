@@ -22,7 +22,7 @@ import {
   type Texture,
 } from 'three'
 import type { AnomalyContext } from './AnomalyDefinition'
-import type { DoorController } from '../../world/interaction/DoorController'
+import type { DoorController, DoorSnapshot } from '../../world/interaction/DoorController'
 import type { PlayerCollider } from '../../physics/PlayerCollider'
 import type { UniversityFloorBuild } from '../../world/UniversityFloorBuilder'
 
@@ -134,11 +134,6 @@ interface ScreenSnapshot {
   emissive: string
   emissiveIntensity: number
   map: Texture | null
-}
-
-interface DoorSnapshot {
-  doorId: string
-  wasClosed: boolean
 }
 
 interface RoomRuntime {
@@ -370,7 +365,8 @@ export function evaluateStillWorkingApproach(
 
 export function canApplyStillWorking(ctx: AnomalyContext): boolean {
   for (const room of STILL_WORKING_ROOMS) {
-    if (!ctx.floor.entities.has(room.doorId) || !findDoor(ctx, room.doorId)) {
+    const door = findDoor(ctx, room.doorId)
+    if (!ctx.floor.entities.has(room.doorId) || !door || door.isDirected() || door.hasPendingRestore()) {
       return false
     }
     for (const id of room.monitorIds) {
@@ -567,23 +563,6 @@ function activateMonitor(
   }
 }
 
-function restoreDoorPresentation(
-  ctx: AnomalyContext,
-  doorSnap: DoorSnapshot,
-): void {
-  const door = findDoor(ctx, doorSnap.doorId)
-  if (!door) {
-    return
-  }
-  if (doorSnap.wasClosed) {
-    if (!door.isClosed()) {
-      door.forceClosed()
-    }
-  } else if (!door.isOpen()) {
-    door.open(true)
-  }
-}
-
 /**
  * Apply Still Working. All monitors stay inactive until approach choreography.
  */
@@ -614,7 +593,7 @@ export function applyStillWorking(
       screens.push(snap)
     }
     const door = findDoor(ctx, room.doorId)!
-    doors.push({ doorId: room.doorId, wasClosed: door.isClosed() })
+    doors.push(door.snapshot())
   }
 
   let desktopMap: Texture | null = null
@@ -672,7 +651,7 @@ export function applyStillWorking(
       ctx.floor.group.add(light)
       lights.push(light)
 
-      findDoor(ctx, room.doorId)!.open(true)
+      findDoor(ctx, room.doorId)!.stageOpen(ctx.player)
     }
 
     const state: StillWorkingRestoreState = {
@@ -694,7 +673,7 @@ export function applyStillWorking(
       restoreScreenSnapshot(ctx.floor.entities, snap)
     }
     for (const doorSnap of doors) {
-      restoreDoorPresentation(ctx, doorSnap)
+      findDoor(ctx, doorSnap.doorId)?.restoreSnapshot(doorSnap, ctx.player)
     }
     for (const light of lights) {
       light.parent?.remove(light)
@@ -722,7 +701,7 @@ export function restoreStillWorking(ctx: AnomalyContext): void {
   }
 
   for (const doorSnap of state.doors) {
-    restoreDoorPresentation(ctx, doorSnap)
+    findDoor(ctx, doorSnap.doorId)?.restoreSnapshot(doorSnap, ctx.player)
   }
 
   for (const light of state.lights) {

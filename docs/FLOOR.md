@@ -56,13 +56,7 @@ The three north-wall cupboards use real openings through the wall and dado, with
 
 ## Door collision
 
-Leaf AABBs are registered when **nearly closed** or **nearly fully open**.
-
-At ±90° the rotated leaf AABB stays thin (axis swap), so the open panel is solid without sealing the doorway. Mid-swing the leaf collider is removed to avoid a fat diagonal AABB choking the opening — that mid-swing gap is the remaining documented limitation.
-
-Closing refuses / aborts if the player overlaps the closed doorway or current leaf volume.
-
-They're All Open uses continuous leaf collision during directed motion. See [door sweep safety](COLLISION.md#directed-doors) for the exception to the normal mid-swing behavior.
+Manual and directed doors retain a solid leaf throughout the swing. Diagonal poses use an oriented collision box. See [door sweep safety](COLLISION.md#directed-doors).
 
 ### ATA-206 doorway fix (1.5.2)
 
