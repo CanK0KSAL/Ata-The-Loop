@@ -1,4 +1,4 @@
-# Developer Testing HUD (Phase 2.5)
+# Developer Testing HUD (Phase 2.6)
 
 DEV-only upper-left journey overlay for rapid gameplay and visual inspection.
 
@@ -18,7 +18,10 @@ DEV-only upper-left journey overlay for rapid gameplay and visual inspection.
 ```js
 __ATA_DEV__.hud.toggle()
 __ATA_DEV__.hud.snapshot()
+__ATA_DEV__.performance()
 ```
+
+The performance snapshot reports the last rendered frame's draw calls and triangles and resident geometry and texture counts. Compare the same camera and door positions. A closed opaque classroom door hides the workstation group only from outside that room. Any hinge movement restores it.
 
 ## Displayed fields
 

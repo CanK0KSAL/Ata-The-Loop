@@ -78,6 +78,7 @@ export interface UniversityFloorBuild {
   doors: FloorDoorSpec[]
   startClassroom: ClassroomBuild
   corridor: CorridorBuild
+  updateClassroomVisibility: (cameraZ: number) => void
   staircases: {
     arrival: StairConnectionInfo
     descent: StairConnectionInfo
@@ -236,6 +237,25 @@ export function buildUniversityFloor(
       // Room rotated PI; keep default open direction into corridor.
       openAngle: Math.PI / 2,
     })
+  }
+
+  // Opaque classroom doors hide the workstations from the corridor. Only
+  // toggle a parent, preserving each child visibility flag, transform and ID.
+  const stations = [startClassroom, second].map((room) => {
+    const furniture = new Group()
+    furniture.name = room.group.name + '.workstations'
+    const items = room.group.children.filter((child) =>
+      /\.(chair|desk|monitor)\./.test(child.name),
+    )
+    for (const item of items) furniture.add(item)
+    room.group.add(furniture)
+    return { furniture, door: room.doors[0]! }
+  })
+  const updateClassroomVisibility = (cameraZ: number) => {
+    const outside204 = cameraZ > plan.ewNorthZ + 0.1
+    const outside206 = cameraZ < plan.ewSouthZ - 0.1
+    stations[0].furniture.visible = !outside204 || stations[0].door.hinge.rotation.y !== 0
+    stations[1].furniture.visible = !outside206 || stations[1].door.hinge.rotation.y !== 0
   }
 
   const ewCenterZ = (plan.ewNorthZ + plan.ewSouthZ) / 2
@@ -523,6 +543,7 @@ export function buildUniversityFloor(
     doors,
     startClassroom,
     corridor,
+    updateClassroomVisibility,
     staircases,
     spawnFeet,
     spawnYawRadians: startClassroom.spawnYawRadians,

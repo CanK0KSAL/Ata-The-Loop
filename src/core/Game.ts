@@ -272,6 +272,7 @@ export class Game {
     this.endingScreen.dispose()
     this.audioSettings.dispose()
     this.collisionDebug?.dispose()
+    this.scene.onBeforeRender = () => {}
     this.floor?.dispose()
     this.doorControllers = []
     this.doorInteraction = null
@@ -360,6 +361,10 @@ export class Game {
   /** DEV controls — never advance the journey. */
   getDevApi(): Record<string, unknown> {
     return {
+      performance: () => {
+        const { render, memory } = this.renderer.info
+        return { calls: render.calls, triangles: render.triangles, ...memory }
+      },
       setSeed: (seed: number) => this.session?.setSeed(seed),
       forceNormal: () => this.session?.forceNormalAttempt(),
       forceAnomaly: (id: string) => this.session?.forceAnomaly(id),
@@ -536,6 +541,9 @@ export class Game {
     const floor = buildUniversityFloor()
     this.floor = floor
     this.scene.add(floor.group)
+    this.scene.onBeforeRender = (_renderer, _scene, camera) => {
+      floor.updateClassroomVisibility(camera.position.z)
+    }
     this.applyLightingPresentation()
 
     this.scene.updateMatrixWorld(true)
