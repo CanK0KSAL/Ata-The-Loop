@@ -32,7 +32,7 @@ Lighting scale and event density follow the floor presentation. Rejected crossin
 3. Sets localized stain opacity.
 4. Selects lighting profile + applies `lightingScale`.
 
-The repeated Floor 8 stays pristine. Only restart clears peak decay.
+Floor 8 starts pristine. Only restart clears peak decay.
 
 See `docs/ENVIRONMENTAL_DECAY.md`.
 

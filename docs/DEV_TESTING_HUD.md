@@ -24,7 +24,7 @@ __ATA_DEV__.hud.snapshot()
 
 Live values from `GameSession.getDevInspectionSnapshot()`:
 
-- Phase, narrative stage, logical floor, visit ID, repetition and completed descents
+- Phase, narrative stage, logical floor, visit ID and completed descents
 - B availability, named gate reason and trigger readiness
 - A motion and lock state, pending door restorations and emergency recoveries
 - Encounter ID, target, clues and encounter-specific diagnostics

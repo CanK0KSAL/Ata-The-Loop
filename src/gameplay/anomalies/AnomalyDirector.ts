@@ -166,9 +166,6 @@ export class AnomalyDirector {
         chosen = forced
       }
     } else if (this.visitsStarted === 1) {
-      // The first repeated Floor 8 stays ordinary.
-      chosen = null
-    } else if (this.visitsStarted === 2) {
       // Keep the existing first encounter before randomized selection.
       chosen =
         ANOMALY_CATALOGUE.find((a) => a.difficulty === 'introductory') ??

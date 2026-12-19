@@ -152,7 +152,7 @@ function prologueToFirstLoop(
 }
 
 describe('The descent through the university', () => {
-  it('walks out of ATA-204 and completes all nine real transfers without inspecting encounters', () => {
+  it('walks out of ATA-204 and completes all eight real transfers without inspecting encounters', () => {
     const { floor, world, player, classroomDoor, session, doors } = setupSession()
     const fire = doors.find((door) => door.build.entityId === 'staircase.arrival.firedoor')!
     const floors = [session.progression.getSnapshot().floor]
@@ -160,14 +160,14 @@ describe('The descent through the university', () => {
     const encounters: (string | null)[] = []
     expect(fire.isLocked()).toBe(true)
     prologueToFirstLoop(floor, world, player, classroomDoor, session)
-    for (let visit = 1; visit <= 9; visit++) {
+    for (let visit = 1; visit <= 8; visit++) {
       const current = session.progression.getSnapshot()
       floors.push(current.floor)
       decay.push(floor.materials.getDecay())
       encounters.push(session.anomalies.getActiveId())
       expect(current.visitId).toBe(visit)
       expect(floor.propApis.floorSigns.every((s) => s.getFloorLabel() === String(current.floor))).toBe(true)
-      if (visit === 9) break
+      if (visit === 8) break
       expect(fire.isOpen()).toBe(true)
       walk(player, world, session, corridorExitA(floor), { routeName: 'leave A' })
       const b = floor.staircases.descent
@@ -182,17 +182,17 @@ describe('The descent through the university', () => {
       walk(player, world, session, approachForward(session), { routeName: 'turn' })
       expect(walk(player, world, session, approachForwardPast(session), { routeName: 'cross' }).transitioned).toBe(true)
     }
-    expect(floors).toEqual([8, 8, 7, 6, 5, 4, 3, 2, 1, 0])
-    expect(decay.slice(0, -1)).toEqual([0, 0, 0.15, 0.25, 0.35, 0.5, 0.65, 0.8, 1])
-    expect(encounters.slice(0, 2)).toEqual([null, 'still_working'])
+    expect(floors).toEqual([8, 7, 6, 5, 4, 3, 2, 1, 0])
+    expect(decay.slice(0, -1)).toEqual([0, 0.15, 0.25, 0.35, 0.5, 0.65, 0.8, 1])
+    expect(encounters[0]).toBe('still_working')
     expect(encounters.at(-1)).toBeNull()
     expect(session.atmosphere.getProfile()).toBe('FINAL_SILENCE')
     expect(session.getUiState()).toBe('VICTORY')
     expect(world.getRecoveryCount()).toBe(0)
-    expect(session.loop.getState().intentionalTransitionCount).toBe(9)
+    expect(session.loop.getState().intentionalTransitionCount).toBe(8)
     session.restart(true)
     expect(session.getUiState()).toBe('START_SCREEN')
-    expect(session.progression.getSnapshot()).toMatchObject({ floor: 8, repetitionComplete: false })
+    expect(session.progression.getSnapshot()).toMatchObject({ floor: 8, visitId: 0 })
     expect(fire.isLocked()).toBe(true)
     expect(floor.materials.getDecay()).toBe(0)
     floor.dispose()
@@ -211,7 +211,7 @@ describe('The descent through the university', () => {
     expect(second.entry).toBe('A')
     expect(second.leaves.map((l) => l.saved)).toEqual(first.leaves.map((l) => l.saved))
     expect(second.leaves.every((l) => l.door.isOpen())).toBe(true)
-    for (const logicalFloor of [6, 5]) {
+    for (const logicalFloor of [5, 4]) {
       session.queueAnomalyNextAttempt(BEHIND_YOU_ID)
       cross()
       expectBaseline()
@@ -232,11 +232,12 @@ describe('The descent through the university', () => {
     const before = session.progression.getSnapshot()
     const b = floor.staircases.descent
     walk(player, world, session, corridorExitA(floor), { routeName: 'leave A' })
-    for (const target of [b.corridorSafe, b.farSafe, b.corridorSafe]) {
+    const bend = new Vector3(b.corridorSafe.x, 0, floor.staircases.arrival.corridorSafe.z)
+    for (const target of [bend, b.corridorSafe, b.farSafe, b.corridorSafe]) {
       expect(walk(player, world, session, target, { routeName: 'abort', maxSeconds: 30 }).transitioned).toBe(false)
     }
     expect(session.progression.getSnapshot()).toEqual(before)
-    expect(floor.materials.getDecay()).toBe(0)
+    expect(floor.materials.getDecay()).toBe(0.15)
     expect(world.getRecoveryCount()).toBe(0)
     floor.dispose()
   }, 60_000)
@@ -311,7 +312,7 @@ describe('The descent through the university', () => {
     expect(fire.isLocked() && fire.isClosed()).toBe(true)
     expect(session.progression.getSnapshot()).toMatchObject({ blockReason: null, visitId: 0 })
     cross()
-    expect(session.progression.getSnapshot()).toMatchObject({ floor: 8, visitId: 1 })
+    expect(session.progression.getSnapshot()).toMatchObject({ floor: 7, visitId: 1 })
     floor.dispose()
   })
 
@@ -335,13 +336,13 @@ describe('The descent through the university', () => {
     expect(check).toHaveBeenCalledTimes(1)
     expect(session.loop.getState().lastRejectedReason).toBe('session-gate-rejected')
     expect(p.getSnapshot()).toEqual(before)
-    expect(floor.materials.getDecay()).toBe(0)
+    expect(floor.materials.getDecay()).toBe(0.15)
     release()
     tick(1)
     expect(p.getSnapshot().visitId).toBe(1)
     walk(player, world, session, approachForward(session), { routeName: 'back from gate' })
     expect(walk(player, world, session, approachForwardPast(session), { routeName: 'retry' }).transitioned).toBe(true)
-    expect(p.getSnapshot()).toMatchObject({ floor: 7, visitId: 2, blockReason: null })
+    expect(p.getSnapshot()).toMatchObject({ floor: 6, visitId: 2, blockReason: null })
     expect(world.getRecoveryCount()).toBe(0)
     floor.dispose()
   })
@@ -358,7 +359,7 @@ describe('The descent through the university', () => {
     player.spawn(floor.spawnFeet.clone(), floor.spawnYawRadians)
     session.notifyExternalReposition()
     expect(session.progression.getSnapshot().floor).toBe(8)
-    expect(session.progression.getSnapshot().repetitionComplete).toBe(false)
+    expect(session.progression.getSnapshot().visitId).toBe(0)
     expect(session.narrative.getHighestStage()).toBe(8)
     expect(session.atmosphere.getProfile()).toBe('PRISTINE')
     expect(session.atmosphere.getPeakDecay()).toBe(0)
@@ -391,8 +392,8 @@ describe('The descent through the university', () => {
     session.overrideCurrentAnomaly(null)
     const normal = session.getDevInspectionSnapshot()
     expect(normal.anomalyPresent).toBe(false)
-    expect(session.progression.getSnapshot().floor).toBe(8)
-    expect(session.progression.getSnapshot().completedDescents).toBe(0)
+    expect(session.progression.getSnapshot().floor).toBe(7)
+    expect(session.progression.getSnapshot().completedDescents).toBe(1)
 
     session.atmosphere.previewFloor(1)
     expect(session.getDevInspectionSnapshot().environmentPreviewActive).toBe(true)
@@ -584,11 +585,12 @@ describe('Visit integrity and session reliability', () => {
     archives[0].unlock()
     archives[0].setAccessMode('interactive')
     archives[0].open(true)
+    session.queueNormalNextAttempt()
     play.mockClear()
     cross()
     expectBaseline()
     expect(fire.snapshot()).toMatchObject({ state: 'open', access: 'scripted', locked: false })
-    expect(session.getDevInspectionSnapshot()).toMatchObject({ logicalFloor: 8, anomalyPresent: false })
+    expect(session.getDevInspectionSnapshot()).toMatchObject({ logicalFloor: 7, anomalyPresent: false })
     expect(second.toggle(body)).toBe(true)
     tick(1)
     session.queueAnomalyNextAttempt(ALL_OPEN_ID)
@@ -599,9 +601,9 @@ describe('Visit integrity and session reliability', () => {
     cross()
     expectBaseline()
     expect(play).not.toHaveBeenCalled()
-    expect(session.narrative.getHighestStage()).toBe(6)
-    expect(floor.materials.getDecay()).toBeCloseTo(0.25)
-    expect(floor.propApis.floorSigns.every((s) => s.getFloorLabel() === '6')).toBe(true)
+    expect(session.narrative.getHighestStage()).toBe(5)
+    expect(floor.materials.getDecay()).toBeCloseTo(0.35)
+    expect(floor.propApis.floorSigns.every((s) => s.getFloorLabel() === '5')).toBe(true)
     expect(session.anomalies.getActiveId()).toBeNull()
     expect(fire.isOpen()).toBe(true)
     floor.dispose()
@@ -609,6 +611,7 @@ describe('Visit integrity and session reliability', () => {
 
   it('restores both manual classroom doors on restart and keeps preferences', () => {
     const { floor, classroomDoor, player, second, fire, session, tick, play, expectBaseline, cross } = reliabilitySession()
+    session.queueNormalNextAttempt()
     cross()
     session.audio.setMaster(0.27)
     session.thoughts.setEnabled(false)
@@ -621,7 +624,7 @@ describe('Visit integrity and session reliability', () => {
     expectBaseline()
     expect(fire.snapshot()).toMatchObject({ state: 'closed', access: 'locked', locked: true })
     expect(player.body.getFeetPosition().distanceTo(floor.spawnFeet)).toBeLessThan(0.01)
-    expect(session.progression.getSnapshot()).toMatchObject({ floor: 8, visitId: 0, repetitionComplete: false })
+    expect(session.progression.getSnapshot()).toMatchObject({ floor: 8, visitId: 0 })
     expect(session.audio.getDebug().master).toBe(0.27)
     expect(session.thoughts.getDeliveredIds()).toEqual([])
     expect(play).not.toHaveBeenCalled()
@@ -730,7 +733,7 @@ describe('Visit integrity and session reliability', () => {
   it('clears live evidence and stops simulation on the victory frame itself', () => {
     const setup = reliabilitySession()
     const { floor, session, second, cross, play, tick, expectBaseline } = setup
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) {
       session.queueNormalNextAttempt()
       cross()
     }

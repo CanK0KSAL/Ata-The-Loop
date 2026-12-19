@@ -1,19 +1,19 @@
-# The Descent · Phase 2.5
+# The Descent · Phase 2.6
 
-Daniel wakes in ATA-204 and needs to get out. Walk through the classroom door, follow the corridor to B and descend to the turn at the bottom. The same building reappears beyond A. The first repetition is ordinary. On later visits the player can investigate disturbances or walk past them.
+Daniel wakes in ATA-204 and needs to get out. Walk through the classroom door, follow the corridor to B and descend to the turn at the bottom. The same building reappears beyond A. On each visit the player can investigate disturbances or walk past them.
 
-**Logical journey**  8 → 8 → 7 → 6 → 5 → 4 → 3 → 2 → 1 → 0
+**Logical journey**  8 → 7 → 6 → 5 → 4 → 3 → 2 → 1 → 0
 
 Phase 2.5 retires entry-relative route decisions, anomaly scoring, failure counters and the Floor 8 penalty. Opening a door, noticing an encounter and returning up an unfinished descent have no effect on progression.
 
 ## Session flow
 
 - `PROLOGUE` starts with visit 0, A locked and B open.
-- `DESCENT` begins on visit 1 with the repeated Floor 8. Visits 2–9 each complete one floor of descent. The physical transfer number is the visit ID. The controller rejects skipped or repeated IDs.
+- `DESCENT` begins on visit 1 on Floor 7. Visits 1–8 each complete one floor of descent. The physical transfer number is the visit ID. The controller rejects skipped or repeated IDs.
 - `VICTORY` begins at Floor 0. No new encounter starts. Play Again and Menu reset the whole session, including encounter work, temporary ownership, gates, recovery, thoughts, lighting and decay. Preferences survive.
 - Pause freezes simulation, including door motion, scheduled actions and subtitles. The temporary final thought can play over the ending screen.
 
-[LoopController](LOOP_SYSTEM.md) validates and relocates before notifying GameSession. The session rebases footsteps, commits the visit, cancels the old encounter, restores snapshots and normalizes ordinary doors. The loop retains ownership of A. Signs, stage, noticeboards and atmosphere are synchronized before selection. AnomalyDirector alone reports the active encounter. The ordinary first repetition is followed by Still Working, then the existing seeded selection with ordinary visits and decay eligibility. DEV overrides remain available.
+[LoopController](LOOP_SYSTEM.md) validates and relocates before notifying GameSession. The session rebases footsteps, commits the visit, cancels the old encounter, restores snapshots and normalizes ordinary doors. The loop retains ownership of A. Signs, stage, noticeboards and atmosphere are synchronized before selection. AnomalyDirector alone reports the active encounter. Floor 7 features Still Working, then the existing seeded selection with ordinary visits and decay eligibility. DEV overrides remain available.
 
 ## Future authored gates
 

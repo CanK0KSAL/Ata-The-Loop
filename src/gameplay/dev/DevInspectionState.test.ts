@@ -12,17 +12,17 @@ function inspect(p: ProgressionController, anomalyId: string | null = null) {
 }
 
 describe('DEV journey inspection', () => {
-  it('distinguishes the repetition, arrival lock, gate and pending cleanup', () => {
+  it('distinguishes descent count, arrival lock, gate and pending cleanup', () => {
     const p = new ProgressionController()
     const text = () => formatDevInspectionLines(inspect(p)).join('\n')
     expect(text()).toContain('PROLOGUE')
-    expect(text()).toContain('REPETITION: PENDING')
+    expect(text()).toContain('DESCENTS: 0/8')
     expect(text()).toContain('A: closed  LOCKED')
     expect(text()).toContain('PENDING RESTORES: 1')
     expect(text()).toContain('B: OPEN')
     p.commitDescent(1)
     p.blockDescent(p.getVisitToken(), 'projector')
-    expect(text()).toContain('REPETITION: DONE')
+    expect(text()).toContain('DESCENTS: 1/8')
     expect(text()).toContain('B: projector')
     expect(text()).not.toMatch(/SCOR|ANSWER|CORRECT ROUTE/)
   })

@@ -39,7 +39,7 @@ Textures: procedural masks in `DetailTextures.ts` (non-circular scuff/drip/peel/
 
 ## Persistence
 
-Both visits to Floor 8 are pristine. Only committed descents advance the baseline.
+Floor 8 starts pristine. Only committed descents advance the baseline.
 Full restart / `atmosphere.reset()` → PRISTINE, 0 details.
 
 ## DEV

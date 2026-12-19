@@ -413,8 +413,8 @@ describe('The Audience (the_audience) — both classrooms', () => {
     expect(meta?.diagnostics).toMatch(/ATA-206: 12 chairs/)
 
     const prog: ProgressionSnapshot = {
-      phase: 'DESCENT', floor: 5, visitId: 4, completedDescents: 3,
-      repetitionComplete: true, descentAvailable: true, blockReason: null,
+      phase: 'DESCENT', floor: 5, visitId: 3, completedDescents: 3,
+      descentAvailable: true, blockReason: null,
     }
     const snap = buildDevInspectionSnapshot({
       progression: prog,

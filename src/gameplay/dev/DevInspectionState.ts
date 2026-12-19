@@ -55,7 +55,6 @@ export function formatDevInspectionLines(
   }
   lines.push(`STAGE: ${snap.narrativeStage}  PHASE: ${snap.phase}`)
   lines.push(`FLOOR: ${snap.logicalFloor}  VISIT: ${snap.visitId}  DESCENTS: ${snap.completedDescents}/8`)
-  lines.push(`REPETITION: ${snap.repetitionComplete ? 'DONE' : 'PENDING'}`)
   const access = snap.descentAvailable ? 'OPEN' : snap.blockReason ?? 'COMPLETE'
   lines.push(`B: ${access}  TRIGGER: ${snap.forwardTriggerArmed ? 'ARMED' : 'WAIT'}`)
   lines.push(`A: ${snap.arrivalDoorState}  ${snap.arrivalLocked ? 'LOCKED' : 'UNLOCKED'}`)

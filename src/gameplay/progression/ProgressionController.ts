@@ -2,7 +2,6 @@ export interface ProgressionSnapshot {
   phase: 'PROLOGUE' | 'DESCENT' | 'VICTORY'
   floor: number
   visitId: number
-  repetitionComplete: boolean
   completedDescents: number
   descentAvailable: boolean
   blockReason: string | null
@@ -10,20 +9,19 @@ export interface ProgressionSnapshot {
 
 const START_FLOOR = 8
 
-/** The physical loop numbers successful transfers from one, including the repetition. */
+/** The physical loop numbers successful transfers from one. */
 export class ProgressionController {
   private visitId = 0
   private visitToken = Symbol()
   private gate: { reason: string } | null = null
 
   getSnapshot(): ProgressionSnapshot {
-    const completedDescents = Math.max(0, this.visitId - 1)
+    const completedDescents = this.visitId
     const floor = START_FLOOR - completedDescents
     return {
       phase: this.visitId === 0 ? 'PROLOGUE' : floor === 0 ? 'VICTORY' : 'DESCENT',
       floor,
       visitId: this.visitId,
-      repetitionComplete: this.visitId > 0,
       completedDescents,
       descentAvailable: this.canDescend(),
       blockReason: this.gate?.reason ?? null,
@@ -31,7 +29,7 @@ export class ProgressionController {
   }
 
   canDescend(): boolean {
-    return this.visitId <= START_FLOOR && !this.gate
+    return this.visitId < START_FLOOR && !this.gate
   }
 
   /** Capture at encounter start. Even the same floor on a replay has a new token. */

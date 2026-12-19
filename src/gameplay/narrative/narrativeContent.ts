@@ -27,20 +27,6 @@ export const THOUGHTS: ThoughtDef[] = [
     durationMs: 2600,
   },
   {
-    id: 'loop.first',
-    text: "Wait... I'm still on the eighth floor.",
-    minStage: 8,
-    once: 'session',
-    durationMs: 3800,
-  },
-  {
-    id: 'loop.still_eight',
-    text: 'I just went down.',
-    minStage: 8,
-    once: 'session',
-    durationMs: 4200,
-  },
-  {
     id: 'still_working.who',
     text: "Who's using them?",
     minStage: 8,

@@ -16,7 +16,7 @@ Existing corridor noticeboards receive stage-based content via canvas textures (
 
 ## Internal thoughts
 
-`ThoughtController` + `SubtitleOverlay`: bottom-center italic subtitles, queue/priority, pause-aware, once-per-session/stage. No TTS, no speaker labels, no constant commentary. Daniel notices the repeated eighth floor once. Still Working can prompt “Who’s using them?” when a monitor activates. Leaving the floor clears unfinished thoughts. The pause reminder reads “Find a way out of the building.”
+`ThoughtController` + `SubtitleOverlay`: bottom-center italic subtitles, queue/priority, pause-aware, once-per-session/stage. No TTS, no speaker labels, no constant commentary. Still Working can prompt “Who’s using them?” when a monitor activates. Leaving the floor clears unfinished thoughts. The pause reminder reads “Find a way out of the building.”
 
 ## Final thought
 

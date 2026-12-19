@@ -29,13 +29,11 @@ function setup() {
 }
 
 describe('AnomalyDirector', () => {
-  it('first visit is ordinary, second features Still Working', () => {
+  it('first arrival features Still Working', () => {
     const { director } = setup()
     const first = director.beginAttempt()
-    expect(first.present).toBe(false)
-    const second = director.beginAttempt()
-    expect(second.present).toBe(true)
-    expect(second.id).toBe('still_working')
+    expect(first.present).toBe(true)
+    expect(first.id).toBe('still_working')
   })
 
   it('applies and restores attempt-specific state', () => {

@@ -12,7 +12,7 @@ Familiar rooms deteriorate as that account falls apart. The player can linger ov
 
 ## Playable foundation
 
-[The Descent](GAMEPLAY_SYSTEM.md) uses one university floor, a single introductory repetition, eight downward steps and a temporary Floor 0 completion screen. The authored opening, mandatory encounters, confrontation and testimony remain future work.
+[The Descent](GAMEPLAY_SYSTEM.md) uses one university floor, eight downward steps and a temporary Floor 0 completion screen. The authored opening, mandatory encounters, confrontation and testimony remain future work.
 
 ## Technology constraints
 

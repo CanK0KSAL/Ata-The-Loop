@@ -13,7 +13,7 @@ LOOP:      corridor ← Stair A vestibule ←───────────�
 
 ## Descent from B
 
-A has no transition source. Only a successful physical crossing of B increments the transfer number. The first transfer establishes the repetition. See [the journey model](GAMEPLAY_SYSTEM.md).
+A has no transition source. Only a successful physical crossing of B increments the transfer number. The first transfer arrives on Floor 7. See [the journey model](GAMEPLAY_SYSTEM.md).
 
 
 1. Descend B to lower landing (`y ≈ −3.4`).

@@ -60,7 +60,7 @@ function descend(player: TestLoopPlayer, session: GameSession): void {
   expect(session.progression.getSnapshot().visitId).toBe(before + 1)
 }
 
-describe('Floor signage and first repetition', () => {
+describe('Floor signage and direct descent', () => {
   it('starts synchronized at Floor 8 with presentation text', () => {
     const { floor } = setup()
     expectAllSigns(floor, '8')
@@ -80,7 +80,7 @@ describe('Floor signage and first repetition', () => {
 
   it('updates all four signs even when an encounter is missed', () => {
     const { floor, session, player } = setup()
-    for (const logicalFloor of [8, 7, 6, 5, 4, 3, 2, 1, 0]) {
+    for (const logicalFloor of [7, 6, 5, 4, 3, 2, 1, 0]) {
       descend(player, session)
       expectAllSigns(floor, String(logicalFloor))
       expect(session.narrative.getHighestStage()).toBe(Math.max(1, logicalFloor))
@@ -117,19 +117,16 @@ describe('Floor signage and first repetition', () => {
     for (let i = 0; i < 40; i += 1) {
       session.thoughts.update(0.5)
     }
-    session.narrative.onFirstLoop()
-    const pending = session.thoughts.getPendingIds()
-    expect(pending[0]).toBe('loop.first')
-    expect(pending).toContain('loop.still_eight')
-    expect(session.thoughts.tryTrigger('loop.first')).toBe(false)
+    session.narrative.onDescent(7)
+    expect(session.thoughts.getPendingIds()).toEqual([])
+    expect(session.thoughts.tryTrigger('wake.fell_asleep')).toBe(false)
     floor.dispose()
   })
 
   it('reacts to Still Working only on activation and clears monitors on descent', () => {
     const { session, player, floor } = setup()
     descend(player, session)
-    expect(session.anomalies.getActiveId()).toBeNull()
-    descend(player, session)
+    expect(session.progression.getSnapshot().floor).toBe(7)
     expect(session.anomalies.getActiveId()).toBe('still_working')
     expect(session.thoughts.getPendingIds()).toEqual([])
     const opening = floor.corridor.openings.secondClassroomDoor

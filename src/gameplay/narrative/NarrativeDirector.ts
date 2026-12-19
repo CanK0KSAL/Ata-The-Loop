@@ -42,11 +42,6 @@ export class NarrativeDirector {
     this.thoughts.tryTrigger('wake.go_home', 10)
   }
 
-  onFirstLoop(): void {
-    this.thoughts.tryTrigger('loop.first', 30)
-    this.thoughts.tryTrigger('loop.still_eight', 25)
-  }
-
   onDescent(floor: number): void {
     this.unlockStage(stageFromFloor(floor))
     // Only queue the current floor's beat. A quick descent can interrupt it.

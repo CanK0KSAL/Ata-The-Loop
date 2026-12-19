@@ -9,7 +9,7 @@ The floor baseline combines the shared geometry, narrative stage, persistent env
 1. B transfers the player to A and the session commits the visit.
 2. Cancel scheduled actions, restore the old encounter and normalize classroom and cupboard doors.
 3. Apply the new floor signs, narrative stage, noticeboards and environmental presentation.
-4. Set arrival side A before selecting an encounter. The repeated Floor 8 stays ordinary in production. Floor 0 skips selection.
+4. Set arrival side A before selecting an encounter. The first arrival on Floor 7 features Still Working. Floor 0 skips selection.
 
 Encounter state and player attention have no effect on progression. The existing attempt IDs used for timers now follow visit IDs.
 

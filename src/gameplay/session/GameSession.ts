@@ -384,8 +384,7 @@ export class GameSession {
     this.restoreInteractiveBaseline()
     this.thoughts.clearPending()
     this.syncFloorSigns(visit.floor)
-    if (visit.visitId === 1) this.narrative.onFirstLoop()
-    else this.narrative.onDescent(visit.floor)
+    this.narrative.onDescent(visit.floor)
     this.applyEnvironmentalBaseline()
 
     if (visit.phase === 'VICTORY') {

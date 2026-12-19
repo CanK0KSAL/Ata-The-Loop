@@ -45,7 +45,7 @@ Open the URL printed in the terminal (usually `http://localhost:5173`).
 
 **Phase 2.5 · The Descent** — Find a way out of the building.
 
-- Wake in ATA-204, follow the corridor to Staircase B and descend. The first flight brings you back to Floor 8.
+- Wake in ATA-204, follow the corridor to Staircase B and descend. The first flight leads from Floor 8 to Floor 7.
 - Each further descent takes you one floor closer to Floor 0. Staircase A closes behind you once you clear the doorway.
 - Encounters are optional. The previous anomaly puzzle and wrong-route reset have been retired.
 - Encounters include The Audience (chairs), Still Working (monitors), The Missing Room (sealed doorway), The Watcher (unobserved corridor chair), You Heard It (whiteboard accusations), Behind You (damp footprints and corridor lights), They're All Open (classroom and archive doors)
