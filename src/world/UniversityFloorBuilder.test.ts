@@ -658,6 +658,7 @@ describe('UniversityFloorBuilder', () => {
       waypoints: [
         ...floor.routeSamples.toCorridor.slice(1),
         midCorridor.clone(),
+        new Vector3(stair.corridorSafe.x, 0, floor.staircases.arrival.corridorSafe.z),
         stair.corridorSafe.clone(),
         flightMid.clone(),
         stair.farSafe.clone(),

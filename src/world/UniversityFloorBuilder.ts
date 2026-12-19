@@ -598,6 +598,7 @@ export function buildUniversityFloor(
     dispose: () => {
       arrivalBuild.disposeShared?.()
       descentBuild.disposeShared?.()
+      corridor.serviceBay.dispose()
       decayDetails.dispose()
       entities.clear()
       lights.clear()

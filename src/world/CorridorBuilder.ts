@@ -12,6 +12,7 @@ import type { CorridorPlan, FloorConfig } from './FloorConfig'
 import type { EntityRegistry } from './EntityRegistry'
 import type { WorldMaterialLibrary } from './WorldMaterials'
 import { applyBoxPhysicalUVs } from './materials/SurfaceMapping'
+import { buildServiceBay } from './architecture/ServiceBay'
 import { buildWallSegments } from './architecture/WallBuilder'
 import {
   createClassroomDoor,
@@ -31,6 +32,7 @@ import {
 } from './props/CorridorProps'
 
 export interface CorridorBuild {
+  serviceBay: ReturnType<typeof buildServiceBay>
   group: Group
   doors: DoorBuild[]
   lockedDoorIds: string[]
@@ -128,7 +130,10 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     collisionMeshes,
     entities,
   )
-  addCeilingRails(group, materials, ewCenterX, ewLength, ewNorthZ, ewSouthZ, h, 'ew')
+  const serviceBay = buildServiceBay(plan, config, materials, collisionMeshes)
+  group.add(serviceBay.root)
+  addCeilingRails(group, materials, (ewMinX + serviceBay.start) / 2, serviceBay.start - ewMinX, ewNorthZ, ewSouthZ, h, 'west')
+  addCeilingRails(group, materials, (ewMaxX + serviceBay.end) / 2, ewMaxX - serviceBay.end, ewNorthZ, ewSouthZ, h, 'east')
 
   // North wall only outside classroom footprint (avoid double colliders).
   const classroomHalfW = 4
@@ -427,7 +432,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
 
   // ATA-204 / ATA-206 corridor-facing room signs (flush, clear of frames).
   const sign204 = createRoomNumberSign(materials, 'corridor.sign.ata204', 'ATA-204')
-  sign204.position.set(-1.05, 0, ewNorthZ + 0.02)
+  sign204.position.set(-1.05, -0.26, ewNorthZ + 0.02) // Below the service return line.
   group.add(sign204)
   entities.register('corridor.sign.ata204', sign204)
 
@@ -661,16 +666,20 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   mainFixtures.forEach((fx, i) => {
     const id = `corridor.light.${(i + 1).toString().padStart(2, '0')}`
     const fixture = createFluorescent(materials, id)
-    fixture.position.set(fx.x, h - 0.08, fx.z)
+    const inBay = fx.x > serviceBay.start && fx.x < serviceBay.end
+    if (inBay) serviceBay.mountFixture(fx.x, fx.z)
+    const ceilingY = inBay ? serviceBay.soffit : h
+    fixture.position.set(fx.x, ceilingY - 0.08, fx.z)
     if (Math.abs(fx.x - nsCenterX) < 0.1) {
       fixture.rotation.y = Math.PI / 2
     }
     group.add(fixture)
     entities.register(id, fixture)
 
-    const intensity = fx.secondary ? 7.5 : 10
-    const light = new PointLight(0xfff1d6, intensity, 7.5, 2)
-    light.position.set(fx.x, h - 0.35, fx.z)
+    const intensity = inBay ? (fx.secondary ? 6.4 : 8.6) : (fx.secondary ? 7.5 : 10)
+    const tint = inBay ? (fx.secondary ? 0xffe6bc : 0xe4f6ff) : 0xfff1d6
+    const light = new PointLight(tint, intensity, inBay ? 5.3 : 7.5, 2)
+    light.position.set(fx.x, ceilingY - 0.35, fx.z)
     light.name = `${id}.point`
     group.add(light)
     options.onLightCreated?.({
@@ -679,6 +688,8 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
       baseIntensity: intensity,
     })
   })
+
+  serviceBay.bake()
 
   // Walk / clearance samples along centreline (away from wall props).
   for (let x = ewMinX + 1.8; x <= ewMaxX - 0.5; x += 1.1) {
@@ -696,6 +707,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
 
   return {
     group,
+    serviceBay,
     doors,
     lockedDoorIds,
     collisionMeshes,

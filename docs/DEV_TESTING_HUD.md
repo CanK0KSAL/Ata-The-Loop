@@ -21,7 +21,7 @@ __ATA_DEV__.hud.snapshot()
 __ATA_DEV__.performance()
 ```
 
-The performance snapshot reports the last rendered frame's draw calls and triangles and resident geometry and texture counts. Compare the same camera and door positions. A closed opaque classroom door hides the workstation group only from outside that room. Any hinge movement restores it.
+The performance snapshot reports the last rendered frame's draw calls and triangles, resident geometry and texture counts, service architecture state and model load status. Compare the same camera and door positions. A closed opaque classroom door hides the workstation group only from outside that room. Any hinge movement restores it. F3 shows the permanent service collision proxies.
 
 ## Displayed fields
 

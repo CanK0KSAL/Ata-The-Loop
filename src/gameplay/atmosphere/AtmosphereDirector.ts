@@ -186,6 +186,7 @@ export class AtmosphereDirector {
     this.floor.lights.setProfile(presentation.lightingProfile)
     this.floor.lights.setGlobalIntensityScale(presentation.lightingScale)
     this.floor.materials.setDecay(presentation.decay)
+    this.floor.corridor.serviceBay.setDecay(presentation.decay)
     // Cumulative env details keyed by decay (not a single opacity ramp).
     this.floor.decayDetails?.setDecay(presentation.decay)
     this.onLighting?.(presentation.lightingProfile)

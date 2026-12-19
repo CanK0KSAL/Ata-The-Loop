@@ -47,6 +47,17 @@ License text: https://creativecommons.org/publicdomain/zero/1.0/
 
 No licensed recordings are bundled. See `docs/AUDIO_DISCOVERY.md`.
 
+## Service corridor models (Phase 2.6)
+
+Both downloads are [Poly Haven CC0 assets](https://polyhaven.com/license). The source glTF buffers and images were checked against the provider's file hashes. Each local GLB embeds the 1K JPEG base colour, tangent normal and packed AO/roughness/metalness maps. The red channel also supplies glTF occlusion. No remote requests are needed during play.
+
+| Model and creator | Local file | In-game use and changes |
+| --- | --- | --- |
+| [Utility Box 02](https://polyhaven.com/a/utility_box_02) by James Ray Cock | `public/models/utility_box_02.glb` (2,028,064 bytes) | R-2 distribution recess opposite ATA-206. Packed the 6,268-triangle export into a GLB, centred it on the wall mount and applied a uniform 0.88 scale at runtime. |
+| [Modular Industrial Pipes 01](https://polyhaven.com/a/modular_industrial_pipes_01) by Jorge Camacho | `public/models/industrial_pipe_02.glb` (2,121,696 bytes) | Retained the 648-triangle pipe 02 module, removed the kit layout and unused parts, packed as GLB. Two full-scale risers share geometry and material behind the access covers. Reduced metallic response for the unprobed recess. |
+
+The fitted grid, horizontal service lines, valve, cable tray, mounts and fallback fittings are original procedural geometry. The straight runs match the corridor bays and avoid shipping the rest of the modular kit.
+
 ## Libraries (runtime)
 
 | Library | License | Notes |

@@ -363,7 +363,8 @@ export class Game {
     return {
       performance: () => {
         const { render, memory } = this.renderer.info
-        return { calls: render.calls, triangles: render.triangles, ...memory }
+        return { calls: render.calls, triangles: render.triangles, ...memory,
+          models: this.floor?.corridor.serviceBay.status, architecture: this.floor?.corridor.serviceBay.state }
       },
       setSeed: (seed: number) => this.session?.setSeed(seed),
       forceNormal: () => this.session?.forceNormalAttempt(),
@@ -528,7 +529,7 @@ export class Game {
     const lib = getSharedTextureLibrary()
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy()
     lib.setMaxAnisotropy(Math.min(8, maxAniso || 4))
-    await lib.preloadAvailable()
+    await Promise.all([lib.preloadAvailable(), this.floor?.corridor.serviceBay.ready])
     // Refresh maps on already-built materials after first successful preload.
     const decay = this.floor?.materials.getDecay() ?? 0
     this.floor?.materials.setDecay(decay)

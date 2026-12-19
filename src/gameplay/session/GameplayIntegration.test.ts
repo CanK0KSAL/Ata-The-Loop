@@ -157,12 +157,16 @@ describe('The descent through the university', () => {
     const fire = doors.find((door) => door.build.entityId === 'staircase.arrival.firedoor')!
     const floors = [session.progression.getSnapshot().floor]
     const decay = [floor.materials.getDecay()]
+    const bay = floor.corridor.serviceBay
+    expect(bay.state).toBe('occupied')
     const encounters: (string | null)[] = []
     expect(fire.isLocked()).toBe(true)
     prologueToFirstLoop(floor, world, player, classroomDoor, session)
     for (let visit = 1; visit <= 8; visit++) {
       const current = session.progression.getSnapshot()
       floors.push(current.floor)
+      if (current.floor === 4) expect(bay.state).toBe('neglected')
+      if (current.floor === 1) expect(bay.state).toBe('service')
       decay.push(floor.materials.getDecay())
       encounters.push(session.anomalies.getActiveId())
       expect(current.visitId).toBe(visit)
@@ -195,6 +199,7 @@ describe('The descent through the university', () => {
     expect(session.progression.getSnapshot()).toMatchObject({ floor: 8, visitId: 0 })
     expect(fire.isLocked()).toBe(true)
     expect(floor.materials.getDecay()).toBe(0)
+    expect(bay.state).toBe('occupied')
     floor.dispose()
   }, 180_000)
 
@@ -505,6 +510,8 @@ describe('The descent through the university', () => {
       session.overrideCurrentAnomaly(null)
       session.queueNormalNextAttempt()
       const descent = floor.staircases.descent
+      const bend = new Vector3(descent.corridorSafe.x, 0, floor.staircases.arrival.corridorSafe.z)
+      walk(player, world, session, bend, { routeName: `R-${i}-bend`, maxSeconds: 28 })
       walk(player, world, session, descent.corridorSafe.clone(), {
         routeName: `R-${i}`,
         maxSeconds: 28,
@@ -517,6 +524,7 @@ describe('The descent through the university', () => {
       walk(player, world, session, corridorExitA(floor), { routeName: `R-${i}o` })
     }
 
+    expect(world.getRecoveryCount()).toBe(0)
     expect(world.getColliderIds().length).toBe(counts.colliders)
     expect(world.getWalkSurfaceIds().length).toBe(counts.walkSurfaces)
     expect(floor.entities.size()).toBe(counts.entities)

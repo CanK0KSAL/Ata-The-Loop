@@ -37,6 +37,18 @@ AtmosphereDirector.applyPresentation
 Catalog: `EnvironmentalDetailCatalog.ts` — stable IDs, `minDecay`, reusable instances.  
 Textures: procedural masks in `DetailTextures.ts` (non-circular scuff/drip/peel/…).
 
+## Service corridor (Phase 2.6)
+
+The east–west hall at ATA-204 and ATA-206 uses one permanent frame, backed by the existing slab. The suspended grid is 2.69 m high. The opposed piers leave 2.30 m between structural faces. Permanent collision proxies cover the piers, beams and both service recesses. Changing a preview never changes the collision world.
+
+| Production decay | Physical state |
+| --- | --- |
+| Below 0.35 | Occupied. Complete ceiling, closed riser covers, two grilles and three supported lights. |
+| 0.35 to below 0.80 | Neglected. A failed coupling exposes a pipe run, one panel sags, and damp tracks reach the floor. |
+| 0.80 and above | Service. Most infill and both covers are gone. The slab, risers, cable tray, heating valve and hangers are exposed. |
+
+`AtmosphereDirector` applies the same presentation to production, preview, restore and restart. Preview does not advance the visit. Fixtures 04–06 retain their IDs for Behind You. ServiceModels loads two local GLBs once per floor build and releases shared resources when that build is disposed. Failed or incompatible models leave the built-in fittings visible.
+
 ## Persistence
 
 Floor 8 starts pristine. Only committed descents advance the baseline.
@@ -62,11 +74,11 @@ F8 testing HUD shows active detail counts and material variant.
 | THE WATCHER (`the_watcher`) | **Implemented (2.3.4)** | Anomaly-owned corridor chair; shared chair materials track decay |
 | YOU HEARD IT (`you_heard_it`) | **Implemented (2.3.5)** | Overlay writing only; shared whiteboard material / decay unchanged |
 | BEHIND YOU (`behind_you`) | **Implemented (2.3.6)** | Fixture overrides only; does not re-enable profile-disabled lights |
-| THEY ARE ALL OPEN | Not yet | Multi-door encounter timing |
+| THEY'RE ALL OPEN (`theyre_all_open`) | **Implemented (2.3.7)** | Directed classroom and archive doors retain their original sweep and restoration rules |
 
 ## Limitations
 
 - Procedural masks, not photoreal peel atlases.
 - Furniture dust is approximate world placement, not per-desk UV paint.
-- Lighting overhaul still Phase 2.4.
+- The revised lighting and suspended ceiling cover only the classroom section.
 - Artistic acceptance requires desktop comparison of Floors 8→1.

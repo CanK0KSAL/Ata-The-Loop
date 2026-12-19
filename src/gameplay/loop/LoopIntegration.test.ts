@@ -235,8 +235,14 @@ describe('Loop integration routes', () => {
       waypointIndex: 2,
     })
 
-    // Subsequent loops: corridor → B → transition (no classroom).
+    // Follow the long hall to the turn before entering the short wing to B.
+    const bend = new Vector3(descent.corridorSafe.x, 0, afterExit.z)
     for (let n = 2; n <= 5; n += 1) {
+      expect(walkWithLoop(player, world, loop, bend, {
+        routeName: `ROUTE-B-loop${n}-bend`,
+        waypointIndex: 0,
+        maxSeconds: 28,
+      }).transitioned).toBe(false)
       walkWithLoop(player, world, loop, descent.corridorSafe.clone(), {
         routeName: `ROUTE-B-loop${n}-enter`,
         waypointIndex: 0,
