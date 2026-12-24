@@ -196,6 +196,7 @@ export function buildSecondaryClassroom(
   const door = createClassroomDoor(doorW, doorH, materials, {
     entityId: `${PREFIX}.door.main`,
     hingeSide: 'left',
+    visionPanel: true,
   })
   door.group.position.set(0, 0, halfL)
   group.add(door.group)

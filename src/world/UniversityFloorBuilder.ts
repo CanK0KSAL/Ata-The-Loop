@@ -1,5 +1,5 @@
 import {
-  AmbientLight,
+  AmbientLight, Box3, Frustum, Matrix4, Sphere, type Camera,
   Group,
   HemisphereLight,
   Vector3,
@@ -78,7 +78,7 @@ export interface UniversityFloorBuild {
   doors: FloorDoorSpec[]
   startClassroom: ClassroomBuild
   corridor: CorridorBuild
-  updateClassroomVisibility: (cameraZ: number) => void
+  updateClassroomVisibility: (cameraZ: number, camera?: Camera) => void
   staircases: {
     arrival: StairConnectionInfo
     descent: StairConnectionInfo
@@ -240,23 +240,71 @@ export function buildUniversityFloor(
     })
   }
 
-  // Opaque classroom doors hide the workstations from the corridor. Only
+  // A glazed door needs a portal test even when the hinge is closed. Only
   // toggle a parent, preserving each child visibility flag, transform and ID.
+  group.updateMatrixWorld(true)
   const stations = [startClassroom, second].map((room) => {
     const furniture = new Group()
     furniture.name = room.group.name + '.workstations'
     const items = room.group.children.filter((child) =>
       /\.(chair|desk|monitor)\./.test(child.name),
     )
-    for (const item of items) furniture.add(item)
     room.group.add(furniture)
-    return { furniture, door: room.doors[0]! }
+    // Project a conservative horizontal disc about each pivot. This also covers
+    // chairs rotated by The Audience, without touching encounter visibility.
+    const discs = items.map(item => {
+      const centre = item.getWorldPosition(new Vector3())
+      const box = new Box3().setFromObject(item)
+      const radius = Math.hypot(
+        Math.max(centre.x - box.min.x, box.max.x - centre.x),
+        Math.max(centre.z - box.min.z, box.max.z - centre.z),
+      ) + 0.12
+      const holder = new Group()
+      furniture.add(holder)
+      holder.add(item)
+      return { holder, centre, radius }
+    })
+    const door = room.doors[0]!
+    const opening = new Sphere(door.group.getWorldPosition(new Vector3()).setY(1.05), 1.28)
+    return { furniture, door, discs, opening }
   })
-  const updateClassroomVisibility = (cameraZ: number) => {
-    const outside204 = cameraZ > plan.ewNorthZ + 0.1
-    const outside206 = cameraZ < plan.ewSouthZ - 0.1
-    stations[0].furniture.visible = !outside204 || stations[0].door.hinge.rotation.y !== 0
-    stations[1].furniture.visible = !outside206 || stations[1].door.hinge.rotation.y !== 0
+  const frustum = new Frustum()
+  const vp = new Matrix4()
+  const portal = new Sphere(new Vector3(plan.secondClassroomDoorX, 1.53, plan.ewSouthZ), 0.5)
+  const updateClassroomVisibility = (cameraZ: number, camera?: Camera) => {
+    const x = camera?.position.x ?? 0
+    const inside204 = cameraZ <= plan.ewNorthZ + 0.1 && Math.abs(x) <= startClassroom.config.width / 2 + 0.1
+    const inside206 = cameraZ >= plan.ewSouthZ - 0.1 &&
+      Math.abs(x - portal.center.x) <= second.config.width / 2 + 0.1 && cameraZ <= plan.ewSouthZ + second.config.length
+    if (camera) frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    const o = plan.office
+    corridor.details.office.visible = !camera || corridor.securityDoor.hinge.rotation.y !== 0 ||
+      (x >= plan.nsEastX - 0.15 && cameraZ >= o.z0 && cameraZ <= o.z1)
+    for (let i = 0; i < stations.length; i++) {
+      const { furniture, door, discs, opening } = stations[i]
+      const inside = i === 0 ? inside204 : inside206
+      const open = door.hinge.rotation.y !== 0
+      const side = i === 0 ? -1 : 1
+      const distance = (opening.center.z - cameraZ) * side
+      const dx = opening.center.x - x
+      // The clear aperture spans 211 mm between two 63 mm deep beads.
+      const pane = camera && i === 1 && frustum.intersectsSphere(portal) &&
+        Math.abs(dx) <= 0.2 + 3.6 * Math.abs(distance)
+      // The return wall of the dogleg blocks both portals from the lobby.
+      const behindTurn = cameraZ <= plan.waiting.z1 && x <= plan.link.x1
+      const visible = !behindTurn && (open ? !camera || frustum.intersectsSphere(opening) : !!pane)
+      furniture.visible = inside || (visible && (!camera || distance >= -0.1))
+      if (!furniture.visible) continue
+      const half = open ? config.doorWidth / 2 + 0.09 : 0.15
+      const left = dx - half, right = dx + half
+      const l = Math.hypot(distance, left), r = Math.hypot(distance, right)
+      for (const { holder, centre, radius } of discs) {
+        const depth = side * (centre.z - cameraZ)
+        const offset = (centre.x - x) * distance
+        holder.visible = !camera || inside || distance < 0.1 ||
+          (offset >= depth * left - radius * l && offset <= depth * right + radius * r)
+      }
+    }
   }
 
   const nsCenterX = (plan.nsWestX + plan.nsEastX) / 2

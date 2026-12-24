@@ -22,6 +22,7 @@ export interface DoorBuild {
 
 export interface CreateDoorOptions {
   entityId?: string
+  visionPanel?: boolean
   fireExit?: boolean
   /** Which vertical edge holds the hinge when viewed from inside the room. */
   hingeSide?: DoorHingeSide
@@ -90,7 +91,20 @@ export function createClassroomDoor(
     doorLeaf.add(mesh)
     return mesh
   }
-  if (options.fireExit) {
+  if (options.visionPanel) {
+    // Four solid stiles/rails surround a real aperture at standing eye height.
+    const w = 0.235, h = 0.77, y = 1.53 - height / 2
+    const stile = (leafWidth - w) / 2
+    for (const sign of [-1, 1]) {
+      part('stile.' + sign, stile, leafHeight, leafThickness, sign * (stile + w) / 2, 0, 0)
+      const span = (leafHeight - h) / 2 - sign * y
+      part('rail.' + sign, w, span, leafThickness, 0, y + sign * (span + h) / 2, 0)
+      part('bead.side.' + sign, 0.024, h + 0.04, 0.063, sign * w / 2, y, 0, materials.metalDark)
+      part('bead.end.' + sign, w, 0.024, 0.063, 0, y + sign * h / 2, 0, materials.metalDark)
+    }
+    part('glass', w, h, 0.008, 0, y, 0, materials.glass)
+    part('kickplate', leafWidth - 0.035, 0.19, 0.006, 0, -0.91, 0.026, materials.metalPainted)
+  } else if (options.fireExit) {
     part('leaf', leafWidth, leafHeight, leafThickness, 0, 0, 0, materials.metalPainted)
     for (const side of [-1, 1]) {
       part('shoe.' + side, leafWidth - 0.02, 0.24, 0.012, 0, -0.91, side * 0.026, materials.metalDark)

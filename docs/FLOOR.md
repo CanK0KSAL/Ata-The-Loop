@@ -18,11 +18,13 @@ Eye-level structural rays along the first three runs meet walls after 10.45, 7.4
 ## Rooms and thresholds
 
 - Waiting has a bench, clock, noticeboard, and the 208 records cupboard. The blind link leads to the labs. The east turn leads past 210, 212 and security.
-- ATA-204 (8 × 10 m) has a solid door at (0, 5). ATA-206 (6.4 × 8 m) opens at (2.8, 8.58).
+- ATA-204 (8 × 10 m) has a solid door at (0, 5). ATA-206 (6.4 × 8 m) opens at (2.8, 8.58). Its door has a 235 × 770 mm glazed cutout centred at 1.53 m. The four timber sections and metal beads share the hinge. The whole leaf remains solid to the player. A Missing Room insert blocks the view.
 - The security office spans X 10.18–14.03 and Z 13.28–17.08. Its inward leaf at Z 14.33 leaves room to turn west of the desk. Use E from either side. The desk, swivel chair and filing cabinet have collision proxies. `security.door.main`, `security.desk`, `security.chair`, `security.phone`, `security.keyboard`, `security.monitor.01`, `security.monitor.02`, `security.document`, `security.keypanel`, `security.cabinet` and `security.light` are stable anchors. The displays are static.
 - Each stair has two 1.80 m landings, a 5.60 m run and a 2.20 m turn. The safe corridor-side landing centres are (−17.39, 1.18) and (8.30, 21.27). The B transfer plane at (10.41, −3.40, 28.85) leads to A at (−17.12, 0, 1.18). A closes after safe exit. The normally open [B fire door](STAIRCASES.md) can be gated by a visit owner.
 
 ## Rendering
+
+The scene checks the camera against each opening before rendering. It projects conservative horizontal bounds for desks, chairs and computers, leaving individual encounter flags intact. Interior views retain all workstations. Oblique views outside the closed 206 aperture and views behind the lobby turn skip hidden furniture. The office desk group is suppressed behind its closed door. Bounds allow some overdraw near thresholds. There are no per-prop scene raycasts or glass refraction.
 
 Static fittings share draw calls by finish and visibility lifetime. The office has one ceiling light. The corridor uses ten supported fixtures, with a cooler classroom run and warmer waiting and service lights. See [production deterioration](ENVIRONMENTAL_DECAY.md), [asset sources](../ASSET_CREDITS.md) and [renderer diagnostics](DEV_TESTING_HUD.md).
 

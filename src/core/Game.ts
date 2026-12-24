@@ -543,7 +543,7 @@ export class Game {
     this.floor = floor
     this.scene.add(floor.group)
     this.scene.onBeforeRender = (_renderer, _scene, camera) => {
-      floor.updateClassroomVisibility(camera.position.z)
+      floor.updateClassroomVisibility(camera.position.z, camera)
     }
     this.applyLightingPresentation()
 

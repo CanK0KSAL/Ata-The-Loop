@@ -139,7 +139,8 @@ describe('ATA-204 / ATA-206 service section', () => {
     const floor = buildUniversityFloor()
     const door = floor.startClassroom.doors[0]
     const stations = floor.startClassroom.group.getObjectByName('ClassroomStart.workstations')!
-    const item = stations.children[0]
+    const item = floor.entities.require('classroom.chair.instructor')
+    expect(stations.getObjectById(item.id)).toBe(item)
     item.visible = false
     const hall = floor.corridor.serviceBay.root.position.z + 1
     floor.updateClassroomVisibility(hall)

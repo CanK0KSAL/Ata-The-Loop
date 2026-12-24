@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Raycaster, Vector3 } from 'three'
+import { PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { CollisionWorld } from '../../physics/CollisionWorld'
 import { PlayerCollider } from '../../physics/PlayerCollider'
 import { traverseRoute } from '../../physics/locomotionHarness'
@@ -92,6 +92,35 @@ describe('University circulation', () => {
     const inside = pos(p.office.x0 + 1.24,p.office.doorZ)
     walk([hall, pos(hall.x,p.ewSouthZ + 2.45), hall, p.route[3], approach, inside,
       pos(inside.x,p.office.z1-1.42), inside, approach])
+    floor.dispose()
+  })
+
+  it('shows real furniture through glass while keeping the surrounding timber opaque', () => {
+    const { floor, p } = setup()
+    const camera = new PerspectiveCamera(75,16/9,0.03,80)
+    const room = floor.group.getObjectByName('ClassroomSecond.workstations')!
+    const door = floor.entities.require('classroom.second.door.main')
+    const view = (x: number, z: number, dz: number) => {
+      camera.position.set(x,1.53,z)
+      camera.lookAt(x,1.53,z+dz)
+      camera.updateMatrixWorld()
+      floor.updateClassroomVisibility(z,camera)
+    }
+    const x = p.secondClassroomDoorX, z = p.ewSouthZ
+    view(x,z-1,1)
+    const ray = new Raycaster(camera.position.clone(), new Vector3(0,0,1))
+    expect(ray.intersectObject(door)[0].object.name).toMatch(/\.glass$/)
+    ray.ray.origin.x += 0.28
+    expect(ray.intersectObject(door)[0].object.name).toContain('.stile.')
+    for (const d of [1.6,0.85,0.32]) {
+      view(x,z-d,1)
+      expect(room.visible).toBe(true)
+      expect(room.children.some(child => child.visible)).toBe(true)
+    }
+    view(x,z-1,-1)
+    expect(room.visible).toBe(false)
+    view(x,z+1,-1)
+    expect(room.visible && room.children.every(child => child.visible)).toBe(true)
     floor.dispose()
   })
 })
