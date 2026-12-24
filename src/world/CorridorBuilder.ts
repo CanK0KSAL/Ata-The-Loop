@@ -8,11 +8,11 @@ import {
   type Material,
   type Object3D,
 } from 'three'
-import type { CorridorPlan, FloorConfig } from './FloorConfig'
+import { estimateCorridorWalkLength, type CorridorPlan, type FloorConfig } from './FloorConfig'
 import type { EntityRegistry } from './EntityRegistry'
 import type { WorldMaterialLibrary } from './WorldMaterials'
 import { applyBoxPhysicalUVs } from './materials/SurfaceMapping'
-import { buildServiceBay } from './architecture/ServiceBay'
+import { Assembly, buildServiceBay } from './architecture/ServiceBay'
 import { buildWallSegments } from './architecture/WallBuilder'
 import {
   createClassroomDoor,
@@ -32,6 +32,7 @@ import {
 } from './props/CorridorProps'
 
 export interface CorridorBuild {
+  plan: CorridorPlan
   serviceBay: ReturnType<typeof buildServiceBay>
   group: Group
   doors: DoorBuild[]
@@ -63,10 +64,6 @@ export interface CorridorBuildOptions {
   }) => void
 }
 
-/**
- * Spacious L-shaped university corridor (Phase 1.5.1).
- * Sections: waiting → classrooms → quiet wing → stair approaches.
- */
 export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   const { config, plan, materials, entities } = options
   const group = new Group()
@@ -91,292 +88,74 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     nsNorthZ,
     nsSouthZ,
     secondClassroomDoorX,
-    sections,
   } = plan
 
+  const { waiting, link, office, archives: lockedSpecs, route } = plan
   const ewDepth = ewSouthZ - ewNorthZ
-  const ewLength = ewMaxX - ewMinX
-  const ewCenterX = (ewMinX + ewMaxX) / 2
-  const ewCenterZ = (ewNorthZ + ewSouthZ) / 2
-  const nsDepth = nsSouthZ - nsNorthZ
-  const nsWidth = nsEastX - nsWestX
-  const nsCenterX = (nsWestX + nsEastX) / 2
+  const ewCenterZ = route[2].z
+  const nsCenterX = route[3].x
   const nsCenterZ = (nsNorthZ + nsSouthZ) / 2
-
-  // --- Shell: EW main hallway ---
-  addBox(
-    group,
-    materials.floor,
-    ewLength + t * 2,
-    t,
-    ewDepth,
-    ewCenterX,
-    -t / 2,
-    ewCenterZ,
-    'corridor.segment.ew.floor',
-    collisionMeshes,
-    entities,
-  )
-  addBox(
-    group,
-    materials.ceiling,
-    ewLength + t * 2,
-    t,
-    ewDepth,
-    ewCenterX,
-    h + t / 2,
-    ewCenterZ,
-    'corridor.segment.ew.ceiling',
-    collisionMeshes,
-    entities,
-  )
+  const arrivalZ = route[0].z
+  for (const r of plan.halls) {
+    for (const top of [false, true]) {
+      addBox(group, top ? materials.ceiling : materials.floor, r.x1 - r.x0, t, r.z1 - r.z0,
+        (r.x0 + r.x1) / 2, top ? h + t / 2 : -t / 2, (r.z0 + r.z1) / 2,
+        'corridor.segment.' + r.name + (top ? '.ceiling' : '.floor'), collisionMeshes, entities)
+    }
+  }
   const serviceBay = buildServiceBay(plan, config, materials, collisionMeshes)
   group.add(serviceBay.root)
-  addCeilingRails(group, materials, (ewMinX + serviceBay.start) / 2, serviceBay.start - ewMinX, ewNorthZ, ewSouthZ, h, 'west')
-  addCeilingRails(group, materials, (ewMaxX + serviceBay.end) / 2, ewMaxX - serviceBay.end, ewNorthZ, ewSouthZ, h, 'east')
 
-  // North wall only outside classroom footprint (avoid double colliders).
-  const classroomHalfW = 4
-  const northZ = ewNorthZ - t / 2
-  const lockedSpecs = [
-    { x: -9.2, label: '208', id: 'room.locked.01' },
-    { x: -6.4, label: '210', id: 'room.locked.02' },
-    { x: 7.2, label: '212', id: 'room.locked.03' },
-  ]
-  // Split both layers of the wall. A continuous dado would seal the lower
-  // half of an otherwise open cupboard.
-  for (const [start, end] of [[ewMinX, -classroomHalfW], [classroomHalfW, ewMaxX]]) {
-    let left = start
-    const span = (right: number) => {
-      const x = (left + right) / 2
-      const width = right - left
-      const id = `corridor.wall.ew.north.${left}`
-      buildWallSegments([{ x, y: h / 2, z: northZ, width, height: h, depth: t, name: id }],
-        materials.wallPaint, group, collisionMeshes)
-      addDadoBand(group, materials, x, northZ + 0.01, width, t * 0.6, id + '.dado')
+  // Each run is on the interior face. Headers and jambs leave genuine through-openings.
+  function wall(id: string, side: 'N' | 'S' | 'E' | 'W', face: number, a: number, b: number,
+    openings: number[] = [], width = doorW, height = doorH) {
+    const horizontal = side === 'N' || side === 'S'
+    const fixed = face + (side === 'N' || side === 'W' ? -t : t) / 2
+    let edge = a
+    function span(start: number, end: number, bottom = 0) {
+      if (end <= start) return
+      const mid = (start + end) / 2
+      const name = 'corridor.wall.' + id + (id === 'ew.east' ? '' : '.' + start.toFixed(2))
+      const [mesh] = buildWallSegments([{ name,
+        x: horizontal ? mid : fixed, y: (h + bottom) / 2, z: horizontal ? fixed : mid,
+        width: horizontal ? end - start : t, height: h - bottom, depth: horizontal ? t : end - start,
+      }], materials.wallPaint, group, collisionMeshes)
+      if (mesh) entities.register(name, mesh)
     }
-    for (const spec of lockedSpecs) {
-      if (spec.x <= start || spec.x >= end) continue
-      span(spec.x - doorW / 2)
-      left = spec.x + doorW / 2
-      addBox(group, materials.wallPaint, doorW, h - doorH, t, spec.x,
-        (h + doorH) / 2, northZ, spec.id + '.header', collisionMeshes, entities)
+    for (const c of openings) {
+      span(edge, c - width / 2)
+      span(c - width / 2, c + width / 2, height)
+      edge = c + width / 2
     }
-    span(end)
+    span(edge, b)
   }
+  wall('waiting.west','W',waiting.x0,waiting.z0,waiting.z1,[arrivalZ],plan.stairOpeningWidth,plan.stairOpeningHeight)
+  wall('waiting.north','N',waiting.z0,waiting.x0-t,waiting.x1+t,[lockedSpecs[0].x])
+  wall('waiting.south','S',waiting.z1,waiting.x0-t,link.x0)
+  wall('link.east','E',link.x1,waiting.z0,ewNorthZ)
+  wall('link.west','W',link.x0,link.z0+t,ewSouthZ)
+  const half = (config.startClassroom.width ?? 8) / 2
+  wall('ew.north.west','N',ewNorthZ,link.x1,-half)
+  wall('ew.north.east','N',ewNorthZ,half,ewMaxX+t)
+  wall('ew.south','S',ewSouthZ,ewMinX-t,nsWestX,[secondClassroomDoorX])
+  wall('ew.east','E',ewMaxX,ewNorthZ,ewSouthZ)
+  wall('ns.west','W',nsWestX,nsNorthZ+t,nsSouthZ)
+  wall('ns.east','E',nsEastX,nsNorthZ,nsSouthZ,[lockedSpecs[1].z,lockedSpecs[2].z])
+  wall('ns.south','S',nsSouthZ,nsWestX-t,nsEastX+t,[nsCenterX],plan.stairOpeningWidth,plan.stairOpeningHeight)
 
-  // South wall of EW hallway with a real opening for ATA-206.
-  // BUG FIX (1.5.2): previous continuous slab ewMinX→nsWestX sealed the doorway.
-  const southWallZ = ewSouthZ + t / 2
-  const secondDoorLeft = secondClassroomDoorX - doorW / 2
-  const secondDoorRight = secondClassroomDoorX + doorW / 2
-  buildWallSegments(
-    [
-      {
-        x: (ewMinX + secondDoorLeft) / 2,
-        y: h / 2,
-        z: southWallZ,
-        width: Math.max(secondDoorLeft - ewMinX, 0.05),
-        height: h,
-        depth: t,
-        name: 'corridor.wall.ew.south.west',
-      },
-      {
-        x: secondClassroomDoorX,
-        y: doorH + (h - doorH) / 2,
-        z: southWallZ,
-        width: doorW,
-        height: Math.max(h - doorH, 0.05),
-        depth: t,
-        name: 'corridor.wall.ew.south.second.header',
-      },
-      {
-        x: (secondDoorRight + nsWestX) / 2,
-        y: h / 2,
-        z: southWallZ,
-        width: Math.max(nsWestX - secondDoorRight, 0.05),
-        height: h,
-        depth: t,
-        name: 'corridor.wall.ew.south.mid',
-      },
-    ],
-    materials.wallPaint,
-    group,
-    collisionMeshes,
-  )
-
-  // West end — opening into Staircase A (arrival).
-  {
-    const openW = plan.stairOpeningWidth
-    const openH = plan.stairOpeningHeight
-    const sideDepth = Math.max((ewDepth - openW) / 2, 0.05)
-    buildWallSegments(
-      [
-        {
-          x: ewMinX - t / 2,
-          y: h / 2,
-          z: ewNorthZ + sideDepth / 2,
-          width: t,
-          height: h,
-          depth: sideDepth,
-          name: 'corridor.wall.ew.west.north',
-        },
-        {
-          x: ewMinX - t / 2,
-          y: h / 2,
-          z: ewSouthZ - sideDepth / 2,
-          width: t,
-          height: h,
-          depth: sideDepth,
-          name: 'corridor.wall.ew.west.south',
-        },
-        {
-          x: ewMinX - t / 2,
-          y: openH + (h - openH) / 2,
-          z: ewCenterZ,
-          width: t,
-          height: Math.max(h - openH, 0.05),
-          depth: openW,
-          name: 'corridor.wall.ew.west.header',
-        },
-      ],
-      materials.wallPaint,
-      group,
-      collisionMeshes,
-    )
-  }
-
-  // EW east terminal wall — seals the main hallway end at ewMaxX.
-  // The NS east wall only covers the quiet wing; this closes the exposed
-  // EW east boundary (ewNorthZ → ewSouthZ) so the player cannot walk into void.
-  addBox(
-    group,
-    materials.wallPaint,
-    t,
-    h,
-    ewDepth,
-    ewMaxX + t / 2,
-    h / 2,
-    ewCenterZ,
-    'corridor.wall.ew.east',
-    collisionMeshes,
-    entities,
-  )
-  addDadoBand(
-    group,
-    materials,
-    ewMaxX + t / 2 - 0.01,
-    ewCenterZ,
-    t * 0.6,
-    ewDepth,
-    'corridor.dado.ew.east',
-  )
-
-  // --- Shell: NS quiet wing ---
-  addBox(
-    group,
-    materials.floor,
-    nsWidth,
-    t,
-    nsDepth + t,
-    nsCenterX,
-    -t / 2,
-    nsCenterZ,
-    'corridor.segment.ns.floor',
-    collisionMeshes,
-    entities,
-  )
-  addBox(
-    group,
-    materials.ceiling,
-    nsWidth,
-    t,
-    nsDepth + t,
-    nsCenterX,
-    h + t / 2,
-    nsCenterZ,
-    'corridor.segment.ns.ceiling',
-    collisionMeshes,
-    entities,
-  )
-
-  buildWallSegments(
-    [
-      {
-        x: nsWestX - t / 2,
-        y: h / 2,
-        z: nsCenterZ,
-        width: t,
-        height: h,
-        depth: nsDepth,
-        name: 'corridor.wall.ns.west',
-      },
-      {
-        x: nsEastX + t / 2,
-        y: h / 2,
-        z: nsCenterZ,
-        width: t,
-        height: h,
-        depth: nsDepth,
-        name: 'corridor.wall.ns.east',
-      },
-    ],
-    materials.wallPaint,
-    group,
-    collisionMeshes,
-  )
-
-  // South end — opening into Staircase B (descent / forward).
-  {
-    const openW = plan.stairOpeningWidth
-    const openH = plan.stairOpeningHeight
-    const sideW = Math.max((nsWidth - openW) / 2, 0.05)
-    buildWallSegments(
-      [
-        {
-          x: nsWestX + sideW / 2,
-          y: h / 2,
-          z: nsSouthZ + t / 2,
-          width: sideW,
-          height: h,
-          depth: t,
-          name: 'corridor.wall.ns.south.west',
-        },
-        {
-          x: nsEastX - sideW / 2,
-          y: h / 2,
-          z: nsSouthZ + t / 2,
-          width: sideW,
-          height: h,
-          depth: t,
-          name: 'corridor.wall.ns.south.east',
-        },
-        {
-          x: nsCenterX,
-          y: openH + (h - openH) / 2,
-          z: nsSouthZ + t / 2,
-          width: openW,
-          height: Math.max(h - openH, 0.05),
-          depth: t,
-          name: 'corridor.wall.ns.south.header',
-        },
-      ],
-      materials.wallPaint,
-      group,
-      collisionMeshes,
-    )
-  }
-
-  // --- Locked rooms (north wall, classroom section + waiting) ---
   lockedSpecs.forEach((spec, index) => {
+    const recess = new Group()
+    recess.position.set(spec.x, 0, spec.z)
+    recess.rotation.y = spec.east ? -Math.PI / 2 : 0
+    group.add(recess)
     const doorId = `${spec.id}.door`
     const door = createClassroomDoor(doorW, doorH, materials, {
       entityId: doorId,
       hingeSide: 'left',
     })
-    door.group.position.set(spec.x, 0, ewNorthZ)
+    door.group.position.set(0, 0, 0)
     door.group.rotation.y = Math.PI
-    group.add(door.group)
+    recess.add(door.group)
     entities.register(doorId, door.doorLeaf)
     collisionMeshes.push(...door.frameCollisionMeshes)
     doors.push(door)
@@ -386,7 +165,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     // at the shelving, with no walkable pocket behind a locked leaf.
     const solid = (name: string, mat: Material, w: number, height: number,
       depth: number, dx: number, y: number, inset: number) =>
-      addBox(group, mat, w, height, depth, spec.x + dx, y, ewNorthZ - inset,
+      addBox(recess, mat, w, height, depth, dx, y, -inset,
         spec.id + '.' + name, collisionMeshes, entities)
     const depth = 0.88
     solid('floor', materials.floor, doorW, t, depth, 0, -t / 2, depth / 2)
@@ -397,11 +176,11 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
         side * (doorW + t) / 2, h / 2, (depth + t) / 2)
     }
     solid('cabinet', materials.metalPainted, doorW, 0.69, 0.59, 0, 0.345, 0.565)
+    const shelves = new Assembly()
+    recess.add(shelves)
     const detail = (mat: Material, w: number, height: number, d: number,
       dx: number, y: number, inset: number) => {
-      const part = new Mesh(new BoxGeometry(w, height, d), mat)
-      part.position.set(spec.x + dx, y, ewNorthZ - inset)
-      group.add(part)
+      shelves.box(mat, w, height, d, dx, y, -inset)
     }
     for (let row = 0; row < 3; row++) {
       const y = 0.71 + row * 0.44
@@ -419,14 +198,15 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
       }
     }
 
+    shelves.bake()
     // Mount clear of the door leaf / frame (plate ≈0.48 wide → ≥0.95 from centre).
     const sign = createRoomNumberSign(
       materials,
       `${spec.id}.sign`,
       spec.label,
     )
-    sign.position.set(spec.x - 0.95, 0, ewNorthZ + 0.02)
-    group.add(sign)
+    sign.position.set(-0.85, 0, 0.02)
+    recess.add(sign)
     entities.register(`${spec.id}.sign`, sign)
   })
 
@@ -446,7 +226,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   // Mount offset: local +Z faces into corridor after yaw π, so sit just off the wall face.
   const southMountZ = ewSouthZ - 0.04
   const board = createNoticeboard(materials, 'corridor.noticeboard.01')
-  board.group.position.set(-8.2, 0, southMountZ)
+  board.group.position.set(waiting.x0 + 5.95, 0, waiting.z1 - 0.04)
   board.group.rotation.y = Math.PI
   group.add(board.group)
   entities.register('corridor.noticeboard.01', board.group)
@@ -458,13 +238,13 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     'corridor.plaque.01',
     'ATA Building\nQuiet hours\nafter 22:00',
   )
-  plaque.position.set(-6.6, 0, southMountZ)
+  plaque.position.set(waiting.x0 + 7.23, 0, waiting.z1 - 0.04)
   plaque.rotation.y = Math.PI
   group.add(plaque)
   entities.register('corridor.plaque.01', plaque)
 
   const bench = createCorridorBench(materials, 'corridor.bench.01', 1.8)
-  bench.group.position.set(-10.2, 0, ewSouthZ - 0.32)
+  bench.group.position.set(waiting.x0 + 5.9, 0, waiting.z1 - 0.32)
   bench.group.rotation.y = Math.PI
   group.add(bench.group)
   entities.register('corridor.bench.01', bench.group, {
@@ -476,7 +256,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   collisionMeshes.push(...bench.collisionMeshes)
 
   const bin = createWasteBin(materials, 'corridor.bin.01')
-  bin.group.position.set(-11.2, 0, ewSouthZ - 0.28)
+  bin.group.position.set(waiting.x0 + 4.65, 0, waiting.z1 - 0.28)
   group.add(bin.group)
   entities.register('corridor.bin.01', bin.group, {
     colliderId: 'collision:corridor.bin.01',
@@ -496,7 +276,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   collisionMeshes.push(...extinguisher.collisionMeshes)
 
   const clock = createCorridorClock(materials, 'corridor.clock.01', 23, 47)
-  clock.group.position.set(-7.4, 0, southMountZ)
+  clock.group.position.set(waiting.x0 + 4.1, 0, waiting.z1 - 0.04)
   clock.group.rotation.y = Math.PI
   group.add(clock.group)
   entities.register('corridor.clock.01', clock.group)
@@ -581,7 +361,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     'floor.sign.main',
     config.floorLabel,
   )
-  floorSignMain.group.position.set(ewMinX + 1.35, 0, ewSouthZ - 0.04)
+  floorSignMain.group.position.set(waiting.x0 + 1.35, 0, waiting.z1 - 0.04)
   floorSignMain.group.rotation.y = Math.PI
   group.add(floorSignMain.group)
   entities.register('floor.sign.main', floorSignMain.group)
@@ -606,7 +386,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     'corridor.sign.exit.west',
     'STAIRWELL A · UPPER FLOORS →',
   )
-  exitSign.position.set(ewMinX + 2.8, 0, ewSouthZ - 0.04)
+  exitSign.position.set(waiting.x0 + 2.8, 0, waiting.z1 - 0.04)
   exitSign.rotation.y = Math.PI
   group.add(exitSign)
   entities.register('corridor.sign.exit.west', exitSign)
@@ -635,7 +415,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   // Legacy + Phase 1.6 anchor markers (geometry comes from StaircaseBuilder).
   const westAnchor = new Group()
   westAnchor.name = 'floor.stair.west'
-  westAnchor.position.set(ewMinX + 1.0, 0, ewCenterZ)
+  westAnchor.position.set(waiting.x0 + 1.0, 0, arrivalZ)
   westAnchor.userData.stairConnection = 'arrival'
   westAnchor.userData.phase = '1.6'
   group.add(westAnchor)
@@ -650,27 +430,27 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   entities.register('floor.stair.east', eastAnchor)
 
   // --- Lighting: fewer, weaker, localized pools ---
-  const mainFixtures: Array<{ x: number; z: number; secondary?: boolean }> = [
-    { x: -12.2, z: ewCenterZ },
-    { x: -9.5, z: ewCenterZ },
-    { x: -6.5, z: ewCenterZ, secondary: true },
+  const mainFixtures = [
+    { x: waiting.x0 + 1.65, z: arrivalZ },
+    { x: route[1].x - 2.85, z: arrivalZ },
+    { x: route[1].x, z: link.z0 + 0.3 },
     { x: -3.2, z: ewCenterZ },
     { x: 0.2, z: ewCenterZ },
     { x: 3.5, z: ewCenterZ, secondary: true },
-    { x: 6.8, z: ewCenterZ },
-    { x: nsCenterX, z: nsNorthZ + 2.5 },
-    { x: nsCenterX, z: nsNorthZ + 5.5, secondary: true },
-    { x: nsCenterX, z: nsSouthZ - 2.8 },
+    { x: nsCenterX - 0.55, z: ewCenterZ },
+    { x: nsCenterX, z: nsNorthZ + 2.1 },
+    { x: nsCenterX, z: office.doorZ },
+    { x: nsCenterX, z: nsSouthZ - 1.65 },
   ]
 
   mainFixtures.forEach((fx, i) => {
     const id = `corridor.light.${(i + 1).toString().padStart(2, '0')}`
     const fixture = createFluorescent(materials, id)
-    const inBay = fx.x > serviceBay.start && fx.x < serviceBay.end
+    const inBay = fx.z === ewCenterZ && fx.x > serviceBay.start && fx.x < serviceBay.end
     if (inBay) serviceBay.mountFixture(fx.x, fx.z)
-    const ceilingY = inBay ? serviceBay.soffit : h
+    const ceilingY = inBay ? serviceBay.soffit : h - 0.255
     fixture.position.set(fx.x, ceilingY - 0.08, fx.z)
-    if (Math.abs(fx.x - nsCenterX) < 0.1) {
+    if (Math.abs(fx.x - nsCenterX) < 0.1 || i === 2) {
       fixture.rotation.y = Math.PI / 2
     }
     group.add(fixture)
@@ -692,21 +472,17 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   serviceBay.bake()
 
   // Walk / clearance samples along centreline (away from wall props).
-  for (let x = ewMinX + 1.8; x <= ewMaxX - 0.5; x += 1.1) {
-    const p = new Vector3(x, 0, ewCenterZ)
-    walkSamples.push(p)
-    clearanceSamples.push(p.clone())
+  for (let i = 1; i < route.length; i++) {
+    const start = route[i - 1], end = route[i]
+    const count = Math.ceil(start.distanceTo(end))
+    for (let j = i === 1 ? 1 : 0; j < count; j++) {
+      const p = start.clone().lerp(end, j / count)
+      walkSamples.push(p)
+      clearanceSamples.push(p.clone())
+    }
   }
-  for (let z = nsNorthZ + 1.0; z <= nsSouthZ - 1.4; z += 1.1) {
-    const p = new Vector3(nsCenterX, 0, z)
-    walkSamples.push(p)
-    clearanceSamples.push(p.clone())
-  }
-
-  void sections
-
   return {
-    group,
+    group, plan,
     serviceBay,
     doors,
     lockedDoorIds,
@@ -723,7 +499,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     },
     dimensions: {
       width: ewDepth,
-      walkLengthEstimate: ewLength + nsDepth,
+      walkLengthEstimate: estimateCorridorWalkLength(plan),
     },
   }
 }
@@ -754,43 +530,6 @@ function addBox(
   collisionMeshes.push(mesh)
   entities.register(name, mesh)
   return mesh
-}
-
-function addCeilingRails(
-  parent: Group,
-  materials: WorldMaterialLibrary,
-  centerX: number,
-  length: number,
-  northZ: number,
-  southZ: number,
-  height: number,
-  tag: string,
-): void {
-  const depth = southZ - northZ
-  for (let i = 0; i < 5; i += 1) {
-    const rail = new Mesh(
-      new BoxGeometry(length - 0.4, 0.02, 0.04),
-      materials.ceilingFrame,
-    )
-    rail.position.set(centerX, height - 0.02, northZ + 0.4 + i * ((depth - 0.8) / 4))
-    rail.name = `corridor.ceiling.rail.${tag}.${i + 1}`
-    parent.add(rail)
-  }
-}
-
-function addDadoBand(
-  parent: Group,
-  materials: WorldMaterialLibrary,
-  x: number,
-  z: number,
-  width: number,
-  depth: number,
-  name: string,
-): void {
-  const band = new Mesh(new BoxGeometry(width, 1.05, depth), materials.wallDado)
-  band.position.set(x, 0.52, z)
-  band.name = name
-  parent.add(band)
 }
 
 function createFluorescent(

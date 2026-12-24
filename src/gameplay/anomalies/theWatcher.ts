@@ -106,30 +106,7 @@ export function listWatcherSpawnPoses(
   floor: UniversityFloorBuild,
 ): WatcherSpawnPose[] {
   const plan = buildCorridorPlan(floor.config)
-  const cz = (plan.ewNorthZ + plan.ewSouthZ) / 2
-  return [
-    {
-      x: -1.5,
-      y: 0,
-      z: cz,
-      yaw: 0,
-      label: 'classroom-section-center',
-    },
-    {
-      x: -3.6,
-      y: 0,
-      z: cz + 0.35,
-      yaw: Math.PI,
-      label: 'classroom-section-west',
-    },
-    {
-      x: 4.6,
-      y: 0,
-      z: cz - 0.25,
-      yaw: 0,
-      label: 'east-of-ata206',
-    },
-  ]
+  return plan.watcher.map(pose => ({ ...pose, y: 0 }))
 }
 
 export function corridorClearanceAt(
@@ -152,20 +129,10 @@ function isInsideCorridorWalk(
   margin = 0.55,
 ): boolean {
   const plan = buildCorridorPlan(floor.config)
-  const inEw =
-    x >= plan.ewMinX + margin &&
-    x <= plan.ewMaxX - margin &&
-    z >= plan.ewNorthZ + margin &&
-    z <= plan.ewSouthZ - margin
-  if (inEw) {
-    return true
-  }
-  const inNs =
-    x >= plan.nsWestX + margin &&
-    x <= plan.nsEastX - margin &&
-    z >= plan.nsNorthZ + margin &&
-    z <= plan.nsSouthZ - margin
-  return inNs
+  // The chair belongs to the laboratory sightline. Stay within the clear
+  // strip between the deepest projections, even if the player turned away.
+  return x >= plan.link.x1 + margin && x <= plan.nsWestX - margin &&
+    z >= plan.ewNorthZ + 0.64 + margin && z <= plan.ewSouthZ - 0.46 - margin
 }
 
 export function isPlayerOccupyingWatcherSpawn(

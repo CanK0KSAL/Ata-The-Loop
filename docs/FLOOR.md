@@ -1,58 +1,31 @@
-# University Floor Prototype (Phase 1.5–1.6)
+# University floor · Phase 2.7
 
-Default playable world: a **single prototype floor** connecting the start computer classroom to a corridor network, a second lecture room, and two opposite-end staircases.
+World +X points east, +Z south. The origin is the centre of ATA-204. The playable floor is reused for every visit. The prologue starts at (0, 0.25) inside ATA-204 and joins the route near its middle. Later arrivals cross the west landing.
 
-This is foundation geometry for future loop / anomaly / encounter systems — **not** final horror content.
+## Circulation
 
-## Implemented now
+`buildCorridorPlan` in `src/world/FloorConfig.ts` defines the ordered route, four connected hall rectangles, door and room anchors and Watcher candidates. The builder, collision surfaces, encounter distance projection and walking tests use this plan. From A to B the centreline is **43.80 m**, up from 28 m. Stair flights and classroom aisles are excluded.
 
-| System | Status |
-| --- | --- |
-| Start computer classroom (ATA-204) | Embedded, vestibule removed |
-| Spacious L-shaped corridor (~3.4 m wide, ~30 m walk) | Yes (1.5.1 redesign) |
-| Second accessible classroom (ATA-206) | Yes |
-| Locked archive cupboards | 208, 210 and 212 have finished recesses and solid shelving |
-| Straight enclosed staircases at opposite ends | Yes (Phase 1.6.3) — see `docs/STAIRCASES.md` |
-| EW east terminal wall (void seal) | Yes (`corridor.wall.ew.east`) |
-| Prologue / loop / sealed / dev stair access modes | Yes (fire door on arrival) |
-| Loop transition anchors | Metadata only — no teleport yet |
-| Door access modes | `interactive` / `locked` / `scripted` APIs |
-| Lighting profiles | `NORMAL` (default), `UNEASY`, `NIGHTMARE` |
-| Tone mapping | ACESFilmic + profile exposure |
-| Entity + trigger registries | Addressable ids + inactive trigger volumes |
-| Flashlight | **Not** implemented (by design) |
+| Run | Start → end (x, z) in metres | Length | Clear width before fittings |
+| --- | --- | ---: | ---: |
+| Student waiting | (−16.40, 1.18) → (−7.35, 1.18) | 9.05 | 4.40 |
+| Blind link | (−7.35, 1.18) → (−7.35, 6.88) | 5.70 | 2.80 |
+| Teaching corridor | (−7.35, 6.88) → (8.30, 6.88) | 15.65 | 3.40 |
+| Archives to B | (8.30, 6.88) → (8.30, 20.28) | 13.40 | 3.40 |
 
-## Layout (classroom origin)
+Eye-level structural rays along the first three runs meet walls after 10.45, 7.40 and 17.35 m. The final axis looks down an open stair to its far wall at 22.60 m. A direct ray from A to B hits the waiting room wall at 3.60 m. The opposed piers in the 10.8 m service section leave 2.30 m clear. The structural ceiling is at 3.10 m, with suspended grids at 2.69 m in the teaching hall.
 
-- **Start room** at origin; exit door on **+Z** into the corridor.
-- **Main EW hallway** (~3.4 m clear width) with sections:
-  - **A Classroom area** — ATA-204 / ATA-206, room signs, noticeboards
-  - **B Waiting area** — bench, clock, bin, extinguisher, info plaque
-  - **C Quiet wing** — south bend, fewer fixtures, LOS break
-  - **D Staircase connections** — arrival (west) and descent (south)
-- **Staircase A (arrival only)** — west end; straight flight corridor **0 → +3.4**; fire door in wall (prologue)
-- **Staircase B (descent only)** — short south stub; straight flight corridor **0 → −3.4**; open entrance
+## Rooms and thresholds
 
-Walking path: wake in ATA-204 → corridor → waiting landmarks → ATA-206 optional → short quiet stub → descent stairs. Each successful descent opens A for arrival. Its fire door locks after safe clearance.
+- Waiting has a bench, clock, noticeboard, and the 208 records cupboard. The blind link leads to the labs. The east turn leads past 210 and 212.
+- ATA-204 (8 × 10 m) has a solid door at (0, 5). ATA-206 (6.4 × 8 m) opens at (2.8, 8.58).
+- Each stair has two 1.80 m landings, a 5.60 m run and a 2.20 m turn. The safe corridor-side landing centres are (−17.39, 1.18) and (8.30, 21.27). The B transfer plane at (10.41, −3.40, 28.85) leads to A at (−17.12, 0, 1.18). A closes after safe exit.
 
-## Overexposure root cause (1.5.1)
+## Rendering
 
-Blown-out near-white walls were caused by a combination of:
+Static fittings share draw calls by finish and visibility lifetime. The corridor uses ten supported fixtures, with a cooler classroom run and warmer waiting and service lights. See [production deterioration](ENVIRONMENTAL_DECAY.md), [asset sources](../ASSET_CREDITS.md) and [renderer diagnostics](DEV_TESTING_HUD.md).
 
-1. **No tone mapping** (linear output) with many overlapping high-intensity `PointLight`s (36–55)
-2. **Near-white wall albedo** (`#e6e2da`) plus strong ambient/hemi fill
-3. **High emissive fixture materials** (`emissiveIntensity` ≈ 1.1)
-
-### Fixes applied
-
-- `ACESFilmicToneMapping` + per-profile `toneMappingExposure`
-- Muted wall / dado / floor / ceiling albedos; softer fixture emissive
-- Lower ambient/hemi; corridor point lights ~7.5–10 with limited range
-- Classroom banks reduced (~12–14)
-- Secondary corridor fixtures can shut off in **NIGHTMARE**
-- Stair fixtures on `light.stair` / `light.stair.secondary`
-
-The three north-wall cupboards use real openings through the wall and dado, with headers, floors, ceilings, side walls and backs. The full-width lower cabinets prevent entry behind the shelving. Their doors normally stay locked. They're All Open can move the leaves without changing stair access.
+The three archive cupboards use real openings through the wall and dado, with headers, floors, ceilings, side walls and backs. The full-width lower cabinets prevent entry behind the shelving. Their doors normally stay locked. They're All Open can move the leaves without changing stair access.
 
 ## Door collision
 
@@ -80,7 +53,7 @@ In development builds, press **F4** to cycle `NORMAL → UNEASY → NIGHTMARE`.
 (**F3** still toggles collision debug.)  
 (**F5–F7** stair access / teleports — see `docs/STAIRCASES.md`.)
 
-No flashlight. No automatic profile progression yet.
+AtmosphereDirector selects the production presentation after each descent.
 
 ## Landmark entity ids (examples)
 

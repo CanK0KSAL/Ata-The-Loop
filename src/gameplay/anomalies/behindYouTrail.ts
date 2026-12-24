@@ -13,7 +13,7 @@ import {
   type Intersection,
 } from 'three'
 import type { AnomalyContext } from './AnomalyDefinition'
-import type { CorridorRoute } from './corridorRoute'
+import { sampleRoute, type CorridorRoute } from './corridorRoute'
 
 const dry = new Color(0x504839)
 const wet = new Color(0x796f5b)
@@ -64,6 +64,7 @@ export class BehindYouTrail {
   readonly group = new Group()
   private readonly tread = makeTread()
   private readonly plane = new PlaneGeometry(soleWidth, soleLength)
+  private readonly tangent = new Vector3()
   private readonly candidate = new Vector3()
   private readonly sample = new Vector3()
   private readonly projected = new Vector3()
@@ -180,17 +181,15 @@ export class BehindYouTrail {
     const lane = this.offset + foot * 0.105
     const mark = this.marks[this.steps % this.marks.length]!
     const { mesh } = mark
-    const corner = route.points[1]!
-    const pastBend = at - route.segmentLengths[0]!
-    // Narrow the gait around the elbow so neither approach cuts through a wall.
-    const inset = lane * MathUtils.smoothstep(Math.abs(pastBend), 0, 1.5)
-    const east = pastBend < 0
-    this.candidate.set(
-      corner.x + (east ? pastBend : -inset), 0.016,
-      corner.z + (east ? inset : pastBend),
-    )
-    const angle = (east ? -Math.PI / 2 : -Math.PI) +
-      (direction < 0 ? Math.PI : 0) - foot * 0.08
+    const axis = this.tangent
+    sampleRoute(route, at, this.candidate, axis)
+    let nearest = Infinity
+    for (const corner of route.points) nearest = Math.min(nearest, corner.distanceTo(this.candidate))
+    const inset = lane * MathUtils.smoothstep(nearest, 0, 1.5)
+    this.candidate.x -= axis.z * inset
+    this.candidate.z += axis.x * inset
+    this.candidate.y = 0.016
+    const angle = Math.atan2(-axis.x * direction, -axis.z * direction) - foot * 0.08
     if (lookingBack) {
       if (!this.isStepVisible(ctx, angle)) {
         // Keep the anticipation, but require a short clear view before landing.

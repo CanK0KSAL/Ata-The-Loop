@@ -244,8 +244,6 @@ export function listCorridorFixtures(
     const secondary = groupId === 'light.corridor.secondary'
     const position = new Vector3()
     fixture.getWorldPosition(position)
-    // The secondary beyond the B stair projects onto the endpoint.
-    // It isn't a pool in the walkable corridor.
     position.y = 0
     const proj = projectOntoCorridorRoute(route, position.x, position.z)
     const protectedNav = i === 0 || i === CORRIDOR_LIGHT_COUNT - 1
@@ -287,12 +285,8 @@ export function isBehindYouEligible(ctx: AnomalyContext): boolean {
 
 /** Start with one dead primary in the middle of the long hall. */
 function pickInitialEvidence(fixtures: CorridorFixtureInfo[], side: StairSide): string | null {
-  // Use the middle of the long hall, biased away from the arrival. The median
-  // fixture by count sits at the bend because the B landing is densely lit.
-  const straight = fixtures.filter((fx) => fx.position.z === fixtures[0]!.position.z)
-  const mid = MathUtils.lerp(
-    straight[0]!.routeS, straight.at(-1)!.routeS, side === 'A' ? 0.62 : 0.48,
-  )
+  // Bias the outage to the far side of the laboratory approach.
+  const mid = fixtures.find(f => f.id === (side === 'A' ? 'corridor.light.05' : 'corridor.light.04'))?.routeS ?? fixtures[Math.floor(fixtures.length / 2)]?.routeS ?? 0
   const candidates = fixtures
     .filter((f) => f.baselineLit && !f.protectedNav && !f.secondary)
     .sort((a, b) => Math.abs(a.routeS - mid) - Math.abs(b.routeS - mid))
@@ -633,7 +627,7 @@ function nextEligibleFixture(
     }
     // Keep the bend navigable from either landing.
     if (runtime.eventPlan[runtime.eventsCompleted] === 'power_loss' &&
-        Math.abs(fx.routeS - runtime.route.segmentLengths[0]!) < 2) continue
+        runtime.route.points.some(point => Math.hypot(fx.position.x - point.x, fx.position.z - point.z) < 2)) continue
     // Never collapse consecutive pools. Leave a working tube between losses.
     if (runtime.eventsCompleted > 0 && runtime.fixtures.some((dark) =>
       runtime.extinguishedIds.includes(dark.id) && Math.abs(fx.routeS - dark.routeS) < 4
@@ -783,7 +777,10 @@ export function updateBehindYouEncounter(
   }
 
   const look = ctx.camera?.getWorldDirection(scratchLook)
-  const facing = look ? direction * (proj.segmentIndex === 0 ? look.x : look.z) : 1
+  const { points, segmentLengths } = runtime.route
+  const i = proj.segmentIndex
+  const facing = look ? direction * ((points[i + 1].x - points[i].x) * look.x +
+    (points[i + 1].z - points[i].z) * look.z) / segmentLengths[i] : 1
   const watching = facing < (runtime.trail.watched ? -0.24 : -0.58)
   const advancing = walking && fwd > 0 && !runtime.returningTowardEntry
   if (advancing) {

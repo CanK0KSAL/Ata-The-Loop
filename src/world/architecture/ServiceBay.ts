@@ -15,7 +15,7 @@ const length = pitch * bays
 const halfPi = Math.PI / 2
 
 /** Static pieces with one visibility lifetime share a draw per finish. */
-class Assembly extends Group {
+export class Assembly extends Group {
   private parts = new Map<Material, BufferGeometry[]>()
 
   part(mat: Material, geo: BufferGeometry, x: number, y: number, z: number) {

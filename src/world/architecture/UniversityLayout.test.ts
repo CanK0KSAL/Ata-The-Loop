@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest'
+import { Raycaster, Vector3 } from 'three'
+import { CollisionWorld } from '../../physics/CollisionWorld'
+import { PlayerCollider } from '../../physics/PlayerCollider'
+import { traverseRoute } from '../../physics/locomotionHarness'
+import { buildUniversityFloor, registerUniversityFloorColliders } from '../UniversityFloorBuilder'
+import { DoorController } from '../interaction/DoorController'
+import { buildCorridorRoute, projectOntoCorridorRoute, sampleRoute } from '../../gameplay/anomalies/corridorRoute'
+
+function setup() {
+  const floor = buildUniversityFloor()
+  const world = new CollisionWorld()
+  floor.group.updateMatrixWorld(true)
+  registerUniversityFloorColliders(world, floor)
+  const doors = floor.doors.map(spec => new DoorController(spec.build, world, spec))
+  const p = floor.corridor.plan
+  function walk(points: Vector3[], sprint = false) {
+    const result = traverseRoute(new PlayerCollider(), world, new Vector3(), {
+      initialSpawn: points[0], waypoints: points.slice(1), sprint,
+      routeName: 'full floor', horizontalTolerance: 0.12,
+    })
+    expect(result.failureMessage ?? 'ok').toBe('ok')
+    expect(result.success).toBe(true)
+    expect(result.usedIntermediateTeleport).toBe(false)
+    expect(world.getRecoveryCount()).toBe(0)
+  }
+  return { floor, doors, p, walk }
+}
+
+describe('University circulation', () => {
+  it('connects each leg without passing through a room or stairwell', () => {
+    const { floor, p } = setup()
+    const route = buildCorridorRoute(floor.config)
+    expect(route.totalLength).toBeCloseTo(43.8)
+    const point = new Vector3(), tangent = new Vector3()
+    for (let i = 0; i <= 438; i++) {
+      sampleRoute(route, i / 10, point, tangent)
+      const projection = projectOntoCorridorRoute(route, point.x, point.z)
+      expect(projection.inCorridor).toBe(true)
+      expect(projection.s).toBeCloseTo(i / 10)
+    }
+    const a = floor.staircases.arrival.build.profile
+    const b = floor.staircases.descent.build.profile
+    const [west,,,, south] = p.route
+    const rooms = [
+      { x0: -4, x1: 4, z0: -5, z1: 5 },
+      { x0: p.secondClassroomDoorX - 3.2, x1: p.secondClassroomDoorX + 3.2, z0: p.ewSouthZ, z1: p.ewSouthZ + 8 },
+      p.office,
+      ...p.archives.map(({ x, z, east }) => east
+        ? { x0: x, x1: x + 1.1, z0: z - 0.66, z1: z + 0.66 }
+        : { x0: x - 0.66, x1: x + 0.66, z0: z - 1.1, z1: z }),
+      { x0: west.x - a.wellZ1, x1: west.x, z0: west.z - a.wellW/2, z1: west.z + a.wellW/2 + a.config.turnStubLength },
+      { x0: south.x - b.wellW/2, x1: south.x + b.wellW/2 + b.config.turnStubLength, z0: south.z, z1: south.z + b.wellZ1 },
+    ]
+    for (const [i, r] of rooms.entries()) {
+      expect(projectOntoCorridorRoute(route, (r.x0+r.x1)/2, (r.z0+r.z1)/2).inCorridor).toBe(false)
+      for (const q of [...rooms.slice(i+1), ...p.halls]) {
+        expect(r.x1 <= q.x0 || q.x1 <= r.x0 || r.z1 <= q.z0 || q.z1 <= r.z0).toBe(true)
+      }
+    }
+    floor.dispose()
+  })
+
+  it('physically occludes the next zone at all three turns, but leaves the straight runs clear', () => {
+    const { floor, p } = setup()
+    const walls = floor.collisionMeshes.filter(mesh => mesh.name.includes('wall'))
+    const sight = (from: Vector3, to: Vector3) => {
+      const ray = new Raycaster(from.clone().setY(1.7), to.clone().sub(from).normalize(), 0.02, from.distanceTo(to)-0.02)
+      return ray.intersectObjects(walls, false)
+    }
+    const [a, u, v, w, b] = p.route
+    for (const [from,to] of [[a,b], [a,v], [u,w], [v,b]]) expect(sight(from,to).length).toBeGreaterThan(0)
+    for (const [from,to] of [[a,u], [u,v], [v,w], [w,b]]) expect(sight(from,to)).toHaveLength(0)
+    floor.dispose()
+  })
+
+  it.each([-0.67, 0, 0.67])('walks both directions around all turns at offset %s, including sprint', offset => {
+    const { floor, p, walk } = setup()
+    const points = p.route.map(q => q.clone().add(new Vector3(offset,0,offset)))
+    points[0].x = p.westStairX + 0.9
+    points[4].z = p.nsSouthZ - 0.92
+    walk([...points, ...points.slice(0,-1).reverse()], offset !== 0)
+    floor.dispose()
+  })
+})

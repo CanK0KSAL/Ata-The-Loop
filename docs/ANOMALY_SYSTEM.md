@@ -98,9 +98,9 @@ Optional `canApply` / `isEligible` on catalogue entries:
 - **Fixtures:** `corridor.light.01`–`10` with PointLights `*.point`; groups `light.corridor` / `light.corridor.secondary`.
 - **Override model:** `effective = base × profile × atmosphere × fixtureOverride` via `LightGroupRegistry.setFixtureOverride`.
 - **Visual tubes:** private `fixtureGlow` material clones (shared library material never mutated).
-- **Route:** L-shaped polyline A (west) → corner → B (south); fixtures projected by cumulative `s`.
+- **Route:** 43.8 m from A through the lobby, link and laboratory hall to B. Fixtures and steps use cumulative `s` across three turns.
 - One primary in the long hall starts dark. After 1.25 m of travel, a pool ahead can dim and recover before a fixture behind reacts. The initial light returns as a rear light dies. Late decay, NIGHTMARE and sparse lighting restore it during the warning and skip the blackout.
-- A staggered trail closes in along the L. Stop, turn back and hold the view for a second. The last step waits until the whole sole is in frame and unobstructed. The newest three prints darken and remain until the attempt ends.
+- A staggered trail follows the local tangent and narrows around turns. Stop, turn back and hold the view for a second. The last step waits until the whole sole is in frame and unobstructed. The newest three prints darken and remain until the attempt ends.
 - Turning corrections are allowed. A net retreat of 0.42 m cancels the last step. Looking away alone cannot restart the gait. Walk farther into the hall to resume it.
 - Return travel and classroom visits suspend pursuit. Stair lights stay protected. Cancellation releases the tread texture, geometry, private materials and owned overrides.
 - `setBehindYouAudioHooks` accepts `onFootfall(worldPosition)` alongside the existing fixture cues. Footsteps can continue after the electrical sequence ends.
@@ -114,7 +114,7 @@ All five leaves must be available and clear to open. The encounter captures thei
 2. **WATCH** looks for a different visible, unobstructed leaf. It drifts inward, holds, then closes. If the player passes ATA-206 without seeing a suitable leaf, the encounter can skip this beat.
 3. **LAST** reserves ATA-206 for a slight movement and a longer pause before closure. One normally locked archive cupboard stays open through completion.
 
-The attempt salt varies the angles, first door, delays and motion durations. Manual classroom interaction takes priority. A blocked motion receives two delayed retries before the encounter retires that beat. Removing the anomaly cancels its clock and restores each saved door state when the swing is clear.
+The approach selects 208 from A or 212 from B. Cupboard 210 stays as evidence. Security and stair doors are excluded. The attempt salt varies the angles, delays and motion durations. Manual classroom interaction takes priority. A blocked motion receives two delayed retries before the encounter retires that beat. Removing the anomaly cancels its clock and restores each saved door state when the swing is clear.
 
 The optional `getAllOpen(floor).onCue` hook receives a cue, door ID and world position. Cues are `door_drift`, `door_hesitation`, `door_slam`, `door_impact` and `final_door_closure`. The ordinary door audio binding tracks directed and pending-restoration states silently. This milestone adds no playback or dialogue.
 

@@ -28,7 +28,9 @@ function setup(entrySide: 'A' | 'B' = 'A', selectionSalt = 42) {
     camera.position.set(x, 1.7, atZ)
     camera.lookAt(aimX, 1.4, aimZ)
   }
-  pose(sign === 1 ? -12 : 8.3, sign === 1 ? z : 11.6)
+  const route = floor.corridor.plan.route
+  const start = sign === 1 ? route[0] : route.at(-1)!
+  pose(start.x + (sign === 1 ? 1 : 0), start.z - (sign === 1 ? 0 : 1))
   const tick = (frames: number) => {
     for (let i = 0; i < frames; i++) {
       encounters.update(1 / 60, player)
@@ -52,15 +54,17 @@ describe("They're All Open", () => {
     tick(500)
     expect(run.leaves.every((l) => l.door.isOpen())).toBe(true)
     for (const leaf of run.leaves.filter((l) => l.id.startsWith('room.'))) {
-      const { x, z: face } = leaf.door.build.group.position
+      const face = leaf.door.build.group.getWorldPosition(new Vector3())
       const id = leaf.id.slice(0, -5)
       for (const part of ['rear', 'ceiling', 'floor', 'side.-1', 'side.1', 'cabinet']) {
         expect(ctx.world.getColliderObject('collision:' + id + '.' + part)).toBeDefined()
       }
-      const ray = new Raycaster(new Vector3(x, 1.35, z), new Vector3(0, 0, -1))
+      const axis = leaf.door.build.group.getWorldDirection(new Vector3())
+      face.y = 1.35
+      const ray = new Raycaster(face.clone().addScaledVector(axis, -1.2), axis)
       const hit = ray.intersectObjects(ctx.floor.collisionMeshes, false)[0]!
       expect(hit.object.name).toBe(id + '.rear')
-      expect(hit.point.z).toBeLessThan(face - 0.7)
+      expect(hit.point.clone().sub(face).dot(axis)).toBeGreaterThan(0.7)
       expect(leaf.door.toggle(ctx.player)).toBe(false)
     }
     expect(fire.snapshot()).toEqual(original)
@@ -110,7 +114,9 @@ describe("They're All Open", () => {
         expect(point.y).toBeGreaterThan(0.9)
         cues.push(cue)
       }
-      const waypoints = [[-12, z], [8.3, z], [8.3, 11.6]]
+      const waypoints = ctx.floor.corridor.plan.route.map(p => [p.x, p.z])
+      waypoints[0][0] += 1
+      waypoints[4][1] -= 1
       if (side === 'B') waypoints.reverse()
       for (const [x, atZ] of waypoints.slice(1)) {
         const from = ctx.player.getFeetPosition()
@@ -139,13 +145,13 @@ describe("They're All Open", () => {
     applyAllOpen(ctx)
     const run = getAllOpen(ctx.floor)!
     for (let i = 1; i <= 160; i++) {
-      pose(-12 + i * 0.05, z, -12 + i * 0.05, z + 4)
+      pose(-15 + i * 0.045, z, -15 + i * 0.045, z + 4)
       tick(1)
     }
     tick(150)
     expect(run.beat).toBe('WATCH')
     expect(run.phase).toBe('WAIT')
-    pose(-4, z, 0, z - 1.5)
+    pose(-4, ctx.floor.corridor.plan.route[2].z, 0, ctx.floor.corridor.plan.ewNorthZ)
     tick(36)
     expect(run.phase).toBe('DRIFT')
     const door = run.target!.door
@@ -176,7 +182,7 @@ describe("They're All Open", () => {
     applyAllOpen(ctx)
     const run = getAllOpen(ctx.floor)!
     for (let i = 1; i < 180 && !run.target; i++) {
-      pose(-12 + i * 0.06)
+      pose(-15 + i * 0.05)
       tick(1)
     }
     expect(run.target).toBe(run.first)

@@ -18,7 +18,7 @@ import { THE_WATCHER_ID } from './theWatcher'
 import { YOU_HEARD_IT_ID } from './youHeardIt'
 import { getAnomalyInspectionMeta } from '../dev/anomalyInspectionMeta'
 import {
-  buildCorridorRoute,
+  buildCorridorRoute, sampleRoute,
   projectOntoCorridorRoute,
 } from './corridorRoute'
 import {
@@ -57,7 +57,7 @@ function setup(playerFeet?: Vector3) {
       }),
   )
   const player = new PlayerCollider()
-  const spawn = playerFeet ?? new Vector3(-12, 0, 6.88)
+  const spawn = playerFeet ?? new Vector3(-7.35, 0, 6.88)
   player.setFeetPosition(spawn.x, spawn.y, spawn.z)
   const ctx = { floor, world, doors, player, entrySide: 'A' as const }
   const director = new AnomalyDirector(ctx, 42)
@@ -83,12 +83,11 @@ function walkEast(
 /** Walk far enough with time for arming + three authored events. */
 function walkThroughEvents(ctx: ReturnType<typeof setup>): void {
   const dt = 1 / 20
-  for (let i = 0; i < 360; i += 1) {
-    const feet = ctx.player.getFeetPosition()
-    // Stay on EW centreline until the bend, then continue.
-    const x = Math.min(8.5, feet.x + 2.4 * dt)
-    const z = x >= 8.2 ? feet.z + 2.0 * dt : 6.88
-    ctx.player.setFeetPosition(x, 0, Math.min(z, 11.5))
+  const route = buildCorridorRoute(ctx.floor.config)
+  const start = ctx.player.getFeetPosition()
+  const at = projectOntoCorridorRoute(route, start.x, start.z).s
+  for (let i = 1; i < 360; i += 1) {
+    ctx.player.setFeetPositionFromVector(sampleRoute(route, at + i * 2.4 * dt, new Vector3(), new Vector3()))
     updateBehindYouEncounter(ctx, ctx.player, dt, 'A')
     if (getBehindYouRuntime(ctx.floor)?.phase === 'COMPLETE') {
       break
@@ -159,7 +158,7 @@ describe('Behind You (behind_you)', () => {
     tick(60)
     expect(runtime.trail.steps).toBe(before)
     camera.clearViewOffset()
-    const wall = createInvisibleBoxMesh(0.1, 3, 3, -3, 1.5, 6.88)
+    const wall = createInvisibleBoxMesh(0.1, 3, 3, 1.6, 1.5, 6.88)
     ctx.floor.collisionMeshes.push(wall)
     tick(60)
     expect(runtime.trail.steps).toBe(before)
@@ -233,12 +232,12 @@ describe('Behind You (behind_you)', () => {
     expect(steps).toHaveLength(before + 1)
     expect(steps.at(-1)!.x).toBeGreaterThan(steps.at(-2)!.x)
     expect(steps.at(-1)!.x).toBeLessThan(ctx.player.getFeetPosition().x - 2.5)
-    camera.lookAt(-1, 1.7, 6.88)
+    camera.lookAt(4, 1.7, 6.88)
     tick(30)
     camera.lookAt(-3, 1.7, 6.88)
     tick(100)
     expect(steps).toHaveLength(before + 1)
-    camera.lookAt(-1, 1.7, 6.88)
+    camera.lookAt(4, 1.7, 6.88)
     walkEast(ctx, 3)
     expect(steps.length).toBeGreaterThan(before + 1)
     restoreBehindYou(ctx)
@@ -284,7 +283,7 @@ describe('Behind You (behind_you)', () => {
     const other = listCorridorFixtures(ctx.floor)[0]!.light
     ctx.floor.lights.setFixtureOverride(other, 0.8)
     applyBehindYou(ctx)
-    walkEast(ctx, 4.9)
+    walkEast(ctx, BEHIND_YOU_ARM_DISTANCE + 0.24)
     const runtime = getBehindYouRuntime(ctx.floor)!
     const lead = runtime.pending!.lead!
     expect(lead.routeS).toBeGreaterThan(runtime.lastRouteS)
@@ -319,11 +318,11 @@ describe('Behind You (behind_you)', () => {
       expect(fx.light.name).toBe(`${fx.id}.point`)
       expect(fx.glowMesh).not.toBeNull()
     }
-    expect(fixtures.filter((f) => f.secondary)).toHaveLength(3)
+    expect(fixtures.filter((f) => f.secondary)).toHaveLength(1)
     ctx.floor.dispose()
   })
 
-  it('orders fixtures along the L-shaped route', () => {
+  it('orders fixtures along the four-segment route', () => {
     const ctx = setup()
     const route = buildCorridorRoute(ctx.floor.config)
     const fixtures = listCorridorFixtures(ctx.floor)
@@ -395,7 +394,7 @@ describe('Behind You (behind_you)', () => {
       5,
     )
 
-    const ctx = setup(new Vector3(-11.5, 0, 6.88))
+    const ctx = setup(new Vector3(-7.35, 0, 6.88))
     applyBehindYou(ctx, 'A')
     walkThroughEvents(ctx)
     const runtime = getBehindYouRuntime(ctx.floor)!
@@ -435,7 +434,7 @@ describe('Behind You (behind_you)', () => {
   })
 
   it('does not start events while standing still', () => {
-    const ctx = setup(new Vector3(-11, 0, 6.88))
+    const ctx = setup(new Vector3(-7.35, 0, 6.88))
     applyBehindYou(ctx, 'A')
     walkEast(ctx, BEHIND_YOU_ARM_DISTANCE + 0.4)
     const mid = getBehindYouRuntime(ctx.floor)!
@@ -450,7 +449,7 @@ describe('Behind You (behind_you)', () => {
   })
 
   it('does not start reverse pursuit when returning toward entry', () => {
-    const ctx = setup(new Vector3(-11, 0, 6.88))
+    const ctx = setup(new Vector3(-7.35, 0, 6.88))
     applyBehindYou(ctx, 'A')
     walkEast(ctx, 10)
     const afterForward = getBehindYouRuntime(ctx.floor)!.eventsCompleted
@@ -482,7 +481,7 @@ describe('Behind You (behind_you)', () => {
   })
 
   it('pause freezes encounter progression', () => {
-    const ctx = setup(new Vector3(-11.5, 0, 6.88))
+    const ctx = setup(new Vector3(-7.35, 0, 6.88))
     const encounters = new EncounterDirector(ctx.floor, () => ctx.doors)
     encounters.bindWorld(ctx.world)
     encounters.setEntrySide('A')

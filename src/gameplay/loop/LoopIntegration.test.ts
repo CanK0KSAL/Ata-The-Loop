@@ -130,6 +130,7 @@ describe('Loop integration routes', () => {
 
     const pre: Vector3[] = [
       ...floor.routeSamples.toCorridor.slice(1),
+      floor.corridor.plan.route[3],
       descent.corridorSafe.clone(),
       mid.clone(),
       q3.clone(),
@@ -213,6 +214,7 @@ describe('Loop integration routes', () => {
     // First loop from classroom.
     for (const wp of [
       ...floor.routeSamples.toCorridor.slice(1),
+      floor.corridor.plan.route[3],
       descent.corridorSafe.clone(),
       descent.farSafe.clone(),
       approach,
@@ -236,9 +238,8 @@ describe('Loop integration routes', () => {
     })
 
     // Follow the long hall to the turn before entering the short wing to B.
-    const bend = new Vector3(descent.corridorSafe.x, 0, afterExit.z)
     for (let n = 2; n <= 5; n += 1) {
-      expect(walkWithLoop(player, world, loop, bend, {
+      for (const bend of floor.corridor.plan.route.slice(1,-1)) expect(walkWithLoop(player, world, loop, bend, {
         routeName: `ROUTE-B-loop${n}-bend`,
         waypointIndex: 0,
         maxSeconds: 28,
@@ -294,6 +295,7 @@ describe('Loop integration routes', () => {
     let i = 0
     for (const wp of [
       ...floor.routeSamples.toCorridor.slice(1),
+      floor.corridor.plan.route[3],
       descent.corridorSafe.clone(),
       mid.clone(),
       descent.corridorSafe.clone(),

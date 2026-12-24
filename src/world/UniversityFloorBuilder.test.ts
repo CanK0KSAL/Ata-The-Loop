@@ -26,14 +26,14 @@ describe('FloorConfig', () => {
     expect(DEFAULT_FLOOR_CONFIG.floorLabel).toBe('8')
   })
 
-  it('targets a spacious corridor width and ~30 m walk', () => {
+  it('targets a spacious corridor width and 43.8 m walk', () => {
     expect(DEFAULT_FLOOR_CONFIG.corridorWidth).toBeGreaterThanOrEqual(3.2)
     expect(DEFAULT_FLOOR_CONFIG.corridorWidth).toBeLessThanOrEqual(3.6)
     expect(DEFAULT_FLOOR_CONFIG.ceilingHeight).toBeCloseTo(3.1, 5)
     const plan = buildCorridorPlan(DEFAULT_FLOOR_CONFIG)
     const walk = estimateCorridorWalkLength(plan)
-    expect(walk).toBeGreaterThanOrEqual(28)
-    expect(walk).toBeLessThanOrEqual(36)
+    expect(walk).toBeGreaterThanOrEqual(38)
+    expect(walk).toBeLessThanOrEqual(46)
   })
 })
 
@@ -66,8 +66,8 @@ describe('UniversityFloorBuilder', () => {
   it('builds revised corridor dimensions into the floor', () => {
     const floor = buildUniversityFloor()
     expect(floor.corridor.dimensions.width).toBeCloseTo(3.4, 5)
-    expect(floor.corridor.dimensions.walkLengthEstimate).toBeGreaterThanOrEqual(28)
-    expect(floor.corridor.dimensions.walkLengthEstimate).toBeLessThanOrEqual(36)
+    expect(floor.corridor.dimensions.walkLengthEstimate).toBeGreaterThanOrEqual(38)
+    expect(floor.corridor.dimensions.walkLengthEstimate).toBeLessThanOrEqual(46)
     floor.dispose()
   })
 
@@ -418,20 +418,19 @@ describe('UniversityFloorBuilder', () => {
   it('mounts key signs against walls clear of the walking centreline', () => {
     const floor = buildUniversityFloor()
     floor.group.updateMatrixWorld(true)
-    const planZ = (floor.corridor.openings.classroomDoor.z +
-      floor.corridor.openings.secondClassroomDoor.z) / 2
+    const planZ = floor.corridor.plan.waiting.z1
 
     const floorSign = floor.entities.require('floor.sign.main')
     const floorPos = new Vector3()
     floorSign.getWorldPosition(floorPos)
     // Near the west stair approach on the south wall — not hallway centre.
     expect(floorPos.x).toBeLessThan(-10)
-    expect(Math.abs(floorPos.z - planZ)).toBeLessThan(3.5)
+    expect(Math.abs(floorPos.z - planZ)).toBeLessThan(0.06)
 
     const exitSign = floor.entities.require('corridor.sign.exit.west')
     const exitPos = new Vector3()
     exitSign.getWorldPosition(exitPos)
-    expect(exitPos.z).toBeGreaterThan(floor.corridor.openings.classroomDoor.z + 1.5)
+    expect(exitPos.z).toBeCloseTo(planZ - 0.04)
 
     const ata206 = floor.entities.require('corridor.sign.ata206')
     const ataPos = new Vector3()
@@ -639,10 +638,7 @@ describe('UniversityFloorBuilder', () => {
       (d) => d.build.entityId === 'classroom.door.main',
     )!
 
-    const corridorSamples = floor.routeSamples.corridor
-    const midCorridor =
-      corridorSamples[Math.floor(corridorSamples.length * 0.45)] ??
-      corridorSamples[0]!
+    const midCorridor = floor.corridor.plan.route[2]
     const stair = floor.staircases.descent
     const flightMid =
       floor.routeSamples.stairDescentDescent[
@@ -658,7 +654,7 @@ describe('UniversityFloorBuilder', () => {
       waypoints: [
         ...floor.routeSamples.toCorridor.slice(1),
         midCorridor.clone(),
-        new Vector3(stair.corridorSafe.x, 0, floor.staircases.arrival.corridorSafe.z),
+        floor.corridor.plan.route[3],
         stair.corridorSafe.clone(),
         flightMid.clone(),
         stair.farSafe.clone(),

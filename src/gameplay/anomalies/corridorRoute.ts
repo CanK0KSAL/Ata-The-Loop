@@ -1,7 +1,3 @@
-/**
- * Deterministic L-shaped corridor route for observation-reactive lighting.
- * Cumulative distance runs Arrival A (west) → corner → Descent B (south).
- */
 import { Vector3 } from 'three'
 import {
   buildCorridorPlan,
@@ -36,13 +32,7 @@ const scratchAP = new Vector3()
 
 export function buildCorridorRoute(config: FloorConfig): CorridorRoute {
   const plan = buildCorridorPlan(config)
-  const ewZ = (plan.ewNorthZ + plan.ewSouthZ) / 2
-  const nsX = (plan.nsWestX + plan.nsEastX) / 2
-  const points = [
-    new Vector3(plan.ewMinX + 0.4, 0, ewZ),
-    new Vector3(nsX, 0, ewZ),
-    new Vector3(nsX, 0, plan.nsSouthZ - 0.4),
-  ]
+  const points = plan.route
   const segmentLengths: number[] = []
   let total = 0
   for (let i = 0; i < points.length - 1; i += 1) {
@@ -59,20 +49,19 @@ export function isInsideCorridorVolume(
   z: number,
   margin = 0.15,
 ): boolean {
-  const inEw =
-    x >= plan.ewMinX - margin &&
-    x <= plan.ewMaxX + margin &&
-    z >= plan.ewNorthZ - margin &&
-    z <= plan.ewSouthZ + margin
-  if (inEw) {
-    return true
+  return plan.halls.some(r => x >= r.x0 - margin && x <= r.x1 + margin &&
+    z >= r.z0 - margin && z <= r.z1 + margin)
+}
+
+/** The local travel tangent and point at a cumulative route distance. */
+export function sampleRoute(route: CorridorRoute, s: number, point: Vector3, tangent: Vector3) {
+  let remaining = clampRouteS(route, s)
+  let i = 0
+  while (i < route.segmentLengths.length - 1 && remaining > route.segmentLengths[i]) {
+    remaining -= route.segmentLengths[i++]
   }
-  return (
-    x >= plan.nsWestX - margin &&
-    x <= plan.nsEastX + margin &&
-    z >= plan.nsNorthZ - margin &&
-    z <= plan.nsSouthZ + margin
-  )
+  tangent.subVectors(route.points[i + 1], route.points[i]).normalize()
+  return point.copy(route.points[i]).addScaledVector(tangent, remaining)
 }
 
 /**

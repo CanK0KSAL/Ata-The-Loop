@@ -119,10 +119,12 @@ class OpenDoors {
         s: projectOntoCorridorRoute(this.route, x, z).s,
       }
     })
-    const [west, middle, bend, room, final] = this.leaves
-    this.first = this.entry === 'A' ? (roll() < 0.72 ? west : middle)
-      : (roll() < 0.78 ? bend : room)
-    this.evidence = this.first === middle ? west : middle
+    // Pass the first records cupboard on this approach. Keep the centre
+    // cupboard as evidence and reserve ATA-206 for the last closure.
+    const archives = this.leaves.filter(l => records.includes(l.id)).sort((a, b) => a.s - b.s)
+    this.first = this.entry === 'A' ? archives[0] : archives[2]
+    this.evidence = archives[1]
+    const final = this.leaves.find(l => l.id === last)!
     this.final = final
     this.delay = 0.38 + roll() * 0.56
     this.inspect = 0.16 + roll() * 0.24

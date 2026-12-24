@@ -131,7 +131,7 @@ export interface UniversityFloorBuild {
 }
 
 /**
- * Assembles the university floor: start classroom, L-corridor, second room,
+ * Assembles the university floor: start classroom, dogleg corridor, second room,
  * opposite-end staircases (Phase 1.6).
  */
 export function buildUniversityFloor(
@@ -234,7 +234,7 @@ export function buildUniversityFloor(
       build: door,
       access: 'interactive',
       locked: false,
-      // Room rotated PI; keep default open direction into corridor.
+      // Room rotated PI, leaf swings inward along the east jamb.
       openAngle: Math.PI / 2,
     })
   }
@@ -258,7 +258,6 @@ export function buildUniversityFloor(
     stations[1].furniture.visible = !outside206 || stations[1].door.hinge.rotation.y !== 0
   }
 
-  const ewCenterZ = (plan.ewNorthZ + plan.ewSouthZ) / 2
   const nsCenterX = (plan.nsWestX + plan.nsEastX) / 2
 
   // --- Staircase A: arrival (west) — corridor at bottom, upper at +rise ---
@@ -280,7 +279,7 @@ export function buildUniversityFloor(
     onLightCreated,
   })
   const arrivalYaw = -Math.PI / 2
-  arrivalBuild.group.position.set(plan.ewMinX, 0, ewCenterZ)
+  arrivalBuild.group.position.set(plan.westStairX, 0, plan.route[0].z)
   arrivalBuild.group.rotation.y = arrivalYaw
   group.add(arrivalBuild.group)
   collisionMeshes.push(...arrivalBuild.collisionMeshes)
@@ -695,12 +694,12 @@ function registerTriggers(
       id: 'trigger.stair.west.approach',
       tags: ['progression'],
       bounds: {
-        minX: plan.ewMinX,
-        maxX: plan.ewMinX + 2.5,
+        minX: plan.westStairX,
+        maxX: plan.westStairX + 2.5,
         minY: 0,
         maxY: 2.2,
-        minZ: plan.ewNorthZ,
-        maxZ: plan.ewSouthZ,
+        minZ: plan.waiting.z0,
+        maxZ: plan.waiting.z1,
       },
     },
     {
@@ -743,12 +742,12 @@ function registerTriggers(
       id: 'trigger.look.floor.sign',
       tags: ['look'],
       bounds: {
-        minX: plan.ewMinX + 0.5,
-        maxX: plan.ewMinX + 2.2,
+        minX: plan.westStairX + 0.5,
+        maxX: plan.westStairX + 2.2,
         minY: 0.8,
         maxY: 2.2,
-        minZ: plan.ewNorthZ,
-        maxZ: plan.ewSouthZ,
+        minZ: plan.waiting.z0,
+        maxZ: plan.waiting.z1,
       },
     },
   ]

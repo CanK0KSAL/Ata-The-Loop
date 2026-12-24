@@ -137,6 +137,7 @@ function prologueToFirstLoop(
   const descent = floor.staircases.descent
   for (const wp of [
     ...floor.routeSamples.toCorridor.slice(1),
+    floor.corridor.plan.route[3],
     descent.corridorSafe.clone(),
     descent.farSafe.clone(),
     approachForward(session),
@@ -175,10 +176,12 @@ describe('The descent through the university', () => {
       expect(fire.isOpen()).toBe(true)
       walk(player, world, session, corridorExitA(floor), { routeName: 'leave A' })
       const b = floor.staircases.descent
-      // Follow both legs of the L, keeping clear of open classroom leaves.
-      const bend = new Vector3(b.corridorSafe.x, 0, floor.staircases.arrival.corridorSafe.z)
+      // Follow the dogleg, keeping clear of open classroom leaves.
+      const [, first, second, bend] = floor.corridor.plan.route
+      walk(player, world, session, first, { routeName: 'waiting' })
+      walk(player, world, session, second, { routeName: 'link' })
       // Leave space for the freestanding chair in the middle of the long hall.
-      walk(player, world, session, new Vector3(-1.5, 0, bend.z + 0.95), { routeName: 'pass desks' })
+      walk(player, world, session, new Vector3(floor.corridor.plan.watcher[0].x, 0, bend.z + 0.95), { routeName: 'pass desks' })
       walk(player, world, session, bend, { routeName: 'long hall', maxSeconds: 30 })
       walk(player, world, session, b.corridorSafe, { routeName: 'corridor to B' })
       expect(fire.isLocked() && fire.isClosed()).toBe(true)
@@ -237,8 +240,7 @@ describe('The descent through the university', () => {
     const before = session.progression.getSnapshot()
     const b = floor.staircases.descent
     walk(player, world, session, corridorExitA(floor), { routeName: 'leave A' })
-    const bend = new Vector3(b.corridorSafe.x, 0, floor.staircases.arrival.corridorSafe.z)
-    for (const target of [bend, b.corridorSafe, b.farSafe, b.corridorSafe]) {
+    for (const target of [...floor.corridor.plan.route.slice(1, -1), b.corridorSafe, b.farSafe, b.corridorSafe]) {
       expect(walk(player, world, session, target, { routeName: 'abort', maxSeconds: 30 }).transitioned).toBe(false)
     }
     expect(session.progression.getSnapshot()).toEqual(before)
@@ -510,8 +512,9 @@ describe('The descent through the university', () => {
       session.overrideCurrentAnomaly(null)
       session.queueNormalNextAttempt()
       const descent = floor.staircases.descent
-      const bend = new Vector3(descent.corridorSafe.x, 0, floor.staircases.arrival.corridorSafe.z)
-      walk(player, world, session, bend, { routeName: `R-${i}-bend`, maxSeconds: 28 })
+      for (const bend of floor.corridor.plan.route.slice(1, -1)) {
+        walk(player, world, session, bend, { routeName: 'return through hall', maxSeconds: 28 })
+      }
       walk(player, world, session, descent.corridorSafe.clone(), {
         routeName: `R-${i}`,
         maxSeconds: 28,
@@ -710,12 +713,12 @@ describe('Visit integrity and session reliability', () => {
     const { floor, session, player, tick, cross, expectBaseline, play } = reliabilitySession()
     cross()
     const z = floor.entities.require('corridor.light.02').position.z
-    player.body.setFeetPosition(-12, 0, z)
+    player.body.setFeetPosition(-15, 0, z)
     session.notifyExternalReposition()
     session.overrideCurrentAnomaly(ALL_OPEN_ID)
     const run = getAllOpen(floor)!
     for (let i = 1; i < 250 && !run.first.door.isAnimating(); i++) {
-      player.body.setFeetPosition(-12 + i * 0.06, 0, z)
+      player.body.setFeetPosition(Math.min(-7.35, -15 + i * 0.06), 0, z)
       tick()
     }
     const door = run.first.door
