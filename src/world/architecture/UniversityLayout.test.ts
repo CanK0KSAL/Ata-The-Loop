@@ -82,4 +82,16 @@ describe('University circulation', () => {
     walk([...points, ...points.slice(0,-1).reverse()], offset !== 0)
     floor.dispose()
   })
+
+  it('crosses 206 and security thresholds, turns by the desk and returns to the hall', () => {
+    const { floor, p, walk, doors } = setup()
+    for (const id of ['security.door.main','classroom.second.door.main']) doors.find(d => d.build.entityId === id)!.open(true)
+    const pos = (x: number,z: number) => new Vector3(x,0,z)
+    const hall = pos(p.secondClassroomDoorX,p.route[2].z)
+    const approach = pos(p.route[3].x,p.office.doorZ)
+    const inside = pos(p.office.x0 + 1.24,p.office.doorZ)
+    walk([hall, pos(hall.x,p.ewSouthZ + 2.45), hall, p.route[3], approach, inside,
+      pos(inside.x,p.office.z1-1.42), inside, approach])
+    floor.dispose()
+  })
 })

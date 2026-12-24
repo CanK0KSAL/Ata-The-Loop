@@ -11,6 +11,10 @@ const START_FLOOR = 8
 
 /** The physical loop numbers successful transfers from one. */
 export class ProgressionController {
+  private readonly gateChanged?: (blocked: boolean) => void
+
+  constructor(gateChanged?: (blocked: boolean) => void) { this.gateChanged = gateChanged }
+
   private visitId = 0
   private visitToken = Symbol()
   private gate: { reason: string } | null = null
@@ -42,8 +46,11 @@ export class ProgressionController {
     if (visit !== this.visitToken || !this.canDescend() || !reason.trim()) return null
     const gate = { reason }
     this.gate = gate
+    this.gateChanged?.(true)
     return () => {
-      if (this.gate === gate) this.gate = null
+      if (this.gate !== gate) return
+      this.gate = null
+      this.gateChanged?.(false)
     }
   }
 
@@ -55,6 +62,7 @@ export class ProgressionController {
   }
 
   reset(): void {
+    if (this.gate) this.gateChanged?.(false)
     this.visitId = 0
     this.visitToken = Symbol()
     this.gate = null

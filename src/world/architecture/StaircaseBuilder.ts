@@ -290,7 +290,7 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
     materials.wallPaint,
     t,
     shellHeight,
-    wellD + t,
+    wellD,
     -wellW / 2 - t / 2,
     shellCenterY,
     wellD / 2,
@@ -391,7 +391,7 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
       materials.wallPaint,
       t,
       shellHeight,
-      wellD + t,
+      wellD,
       wellW / 2 + t / 2,
       shellCenterY,
       wellD / 2,
@@ -532,7 +532,8 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
   const openW = Math.min(config.openingWidth, wellW - 0.05)
   const openH = Math.min(config.openingHeight, shellMaxY - 0.1)
   const sideW = Math.max((wellW - openW) / 2, 0.05)
-  const nearZ = t / 2
+  // Recess the well reveal behind the overlapping corridor lintel.
+  const nearZ = t / 2 + 0.009
 
   addBox(
     group,
@@ -626,9 +627,11 @@ export function buildStaircase(options: StaircaseBuildOptions): StaircaseBuild {
 
     const door = createClassroomDoor(doorW, doorH, materials, {
       entityId: id('firedoor'),
+      fireExit: config.role === 'descent',
       hingeSide: 'left',
     })
-    door.group.position.set(0, corridorY, nearZ)
+    door.normallyOpen = config.role === 'descent'
+    door.group.position.set(0, corridorY, t / 2)
     door.group.rotation.y = Math.PI
     group.add(door.group)
     entities.register(id('firedoor'), door.doorLeaf)

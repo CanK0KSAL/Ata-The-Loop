@@ -102,7 +102,7 @@ Optional `canApply` / `isEligible` on catalogue entries:
 - One primary in the long hall starts dark. After 1.25 m of travel, a pool ahead can dim and recover before a fixture behind reacts. The initial light returns as a rear light dies. Late decay, NIGHTMARE and sparse lighting restore it during the warning and skip the blackout.
 - A staggered trail follows the local tangent and narrows around turns. Stop, turn back and hold the view for a second. The last step waits until the whole sole is in frame and unobstructed. The newest three prints darken and remain until the attempt ends.
 - Turning corrections are allowed. A net retreat of 0.42 m cancels the last step. Looking away alone cannot restart the gait. Walk farther into the hall to resume it.
-- Return travel and classroom visits suspend pursuit. Stair lights stay protected. Cancellation releases the tread texture, geometry, private materials and owned overrides.
+- Return travel, classrooms and the security office suspend pursuit. Stair lights stay protected. Cancellation releases the tread texture, geometry, private materials and owned overrides.
 - `setBehindYouAudioHooks` accepts `onFootfall(worldPosition)` alongside the existing fixture cues. Footsteps can continue after the electrical sequence ends.
 - **Eligibility:** decay ≥ 0.34; `canApply` requires enough baseline-lit non-protected fixtures.
 

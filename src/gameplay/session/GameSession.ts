@@ -59,7 +59,29 @@ interface SessionPlayer extends LoopPlayerHandle {
  * Orchestrates progression, narrative, anomalies, atmosphere, encounters, audio.
  */
 export class GameSession {
-  readonly progression = new ProgressionController()
+  readonly progression = new ProgressionController((blocked) => {
+    this.gateActive = blocked
+    if (blocked) this.syncDescentDoor()
+    else this.descentDoor?.restoreDefaultState(this.player.getCollider())
+  })
+  private gateActive = false
+  private readonly descentDoor: DoorController | undefined
+
+  private syncDescentDoor(): void {
+    const door = this.descentDoor
+    if (!door || !this.gateActive) return
+    const player = this.player.getCollider()
+    // A gate arriving after passage can veto the transfer but must leave an exit.
+    const inside = player.getFeetPosition().z >= this.floor.corridor.plan.eastStairZ - player.radius
+    if (inside) {
+      if (door.isLocked()) door.restoreDefaultState(player)
+      return
+    }
+    if (!door.isLocked()) {
+      door.restoreSnapshot({ ...door.snapshot(), state: 'closed', locked: true,
+        access: 'locked', angle: 0, target: 0 }, player)
+    }
+  }
   readonly loop: LoopController
   readonly thoughts: ThoughtController
   readonly narrative: NarrativeDirector
@@ -91,6 +113,7 @@ export class GameSession {
     this.player = player
     this.world = world
     this.doors = doors
+    this.descentDoor = doors.find(d => d.build.entityId === 'staircase.descent.firedoor')
     this.arrivalDoor = doors.find((door) => door.build.entityId === 'staircase.arrival.firedoor')
     this.thoughts = new ThoughtController(thoughtPresenter)
     this.narrative = new NarrativeDirector(floor, this.thoughts)
@@ -208,6 +231,7 @@ export class GameSession {
     }
     // Physics can recover the player during movement, before loop detection.
     if (player.relocationId !== this.relocationId) this.notifyExternalReposition()
+    this.syncDescentDoor()
     this.loop.update(deltaSeconds)
     if (this.getUiState() !== 'PLAYING') return
     this.encounters.update(deltaSeconds, player)

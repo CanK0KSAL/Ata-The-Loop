@@ -89,6 +89,7 @@ export class DoorController {
 
     this.build.hinge.rotation.y = 0
     this.world.registerCollider(this.build.doorCollider, this.colliderId)
+    if (build.normallyOpen) this.open(true)
   }
 
   getState(): DoorMotionState {
@@ -330,7 +331,8 @@ export class DoorController {
   }
 
   restoreDefaultState(player: PlayerCollider): void {
-    this.restoreSnapshot(this.defaults, player)
+    this.restoreSnapshot(this.build.normallyOpen ? { ...this.defaults, state: 'open',
+      angle: this.openAngle, target: this.openAngle } : this.defaults, player)
   }
 
   update(deltaSeconds: number, player: PlayerCollider): void {

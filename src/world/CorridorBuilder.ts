@@ -1,3 +1,4 @@
+import { furnishUniversity } from './architecture/UniversityDetails'
 import {
   BoxGeometry,
   Group,
@@ -33,6 +34,8 @@ import {
 
 export interface CorridorBuild {
   plan: CorridorPlan
+  securityDoor: DoorBuild
+  details: ReturnType<typeof furnishUniversity>
   serviceBay: ReturnType<typeof buildServiceBay>
   group: Group
   doors: DoorBuild[]
@@ -140,8 +143,23 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   wall('ew.south','S',ewSouthZ,ewMinX-t,nsWestX,[secondClassroomDoorX])
   wall('ew.east','E',ewMaxX,ewNorthZ,ewSouthZ)
   wall('ns.west','W',nsWestX,nsNorthZ+t,nsSouthZ)
-  wall('ns.east','E',nsEastX,nsNorthZ,nsSouthZ,[lockedSpecs[1].z,lockedSpecs[2].z])
+  wall('ns.east','E',nsEastX,nsNorthZ,nsSouthZ,[lockedSpecs[1].z,lockedSpecs[2].z,office.doorZ])
   wall('ns.south','S',nsSouthZ,nsWestX-t,nsEastX+t,[nsCenterX],plan.stairOpeningWidth,plan.stairOpeningHeight)
+
+  wall('security.east','E',office.x1,office.z0,office.z1)
+  wall('security.north','N',office.z0,office.x0,office.x1+t)
+  wall('security.south','S',office.z1,office.x0,office.x1+t)
+  for (const top of [false,true]) {
+    addBox(group, top ? materials.ceiling : materials.floor, office.x1 - nsEastX, t,
+      office.z1 - office.z0, (nsEastX + office.x1) / 2, top ? h + t / 2 : -t / 2,
+      (office.z0 + office.z1) / 2, 'security.' + (top ? 'ceiling' : 'floor'), collisionMeshes, entities)
+  }
+  const securityDoor = createClassroomDoor(doorW, doorH, materials, { entityId: 'security.door.main' })
+  securityDoor.group.position.set(nsEastX, 0, office.doorZ)
+  securityDoor.group.rotation.y = Math.PI / 2
+  group.add(securityDoor.group)
+  entities.register(securityDoor.entityId, securityDoor.doorLeaf)
+  collisionMeshes.push(...securityDoor.frameCollisionMeshes)
 
   lockedSpecs.forEach((spec, index) => {
     const recess = new Group()
@@ -470,6 +488,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   })
 
   serviceBay.bake()
+  const details = furnishUniversity(options, group, collisionMeshes)
 
   // Walk / clearance samples along centreline (away from wall props).
   for (let i = 1; i < route.length; i++) {
@@ -482,8 +501,8 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     }
   }
   return {
-    group, plan,
-    serviceBay,
+    group, plan, securityDoor,
+    serviceBay, details,
     doors,
     lockedDoorIds,
     collisionMeshes,

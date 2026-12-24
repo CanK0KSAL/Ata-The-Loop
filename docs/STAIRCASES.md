@@ -65,7 +65,7 @@ Sloped mesh is **not** registered as a collider (rotated AABB would seal the wel
 - Structural entrance wall with left / right / header slabs
 - Opening ≈ 1.8–1.9 m × 2.4 m
 - **A:** fire door (`fireDoorWidth` × `fireDoorHeight`) + structural side/header **infill** inside the opening
-- **B:** open passage — no door
+- **B** has a normally open 1.10 × 2.15 m hinged fire door, a panic bar and a green exit plate. Both sides use E. A current visit owner can call `blockDescent(token, reason)` to lock the door and veto the transfer. If the player already crossed into B the route out stays usable. Closure waits until the doorway and sweep are clear. A valid release restores the open pose automatically, deferring while the capsule touches the leaf. Old release callbacks cannot clear another visit's gate. No production story gate is scheduled.
 
 ## Corridor seal
 

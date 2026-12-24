@@ -211,6 +211,7 @@ export function buildUniversityFloor(
     })
   }
 
+  doors.push({ build: corridor.securityDoor, access: 'interactive', locked: false, openAngle: -Math.PI / 2 })
   const second = buildSecondaryClassroom({
     config: config.secondClassroom,
     materials,
@@ -308,7 +309,7 @@ export function buildUniversityFloor(
     materials,
     entities,
     floorLabel: config.floorLabel,
-    includeFireDoor: false,
+    includeFireDoor: true,
     onLightCreated,
   })
   const descentYaw = 0
@@ -597,6 +598,7 @@ export function buildUniversityFloor(
     dispose: () => {
       arrivalBuild.disposeShared?.()
       descentBuild.disposeShared?.()
+      corridor.details.dispose()
       corridor.serviceBay.dispose()
       decayDetails.dispose()
       entities.clear()

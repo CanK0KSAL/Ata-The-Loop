@@ -4,6 +4,7 @@ import type { WorldMaterialLibrary } from '../WorldMaterials'
 export type DoorHingeSide = 'left' | 'right'
 
 export interface DoorBuild {
+  normallyOpen?: boolean
   group: Group
   /** Pivot at the hinge edge — rotate this for open/close. */
   hinge: Group
@@ -21,6 +22,7 @@ export interface DoorBuild {
 
 export interface CreateDoorOptions {
   entityId?: string
+  fireExit?: boolean
   /** Which vertical edge holds the hinge when viewed from inside the room. */
   hingeSide?: DoorHingeSide
 }
@@ -80,18 +82,27 @@ export function createClassroomDoor(
   const leafCenterX = hingeSide === 'left' ? leafWidth / 2 : -leafWidth / 2
   doorLeaf.position.set(leafCenterX, height / 2, 0)
 
-  const leaf = new Mesh(
-    new BoxGeometry(leafWidth, leafHeight, leafThickness),
-    materials.woodLaminate,
-  )
-  leaf.name = `${entityId}.leaf`
-
-  const panel = new Mesh(
-    new BoxGeometry(leafWidth * 0.72, leafHeight * 0.55, 0.01),
-    materials.woodDark,
-  )
-  panel.position.set(0, 0.05, leafThickness / 2 + 0.005)
-  panel.name = `${entityId}.panel`
+  function part(id: string, w: number, h: number, d: number, x: number, y: number, z: number,
+    mat = materials.woodLaminate) {
+    const mesh = new Mesh(new BoxGeometry(w, h, d), mat)
+    mesh.position.set(x, y, z)
+    mesh.name = entityId + '.' + id
+    doorLeaf.add(mesh)
+    return mesh
+  }
+  if (options.fireExit) {
+    part('leaf', leafWidth, leafHeight, leafThickness, 0, 0, 0, materials.metalPainted)
+    for (const side of [-1, 1]) {
+      part('shoe.' + side, leafWidth - 0.02, 0.24, 0.012, 0, -0.91, side * 0.026, materials.metalDark)
+      part('band.' + side, leafWidth - 0.03, 0.05, 0.008, 0, 0.62, side * 0.026, materials.wallDado)
+      part('bracket.' + side, 0.075, 0.12, 0.1, side * 0.35, -0.12, 0.065, materials.metalDark)
+    }
+    part('panic', 0.78, 0.052, 0.065, 0, -0.12, 0.119, materials.metalPainted)
+  } else {
+    part('leaf', leafWidth, leafHeight, leafThickness, 0, 0, 0)
+    part('panel', leafWidth * 0.72, leafHeight * 0.55, 0.01, 0, 0.05,
+      leafThickness / 2 + 0.005, materials.woodDark)
+  }
 
   const handleLocalX = hingeSide === 'left' ? leafWidth * 0.35 : -leafWidth * 0.35
 
@@ -128,8 +139,6 @@ export function createClassroomDoor(
   handleOut.name = `${entityId}.handle.outside`
 
   doorLeaf.add(
-    leaf,
-    panel,
     handlePlateIn,
     handleIn,
     handlePlateOut,

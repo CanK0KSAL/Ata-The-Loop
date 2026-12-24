@@ -586,6 +586,55 @@ function reliabilitySession() {
 }
 
 describe('Visit integrity and session reliability', () => {
+  it('binds the physical B lock to the current visit and leaves a safe exit for late gates', () => {
+    const { doors, floor, player, session, tick, cross, world } = reliabilitySession()
+    const door = doors.find(d => d.build.entityId === 'staircase.descent.firedoor')!
+    const p = session.progression
+    expect(door.isOpen() && !door.isLocked()).toBe(true)
+    const release = p.blockDescent(p.getVisitToken(), 'office')!
+    expect(door.isClosed() && door.isLocked()).toBe(true)
+    expect(door.getInteractionPrompt()).toBe('Locked')
+    expect(door.canPlayerOperate()).toBe(false)
+    release()
+    expect(door.isOpen() && door.canPlayerOperate()).toBe(true)
+    cross()
+    player.body.setFeetPositionFromVector(floor.staircases.descent.corridorSafe)
+    const unlock = p.blockDescent(p.getVisitToken(), 'keys')!
+    release()
+    tick()
+    expect(p.getSnapshot().blockReason).toBe('keys')
+    expect(door.isOpen() && door.canPlayerOperate()).toBe(true)
+    const end = floor.corridor.plan.route[4]
+    player.body.setFeetPosition(end.x,0,end.z)
+    tick()
+    expect(door.isOpen()).toBe(true)
+    player.body.setFeetPosition(end.x,0,end.z-1.2)
+    tick()
+    expect(door.isClosed() && door.isLocked()).toBe(true)
+    const velocity = new Vector3()
+    for (let i=0; i<60; i++) world.movePlayer(player.body, velocity.set(0,0,3), 1/60)
+    expect(player.body.getFeetPosition().z).toBeLessThan(end.z)
+    expect(player.body.getFeetPosition().z).toBeGreaterThan(end.z-0.5)
+    unlock()
+    // The capsule still touches the closed leaf. Its sweep must wait until
+    // the player backs off, then complete automatically without another E.
+    tick()
+    expect(door.isLocked()).toBe(false)
+    expect(door.hasPendingRestore() && door.isClosed()).toBe(true)
+    for (let i=0; i<4; i++) world.movePlayer(player.body, velocity.set(0,0,-1.5), 1/60)
+    tick()
+    expect(door.isOpen()).toBe(true)
+    for (let i=0; i<25; i++) world.movePlayer(player.body, velocity.set(0,0,3), 1/60)
+    expect(player.body.getFeetPosition().z).toBeGreaterThan(end.z+0.6)
+    expect(world.getRecoveryCount()).toBe(0)
+    expect(door.isOpen() && !door.hasPendingRestore()).toBe(true)
+    const stale = p.blockDescent(p.getVisitToken(), 'pending')!
+    session.restart()
+    stale()
+    expect(door.isOpen() && !door.isLocked()).toBe(true)
+    floor.dispose()
+  })
+
   it('normalizes manual changes before snapshots and preserves access, signs, narrative and decay', () => {
     const { floor, session, second, fire, archives, tick, play, cross, expectBaseline } = reliabilitySession()
     const body = session.anomalies.getContext().player
