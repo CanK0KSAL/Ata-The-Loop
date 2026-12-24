@@ -19,9 +19,21 @@ DEV-only upper-left journey overlay for rapid gameplay and visual inspection.
 __ATA_DEV__.hud.toggle()
 __ATA_DEV__.hud.snapshot()
 __ATA_DEV__.performance()
+__ATA_DEV__.quality.current()
+__ATA_DEV__.quality.set('performance') // also balanced or high
 ```
 
-The DEV performance snapshot combines the last rendered frame with the last 120 eligible frame intervals. `fps` is 1000 divided by `averageMs`. `p95Ms` is the nearest-rank 95th percentile. Sampling requires pointer lock and active play. Pauses, hidden tabs and gaps over two seconds break the sampling interval. Before play the timing fields are null. `calls`, `triangles`, `geometries`, `textures`, `architecture` and `models` describe the renderer and mounted fittings. Resource counts depend on prior views.
+Esc opens the quality selector. The choice is saved locally when storage is available. The scene keeps native WebGL antialiasing and the interface stays at CSS resolution. At any aspect ratio, the renderer uses the smallest of device DPR, the preset cap and the scale allowed by the pixel budget.
+
+| Preset | DPR cap | Pixel budget | File texture anisotropy cap |
+| --- | ---: | ---: | ---: |
+| Performance | 0.75 | 518,400 | 1 |
+| Balanced (default) | 1 | 921,600 | 1 |
+| High | 2 | 3,686,400 | 8 |
+
+Compare `css`, `buffer`, `dpr`, `scale` and `quality` before comparing timings. Resizing resets the window.
+
+The DEV performance snapshot combines the last rendered frame with the last 120 eligible frame intervals. `fps` is 1000 divided by `averageMs`. The p50, p95 and p99 intervals use nearest ranks. Sampling requires pointer lock and active play. Pauses, hidden tabs and gaps over two seconds break the sampling interval. Before play the timing fields are null. `calls`, `triangles`, `geometries`, `textures`, `architecture` and `models` describe the renderer and mounted fittings. Resource counts depend on prior views.
 
 For a laptop check, run `npm run dev` with hardware acceleration, set a 1280 × 720 drawing buffer, and use an undocked console. Verify the canvas width and height in pixels. Start play, use F8 to hide the HUD, and walk for at least 120 frames with the tab visible. Release the pointer and inspect `__ATA_DEV__.performance()`. Repeat at the same camera with both lab doors open, then after `__ATA_DEV__.environment.previewFloor(1)`. Allow the sample window to refill each time. Check mean and p95 against 33.3 ms for a 30 FPS target. Return with `__ATA_DEV__.environment.restore()`. F3 shows the permanent collision proxies.
 

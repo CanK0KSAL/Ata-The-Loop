@@ -47,7 +47,14 @@ export class TextureLibrary {
   }
 
   setMaxAnisotropy(value: number): void {
-    this.maxAnisotropy = Math.max(1, value)
+    const next = Math.max(1, value)
+    if (this.maxAnisotropy === next) return
+    this.maxAnisotropy = next
+    for (const { texture, state } of this.cache.values()) {
+      if (state !== 'loaded' || texture.anisotropy === next) continue
+      texture.anisotropy = next
+      texture.needsUpdate = true
+    }
   }
 
   getState(id: TextureAssetId): TextureLoadState {

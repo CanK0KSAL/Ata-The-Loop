@@ -1,3 +1,4 @@
+import { isQuality, presets, readQuality, renderScale, saveQuality, type Quality } from './Quality'
 import { FrameWindow } from './FrameWindow'
 import {
   ACESFilmicToneMapping,
@@ -44,6 +45,8 @@ import {
  * Gameplay systems live in GameSession.
  */
 export class Game {
+  private quality = readQuality()
+  private readonly qualityMenu = document.querySelector<HTMLSelectElement>('#render-quality')
   private readonly frames = import.meta.env.DEV ? new FrameWindow() : null
   private readonly canvas: HTMLCanvasElement
   private readonly renderer: WebGLRenderer
@@ -80,7 +83,10 @@ export class Game {
       antialias: true,
       powerPreference: 'high-performance',
     })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    if (this.qualityMenu) {
+      this.qualityMenu.value = this.quality
+      this.qualityMenu.addEventListener('change', this.onQuality)
+    }
     this.renderer.outputColorSpace = SRGBColorSpace
     this.renderer.toneMapping = ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 0.9
@@ -270,6 +276,7 @@ export class Game {
     this.session?.dispose()
     this.player.dispose()
     this.startScreen.dispose()
+    this.qualityMenu?.removeEventListener('change', this.onQuality)
     this.pauseOverlay.dispose()
     this.interactionPrompt.dispose()
     this.subtitleOverlay.dispose()
@@ -278,6 +285,7 @@ export class Game {
     this.collisionDebug?.dispose()
     this.scene.onBeforeRender = () => {}
     this.floor?.dispose()
+    this.floor = null
     this.doorControllers = []
     this.doorInteraction = null
     this.session = null
@@ -365,9 +373,16 @@ export class Game {
   /** DEV controls — never advance the journey. */
   getDevApi(): Record<string, unknown> {
     return {
+      quality: { current: () => this.quality, set: (value: string) => this.setQuality(value) },
       performance: () => {
         const { render, memory } = this.renderer.info
-        return { ...this.frames?.snapshot(), calls: render.calls, triangles: render.triangles, ...memory,
+        return { ...this.frames?.snapshot(),
+          quality: this.quality, scale: this.renderer.getPixelRatio(), dpr: window.devicePixelRatio,
+          css: [this.canvas.clientWidth, this.canvas.clientHeight],
+          buffer: [this.canvas.width, this.canvas.height],
+          antialias: this.renderer.getContext().getContextAttributes()?.antialias,
+          programs: this.renderer.info.programs?.length,
+          calls: render.calls, triangles: render.triangles, ...memory,
           models: { ...this.floor?.corridor.serviceBay.status, ...this.floor?.corridor.details.cameraModel.status },
           architecture: this.floor?.corridor.serviceBay.state }
       },
@@ -533,7 +548,7 @@ export class Game {
   private async ensureMaterialsLoaded(): Promise<void> {
     const lib = getSharedTextureLibrary()
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy()
-    lib.setMaxAnisotropy(Math.min(8, maxAniso || 4))
+    lib.setMaxAnisotropy(Math.min(presets[this.quality].anisotropy, maxAniso || 1))
     await Promise.all([lib.preloadAvailable(), this.floor?.corridor.serviceBay.ready, this.floor?.corridor.details.cameraModel.ready])
     // Refresh maps on already-built materials after first successful preload.
     const decay = this.floor?.materials.getDecay() ?? 0
@@ -644,13 +659,27 @@ export class Game {
     this.renderer.toneMappingExposure = profile.exposure
   }
 
+  private onQuality = () => this.setQuality(this.qualityMenu?.value)
+
+  private setQuality(value: unknown): Quality {
+    if (!isQuality(value) || this.quality === value) return this.quality
+    this.quality = value
+    if (this.qualityMenu) this.qualityMenu.value = value
+    saveQuality(value)
+    this.handleResize()
+    getSharedTextureLibrary().setMaxAnisotropy(Math.min(presets[value].anisotropy,
+      this.renderer.capabilities.getMaxAnisotropy() || 1))
+    return value
+  }
+
   private handleResize(): void {
-    const width = window.innerWidth
+    const width = Math.max(window.innerWidth, 1)
     const height = Math.max(window.innerHeight, 1)
 
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
-    this.renderer.setSize(width, height, false)
+    this.renderer.setDrawingBufferSize(width, height, renderScale(this.quality, width, height, window.devicePixelRatio))
+    this.frames?.reset()
   }
 
   private resetFrameClock = () => this.frames?.sample(0, false)
