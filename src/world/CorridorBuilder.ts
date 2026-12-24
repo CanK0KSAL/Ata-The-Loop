@@ -196,15 +196,22 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
     solid('cabinet', materials.metalPainted, doorW, 0.69, 0.59, 0, 0.345, 0.565)
     const shelves = new Assembly()
     recess.add(shelves)
+    const files = new Assembly()
+    if (index === 2) {
+      recess.add(files)
+      entities.register('archive.212.files',files)
+    }
+    let contents = shelves
     const detail = (mat: Material, w: number, height: number, d: number,
       dx: number, y: number, inset: number) => {
-      shelves.box(mat, w, height, d, dx, y, -inset)
+      contents.box(mat, w, height, d, dx, y, -inset)
     }
     for (let row = 0; row < 3; row++) {
       const y = 0.71 + row * 0.44
       detail(materials.metalDark, doorW, 0.04, 0.57, 0, y, 0.56)
       for (const side of [-1, 1]) {
         if (row === index && side === 1) continue
+        contents = index === 2 && side === -1 && row === 2 ? files : shelves
         const x = side * doorW * 0.223
         const inset = 0.53 + 0.03 * ((row + side + index + 1) % 3)
         const height = 0.24 + 0.045 * ((row + index) % 3)
@@ -213,9 +220,11 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
         detail(materials.woodDark, 0.405, 0.035, 0.435, x, bottom + height, inset)
         detail(materials.signPlate, 0.145, 0.056, 0.006, x, bottom + 0.11, inset - 0.212)
         detail(materials.metalDark, 0.085, 0.022, 0.007, x, bottom + 0.18, inset - 0.212)
+        contents = shelves
       }
     }
 
+    if (index === 2) files.bake()
     shelves.bake()
     // Mount clear of the door leaf / frame (plate ≈0.48 wide → ≥0.95 from centre).
     const sign = createRoomNumberSign(
@@ -270,6 +279,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   })
   for (const mesh of bench.collisionMeshes) {
     mesh.userData.entityId = 'corridor.bench.01'
+    mesh.userData.oriented = true
   }
   collisionMeshes.push(...bench.collisionMeshes)
 
@@ -368,7 +378,7 @@ export function buildCorridor(options: CorridorBuildOptions): CorridorBuild {
   quietBoard.group.position.set(nsWestX + 0.04, 0, nsCenterZ - 1.5)
   quietBoard.group.rotation.y = Math.PI / 2
   group.add(quietBoard.group)
-  entities.register('corridor.noticeboard.03', quietBoard.group)
+  entities.register('corridor.noticeboard.03', quietBoard.group, { colliderId: 'collision:corridor.noticeboard.03' })
   group.userData.noticeboard03 = quietBoard
   collisionMeshes.push(...quietBoard.collisionMeshes)
 

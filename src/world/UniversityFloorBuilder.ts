@@ -1,3 +1,4 @@
+import { labFinishes } from './architecture/LabFinishes'
 import {
   AmbientLight, Box3, Frustum, Matrix4, Sphere, type Camera,
   Group,
@@ -73,6 +74,7 @@ export interface UniversityFloorBuild {
   triggers: TriggerZoneRegistry
   /** Localized dirt/moisture overlays — opacity from AtmosphereDirector. */
   decayDetails: DecayDetailLayer
+  lab: ReturnType<typeof labFinishes>
   collisionMeshes: Object3D[]
   walkSurfaces: WalkSurface[]
   doors: FloorDoorSpec[]
@@ -562,6 +564,7 @@ export function buildUniversityFloor(
       }),
     )
 
+  const lab = labFinishes(second.group,materials,lights)
   const setLogicalFloorLabel = (floorNumber: number): void => {
     const label = String(Math.max(0, Math.floor(floorNumber)))
     config.floorLabel = label
@@ -585,7 +588,7 @@ export function buildUniversityFloor(
     entities,
     lights,
     triggers,
-    decayDetails,
+    decayDetails, lab,
     collisionMeshes,
     walkSurfaces,
     doors,
@@ -648,6 +651,7 @@ export function buildUniversityFloor(
       descentBuild.disposeShared?.()
       corridor.details.dispose()
       corridor.serviceBay.dispose()
+      lab.dispose()
       decayDetails.dispose()
       entities.clear()
       lights.clear()
@@ -670,6 +674,12 @@ export function registerUniversityFloorColliders(
       continue
     }
     ids.push(world.registerCollider(mesh, id))
+    if (mesh.userData.oriented) {
+      const { width, height, depth } = (mesh as import('three').Mesh<import('three').BoxGeometry>).geometry.parameters
+      world.setOrientedBox(id, {
+        minX: -width/2, maxX: width/2, minY: -height/2, maxY: height/2, minZ: -depth/2, maxZ: depth/2,
+      })
+    }
   }
   for (const surface of floor.walkSurfaces) {
     if (!world.getWalkSurfaceIds().includes(surface.id)) {

@@ -80,6 +80,12 @@ F8 testing HUD shows active detail counts and material variant.
 | BEHIND YOU (`behind_you`) | **Implemented (2.3.6)** | Fixture overrides only; does not re-enable profile-disabled lights |
 | THEY'RE ALL OPEN (`theyre_all_open`) | **Implemented (2.3.7)** | Directed classroom and archive doors retain their original sweep and restoration rules |
 
+## Interrupted routines (Phase 2.8)
+
+The atmosphere director applies the same deterministic poses in play and in previews. Starting on 7, a shifted keyboard and moisture interrupt the clean baseline. On 6 a locker stands ajar, a page drops and the bench moves. On 5 the drinks display dies, the chair shifts and the service grille comes off. On 4 an unfinished repair lies beside the active leak. On 3 the bench has been dragged aside, the noticeboard is off its fixings, lockers hang at different angles and the receiver is off the hook. On 2 exposed runs, cable loops, a loose rail and an open drawer complete the service level.
+
+On 1 the ATA-206 rails, stiles and selected room finishes use independent materials. The existing lab light and local guide fixtures retain profile and encounter multipliers. Door state, the glass sightline, screens and the missing-room insert keep their existing owners. Ending and restart restore the original surfaces. Locker, bench, drawer, board and chair poses refresh their registered collision bounds. Loose papers and cables use static batches outside the walking envelope.
+
 ## Limitations
 
 - Procedural masks, not photoreal peel atlases.

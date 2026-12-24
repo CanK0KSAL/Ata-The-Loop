@@ -167,7 +167,12 @@ describe('The descent through the university', () => {
       const current = session.progression.getSnapshot()
       floors.push(current.floor)
       if (current.floor === 4) expect(bay.state).toBe('neglected')
-      if (current.floor === 1) expect(bay.state).toBe('service')
+      expect(floor.entities.require('decay.stripped').visible).toBe(current.floor <= 2)
+      if (current.floor === 1) {
+        expect(bay.state).toBe('service')
+        expect(floor.entities.require('waiting.locker.3').rotation.y).toBeLessThan(-1)
+        expect(floor.entities.require('security.cord').visible).toBe(true)
+      }
       decay.push(floor.materials.getDecay())
       encounters.push(session.anomalies.getActiveId())
       expect(current.visitId).toBe(visit)
@@ -203,6 +208,9 @@ describe('The descent through the university', () => {
     expect(fire.isLocked()).toBe(true)
     expect(floor.materials.getDecay()).toBe(0)
     expect(bay.state).toBe('occupied')
+    expect(floor.entities.require('waiting.locker.3').rotation.y).toBe(0)
+    expect(floor.entities.require('security.cord').visible).toBe(false)
+    expect(floor.entities.require('decay.stripped').visible).toBe(false)
     floor.dispose()
   }, 180_000)
 
@@ -450,6 +458,37 @@ describe('The descent through the university', () => {
     void classroomDoor
     floor.dispose()
   }, 60_000)
+
+  it('restores all seven encounters without losing the last-floor doorway or prop poses', () => {
+    const { floor, session, player, world, counts } = setupSession()
+    player.body.setFeetPosition(-6.15, 0, 6.94)
+    session.notifyExternalReposition()
+    const stile = floor.group.getObjectByName('classroom.second.door.main.stile.1') as Mesh
+    const original = stile.material
+    session.applyEnvironmentalBaseline({ logicalFloor: 1 })
+    const clean = stile.material
+    expect(clean).not.toBe(original)
+    const locker = floor.entities.require('waiting.locker.3')
+    const angle = locker.rotation.y
+    expect(angle).toBeLessThan(-1)
+    for (const id of ['the_audience', 'still_working', 'the_missing_room', 'the_watcher',
+      'you_heard_it', BEHIND_YOU_ID, ALL_OPEN_ID]) {
+      const result = session.overrideCurrentAnomaly(id,
+        id === 'the_missing_room' ? { target: 'classroom.second' } : undefined)
+      expect(result).toMatchObject({ present: true, id })
+      session.overrideCurrentAnomaly(null)
+      expect(stile.material).toBe(clean)
+      expect(locker.rotation.y).toBe(angle)
+      expect(floor.entities.require('security.cord').visible).toBe(true)
+      expect(world.getColliderIds()).toHaveLength(counts.colliders)
+      expect(floor.entities.size()).toBe(counts.entities)
+    }
+    session.restart()
+    expect(stile.material).toBe(original)
+    expect(locker.rotation.y).toBe(0)
+    session.dispose()
+    floor.dispose()
+  })
 
   it('H4: progressive floors change material decay presentation', () => {
     const { floor, world, player, classroomDoor, session } = setupSession()

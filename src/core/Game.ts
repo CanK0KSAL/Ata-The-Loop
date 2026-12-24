@@ -609,7 +609,10 @@ export class Game {
       this.player,
       this.doorControllers,
       this.subtitleOverlay,
-      () => this.applyLightingPresentation(),
+      () => {
+        this.applyLightingPresentation()
+        if (this.collisionDebug?.isVisible()) this.collisionDebug.rebuild()
+      },
     )
     this.session.encounters.bindCamera(this.camera)
 

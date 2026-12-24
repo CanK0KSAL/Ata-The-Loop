@@ -1,5 +1,6 @@
+import { buildInterruption } from './Interruption'
 import {
-  BoxGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight,
+  BoxGeometry, CanvasTexture, CatmullRomCurve3, TubeGeometry, Vector3, Group, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight,
   type Object3D, type Texture,
 } from 'three'
 import type { CorridorBuildOptions } from '../CorridorBuilder'
@@ -36,10 +37,12 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
     batches.push(b)
     return b
   }
-  function block(b: Assembly, w: number, h: number, d: number, y = h / 2, z = 0) {
+  function block(b: Assembly, w: number, h: number, d: number, y = h / 2, z = 0, x = 0) {
     const proxy = new Mesh(new BoxGeometry(w, h, d), dark)
     proxy.name = b.name + '.solid'
-    proxy.position.set(0, y, z)
+    proxy.position.set(x, y, z)
+    entities.linkCollider(b.name, 'collision:' + proxy.name)
+    proxy.userData.oriented = true
     proxy.visible = false
     b.add(proxy)
     collisions.push(proxy)
@@ -55,23 +58,40 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
     mat.emissive.setScalar(0.13)
     b.box(dark, width + 0.026, height + 0.025, 0.044, x, y, z - 0.024)
     b.part(mat, new PlaneGeometry(width, height), x, y, z)
+    return mat
   }
 
   // The left bank of student lockers ends just before the drinks machine.
   const bank = batch('waiting.lockers', a.x0 + 1.94, 0, a.z0 + 0.265)
-  bank.box(ink, 2.46, 1.91, 0.51, 0, 1, 0)
+  // A hollow carcass with three independently hinged doors. Other fronts
+  // share the original batch. The leaf proxies move with their hinges.
+  bank.box(ink, 2.4, 0.07, 0.45, 0, 0.035, 0)
+  bank.box(sea, 2.46, 1.91, 0.035, 0, 1, -0.24)
+  for (let i=0; i<=6; i++) bank.box(ink,0.017,1.91,0.51,(i-3)*0.406,1,0)
+  for (const y of [0.07,1.023,1.94]) bank.box(ink,2.46,0.037,0.51,0,y,0)
   block(bank, 2.46, 1.96, 0.56)
+  const leaves: Assembly[] = []
   for (let col = 0; col < 6; col++) {
-    const x = (col - 2.5) * 0.406
     for (let row = 0; row < 2; row++) {
-      const y = 0.56 + row * 0.927
-      bank.box((col + row) % 4 === 1 ? sea : putty, 0.397, 0.918, 0.023, x, y, 0.261)
-      for (let j = 0; j < 5; j++) bank.box(ink, 0.215, 0.009, 0.006, x, y + 0.29 + j * 0.024, 0.274)
-      bank.box(dark, 0.063, 0.148, 0.016, x + 0.125, y - 0.06, 0.279)
-      bank.rod(steel, 0.018, 0.01, x + 0.125, y - 0.016, 0.29, 'z')
-      for (const sign of [-1, 1]) bank.rod(steel, 0.01, 0.055, x - 0.19, y + sign * 0.31, 0.273, 'y')
-      bank.box(steel, 0.12, 0.048, 0.01, x, y + 0.157, 0.276)
-      bank.box(paper, 0.1, 0.032, 0.006, x, y + 0.157, 0.282)
+      const centre = (col - 2.5) * 0.406
+      const height = 0.56 + row * 0.927
+      const hinged = (col === 1 && row === 0) || (col === 3 && row === 1) || (col === 5 && row === 0)
+      const face = hinged ? batch('waiting.locker.' + col, centre-0.1985,height,0.261,0,bank) : bank
+      const x = hinged ? 0.1985 : centre, y = hinged ? 0 : height, z = hinged ? 0 : 0.261
+      face.box((col+row)%4===1 ? sea : putty,0.397,0.918,0.023,x,y,z)
+      for (let j=0;j<5;j++) face.box(ink,0.215,0.009,0.006,x,y+0.29+j*0.024,z+0.013)
+      face.box(ink,0.063,0.148,0.016,x+0.125,y-0.06,z+0.018)
+      face.rod(steel,0.018,0.01,x+0.125,y-0.016,z+0.029,'z')
+      for (const sign of [-1,1]) face.rod(steel,0.01,0.055,x-0.19,y+sign*0.31,z+0.012,'y')
+      face.box(steel,0.12,0.048,0.01,x,y+0.157,z+0.015)
+      face.box(putty,0.1,0.032,0.006,x,y+0.157,z+0.021)
+      if (hinged) {
+        leaves.push(face)
+        for (const edge of [-1,1]) face.box(steel,0.013,0.905,0.021,x+edge*0.187,0,-0.021)
+        block(face,0.397,0.918,0.036,0,0,0.1985)
+        for (let i=0;i<3;i++) bank.box(i===2 ? sea : paper,0.25,0.035,0.26,
+          centre-0.045+i*0.021,(row ? 1.059 : 0.106)+i*0.035,0.07)
+      }
     }
   }
   const vend = batch('waiting.vending', a.x0 + 4.05, 0, a.z0 + 0.44)
@@ -84,8 +104,9 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
   vend.box(dark, 0.68, 0.17, 0.012, -0.13, 0.3, 0.422)
   vend.box(steel, 0.67, 0.083, 0.026, -0.13, 0.35, 0.432)
   vend.box(ink, 0.86, 0.23, 0.16, -0.13, 1.84, 0.34)
-  legend(vend, 'NAPOJE    /    24 H', 0.74, 0.135, -0.13, 1.84, 0.447)
-  vend.box(light, 0.79, 0.023, 0.12, -0.13, 1.718, 0.35)
+  const vendingLight = paint(0xd0e5df,0.02,0.42,0x829e97)
+  const vendTitle = legend(vend, 'NAPOJE    /    24 H', 0.74, 0.135, -0.13, 1.84, 0.447)
+  vend.box(vendingLight, 0.79, 0.023, 0.12, -0.13, 1.718, 0.35)
   const labels = [paint(0x844a39, 0.2), paint(0x7d995b), paint(0x487685), brass]
   for (let j = 0; j < 5; j++) {
     const y = 0.54 + 0.236 * j
@@ -100,7 +121,7 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
   }
   vend.box(m.glass, 0.793, 1.185, 0.006, -0.13, 1.117, 0.424)
   vend.box(ink, 0.19, 0.42, 0.034, 0.44, 1.31, 0.431)
-  vend.box(light, 0.139, 0.055, 0.01, 0.44, 1.463, 0.45)
+  vend.box(vendingLight, 0.139, 0.055, 0.01, 0.44, 1.463, 0.45)
   for (let i = 0; i < 12; i++) vend.box(steel, 0.031, 0.023, 0.009,
     0.395 + i % 3 * 0.045, 1.38 - Math.floor(i / 3) * 0.039, 0.454)
   vend.box(dark, 0.127, 0.02, 0.022, 0.44, 1.16, 0.451)
@@ -121,7 +142,7 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
   const directory = batch('waiting.directory', a.x1 - 0.028, 0, p.route[0].z, -half)
   legend(directory, 'ATA   /   204 – 212    →\nOCHRONA   ·   B    →', 1.38, 0.48, 0, 1.66, 0.012)
   const turn = batch('link.direction', p.route[1].x, 0, p.ewSouthZ - 0.031, Math.PI)
-  legend(turn, '←   LABORATORIA    /    B', 1.44, 0.21, 0, 1.85, 0.012)
+  legend(turn, '←   LABORATORIA    /    B', 1.44, 0.21, 0, 1.85, 0.012).emissive.setScalar(0.25)
   const bend = batch('link.exit.B',p.nsEastX-0.028,0,p.route[3].z,-half)
   legend(bend,'OCHRONA   /   B    →',1.18,0.205,0,1.53,0.012)
   const access = batch('classroom.second.reader', p.secondClassroomDoorX + 0.72, 0, p.ewSouthZ - 0.033, Math.PI)
@@ -151,13 +172,21 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
   }
   const keyboard = batch('security.keyboard', 0, 0.765, 0.212, -0.076, office)
   keyboard.box(dark, 0.465, 0.017, 0.15, 0, 0.009, 0)
-  for (let i = 0; i < 75; i++) keyboard.box(ink, 0.025, 0.011, 0.022, i % 15 * 0.029 - 0.203, 0.021, Math.floor(i / 15) * 0.028 - 0.056)
+  for (let i = 0; i < 75; i++) keyboard.box(steel, 0.025, 0.011, 0.022, i % 15 * 0.029 - 0.203, 0.021, Math.floor(i / 15) * 0.028 - 0.056)
   const phone = batch('security.phone', -0.77, 0.765, 0.093, 0.24, office)
   phone.box(putty, 0.238, 0.063, 0.245, 0, 0.033, 0)
   phone.box(ink, 0.127, 0.005, 0.048, 0.033, 0.067, -0.077)
   for (let i = 0; i < 12; i++) phone.box(dark, 0.029, 0.013, 0.023, i % 3 * 0.04, 0.07, Math.floor(i / 3) * 0.034 - 0.014)
-  phone.box(dark, 0.048, 0.04, 0.224, -0.081, 0.117, 0)
-  for (const z of [-0.103, 0.103]) phone.rod(ink, 0.039, 0.07, -0.081, 0.1, z, 'y')
+  const receiver = batch('security.receiver',-0.081,0.1,0,0,phone)
+  receiver.box(putty,0.048,0.04,0.224,0,0.017,0)
+  for (const z of [-0.103,0.103]) receiver.rod(putty,0.039,0.07,0,0,z,'y')
+  const cord = batch('security.cord',0,0,0,0,phone)
+  const flex = new CatmullRomCurve3([
+    new Vector3(0.11,0.027,-0.085), new Vector3(0.19,0.009,-0.145),
+    new Vector3(0.24,0.008,-0.094), new Vector3(0.172,0.008,0.086),
+    new Vector3(0.217,0.008,0.183), new Vector3(0.285,0.016,0.11),
+  ])
+  cord.part(ink,new TubeGeometry(flex,20,0.006,5,false),0,0,0)
   const doc = batch('security.document', 0.753, 0.77, 0.18, -0.32, office)
   doc.box(brass, 0.244, 0.01, 0.335, 0, 0, 0)
   doc.box(paper, 0.21, 0.004, 0.297, 0, 0.008, 0)
@@ -215,9 +244,13 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
   const shelf = batch('security.cabinet',o.x0+0.92,0,o.z1-0.26,Math.PI)
   block(shelf,1.42,1.29,0.5)
   shelf.box(ink,1.42,1.29,0.5,0,0.645,0)
+  const drawer = batch('security.drawer',0,0,0,0,shelf)
+  block(drawer,1.37,0.292,0.24,1.11,0.14)
+  drawer.box(steel,1.32,0.245,0.22,0,1.098,0.133)
   for (let j=0;j<4;j++) {
-    shelf.box(putty,1.37,0.292,0.024,0,0.18+j*0.31,0.252)
-    shelf.box(steel,0.24,0.035,0.052,0,0.2+j*0.31,0.281)
+    const unit = j===3 ? drawer : shelf
+    unit.box(putty,1.37,0.292,0.024,0,0.18+j*0.31,0.252)
+    unit.box(steel,0.24,0.035,0.052,0,0.2+j*0.31,0.281)
   }
   const sign = batch('security.sign',p.nsEastX-0.026,0,o.doorZ+1.04,-half)
   legend(sign,'OCHRONA\nSECURITY',0.71,0.26,0,1.67,0.012)
@@ -225,11 +258,13 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
   lum.box(steel,1.31,0.11,0.36,0,0,0)
   lum.box(light,1.22,0.022,0.28,0,-0.063,0)
   const lamp = new PointLight(0xffe6c1, 12, 4.8, 2)
+  lamp.name = 'security.light.point'
   lamp.position.y = -0.3
   lum.add(lamp)
   options.onLightCreated?.({ groupId: 'light.corridor', light: lamp, baseIntensity: 12 })
 
   const hall = batch('corridor.finishes')
+  const removable = batch('corridor.intact.trim')
   function rail(side: 'N'|'E'|'S'|'W', fixed: number, start: number, end: number) {
     const horizontal = side === 'N' || side === 'S'
     const sign = side === 'N' || side === 'W' ? 1 : -1
@@ -237,12 +272,15 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
     for (const [mat, y, height, d] of [[sea,0.495,0.99,0.014],[ink,0.053,0.102,0.032],
       [dark,1.012,0.072,0.043],[steel,1.052,0.012,0.045]] as const) {
       const centre = fixed + sign * d/2
-      hall.box(mat, horizontal ? end-start : d, height, horizontal ? d : end-start,
+      const owner = fixed === a.z1 && start === a.x0+3.28 && y > 1 ? removable : hall
+      owner.box(mat, horizontal ? end-start : d, height, horizontal ? d : end-start,
         horizontal ? mid : centre,y,horizontal ? centre : mid)
     }
   }
   const bayStart = p.secondClassroomDoorX - 8, bayEnd = bayStart + 10.8
-  rail('S',a.z1,a.x0,p.link.x0)
+  rail('S',a.z1,a.x0,a.x0+3.28)
+  rail('S',a.z1,a.x0+3.28,a.x0+4.49)
+  rail('S',a.z1,a.x0+4.49,p.link.x0)
   rail('E',a.x1,a.z0,p.ewNorthZ)
   rail('W',p.link.x0,a.z1,p.ewSouthZ)
   rail('N',a.z0,a.x0,p.archives[0].x-0.58)
@@ -351,8 +389,51 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
     loss(severe,p.nsEastX-0.01,p.route[2].z+0.87,1.88,-half,1.52,2)
     loss(severe,a.x1-0.01,a.z0+0.88,1.89,-half,1.55,7)
   }
+  const evidence = buildInterruption(options, root)
   for(const b of batches) b.bake()
+  const files = entities.require('archive.212.files')
+  const bench = entities.require('corridor.bench.01')
+  const board = entities.require('corridor.noticeboard.03')
+  const benchHome = bench.position.clone(), boardHome = board.position.clone()
+  const keyboardHome = keyboard.position.clone()
+  function pose(item: Object3D, x: number, y: number, z: number, yaw: number) {
+    if (item.position.x === x && item.position.y === y && item.position.z === z && item.rotation.y === yaw) return
+    item.position.set(x,y,z)
+    item.rotation.y = yaw
+    item.updateWorldMatrix(true,true)
+    entities.refreshCollision(item.name)
+  }
+
+  function applyDisorder(d: number) {
+    const neglect = d >= 0.15, rush = d >= 0.25, vacant = d >= 0.35
+    const interrupted = d >= 0.65, stripped = d >= 0.8
+    for (const [i, leaf] of leaves.entries()) {
+      const angle = i===1 ? (interrupted ? 1.37 : rush ? 0.74 : 0) : interrupted ? (i===0 ? 0.51 : 1.19) : 0
+      pose(leaf,leaf.position.x,leaf.position.y,leaf.position.z,angle ? -angle : 0)
+    }
+    files.position.z = interrupted ? 0.115 : 0
+    files.rotation.y = interrupted ? -0.085 : 0
+    const pull = interrupted ? 1 : rush ? 0.26 : 0
+    pose(bench,benchHome.x + pull*0.62,0,benchHome.z-pull*0.345,Math.PI-pull*0.17)
+    pose(board,boardHome.x,interrupted ? -0.92 : 0,boardHome.z+(interrupted ? 0.67 : 0),half)
+    keyboard.rotation.y = neglect ? -0.17 : -0.076
+    keyboard.position.x = keyboardHome.x - (interrupted ? 0.077 : 0)
+    pose(chair, interrupted ? -0.12 : 0.176,0,interrupted ? 1.99 : vacant ? 1.33 : 0.99,
+      interrupted ? 0.89 : vacant ? -0.65 : -0.42)
+    receiver.position.set(interrupted ? 0.338 : -0.081,interrupted ? 0.035 : 0.1, interrupted ? 0.022 : 0)
+    receiver.rotation.y = interrupted ? -0.54 : 0
+    cord.visible = interrupted
+    pose(drawer,0,0,stripped ? 0.22 : 0,0)
+    vendingLight.emissiveIntensity = vacant ? 0 : 1
+    vendingLight.color.setHex(vacant ? 0x263230 : 0xd0e5df)
+    vendTitle.color.setScalar(vacant ? 0.18 : 1)
+    vendTitle.emissiveIntensity = vacant ? 0 : 1
+    evidence.setDecay(d)
+  }
+
   function setDecay(decay: number) {
+    applyDisorder(decay)
+    removable.visible = decay < 0.8
     cover.visible = decay < 0.5
     late.visible = decay < 0.8
     patches.visible = decay >= 0.35
@@ -371,6 +452,7 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
   return {
     setDecay, cameraModel, office,
     dispose() {
+      evidence.dispose()
       cameraModel.dispose()
       root.traverse(obj => { if (obj instanceof Mesh) obj.geometry.dispose() })
       for (const mat of finishes) mat.dispose()

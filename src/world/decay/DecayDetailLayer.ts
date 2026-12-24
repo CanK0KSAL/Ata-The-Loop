@@ -67,6 +67,14 @@ export function buildDecayDetailLayer(
     for (const item of built) {
       const active = currentDecay + 1e-6 >= item.spec.minDecay
       item.mesh.visible = active
+      if (item.spec.id === 'env.furniture.dust.bench.01') {
+        const seat = entities.get('corridor.bench.01')
+        if (seat) {
+          item.mesh.position.set(seat.position.x,0.462,seat.position.z)
+          item.mesh.rotation.order = 'YXZ'
+          item.mesh.rotation.y = seat.rotation.y
+        }
+      }
       if (active) {
         const extra = Math.min(
           0.25,

@@ -144,8 +144,8 @@ export function buildEnvironmentalDetailCatalog(
   })
   add({
     id: 'env.corridor.drip.02',
-    minDecay: 0.25,
-    stage: 6,
+    minDecay: 0.15,
+    stage: 7,
     kind: 'plane',
     texture: 'drip',
     x: nsWestX + 0.025,
@@ -181,7 +181,7 @@ export function buildEnvironmentalDetailCatalog(
     z: waiting.z1 - 0.32,
     rotX: -Math.PI / 2,
     w: 1.3,
-    h: 0.45,
+    h: 0.32,
     opacity: 0.55,
   })
   add({
@@ -190,7 +190,7 @@ export function buildEnvironmentalDetailCatalog(
     stage: 6,
     kind: 'plane',
     texture: 'scuff',
-    x: secondClassroomDoorX - 0.7,
+    x: secondClassroomDoorX - 1.19,
     y: 0.9,
     z: ewSouthZ - 0.025,
     rotY: Math.PI,

@@ -71,6 +71,7 @@ export function buildServiceBay(
   const damp = batch('leak')
   const mechanical = batch('serviceLevel')
   const cover = batch('riserCovers')
+  const grille = batch('accessGrille')
   const owned: Material[] = []
   const maps: Texture[] = []
   function finish(color: number, roughness = 0.72, metalness = 0.05) {
@@ -229,8 +230,9 @@ export function buildServiceBay(
     for (const y of [0.38, 1.92]) cover.rod(trim, 0.013, 0.09, chase + sign * 0.555, y, 0.46, 'y')
     for (let i = 0; i < 8; i++) cover.box(trim, 0.36, 0.009, 0.008, chase + sign * 0.29, 0.34 + i * 0.025, 0.465)
   }
-  frame.box(shadow, 1.16, 0.27, 0.43, chase, 2.55, 0.215)
-  for (let i = 0; i < 9; i++) frame.box(zinc, 1.12, 0.012, 0.045, chase, 2.43 + i * 0.029, 0.44)
+  frame.box(shadow, 1.16, 0.27, 0.04, chase, 2.55, 0.025)
+  for (const sign of [-1,1]) frame.rod(copper,0.036,0.27,chase+0.29*sign,2.55,0.24,'y')
+  for (let i = 0; i < 9; i++) grille.box(zinc, 1.12, 0.012, 0.045, chase, 2.43 + i * 0.029, 0.44)
   const models = loadServiceModels(cabinet, risers)
 
   // The original opaque slab remains the roof. An uninterrupted grid supports
@@ -369,6 +371,8 @@ export function buildServiceBay(
     damp.visible = leak
     infill.visible = !service
     cover.visible = !service
+    grille.visible = !leak
+    damp.children.forEach(child => { if (child instanceof Mesh) child.material.opacity = decay >= 0.5 ? 1 : 0.63 })
     risers.visible = service
     sag.visible = leak && !service
     mechanical.visible = service
