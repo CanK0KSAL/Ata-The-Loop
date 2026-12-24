@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { PerspectiveCamera, Raycaster, Vector3 } from 'three'
+import { describe, expect, it, vi } from 'vitest'
+import { Group, Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { CollisionWorld } from '../../physics/CollisionWorld'
 import { PlayerCollider } from '../../physics/PlayerCollider'
 import { traverseRoute } from '../../physics/locomotionHarness'
 import { buildUniversityFloor, registerUniversityFloorColliders } from '../UniversityFloorBuilder'
 import { DoorController } from '../interaction/DoorController'
 import { buildCorridorRoute, projectOntoCorridorRoute, sampleRoute } from '../../gameplay/anomalies/corridorRoute'
+import { loadCamera } from './ServiceModels'
 
 function setup() {
   const floor = buildUniversityFloor()
@@ -122,5 +123,31 @@ describe('University circulation', () => {
     view(x,z+1,-1)
     expect(room.visible && room.children.every(child => child.visible)).toBe(true)
     floor.dispose()
+  })
+
+  it('restores localized plaster and the ceiling without replacing global paint', () => {
+    const { floor } = setup()
+    const paint = floor.materials.wallPaint.map
+    const loss = floor.entities.require('corridor.plaster.loss')
+    const tiles = floor.entities.require('corridor.plenum.remnants')
+    for (const d of [0.35,0.65,1,0]) {
+      floor.materials.setDecay(d)
+      floor.corridor.details.setDecay(d)
+      expect(floor.materials.wallPaint.map).toBe(paint)
+      expect(loss.visible).toBe(d >= 0.35)
+      expect(tiles.visible).toBe(d < 0.8)
+    }
+    floor.dispose()
+  })
+
+  it('disposes late camera loads without replacing the mounted fallback', async () => {
+    const mount = new Group().add(new Group())
+    const mesh = new Mesh()
+    const dispose = vi.spyOn(mesh.geometry,'dispose')
+    const camera = loadCamera(mount, async () => new Group().add(mesh))
+    camera.dispose()
+    await camera.ready
+    expect(mount.children[0].visible).toBe(true)
+    expect(dispose).toHaveBeenCalledOnce()
   })
 })

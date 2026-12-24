@@ -1,15 +1,16 @@
 import {
-  BoxGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight,
+  BoxGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight,
   type Object3D, type Texture,
 } from 'three'
 import type { CorridorBuildOptions } from '../CorridorBuilder'
 import { createFittedTextTexture } from '../props/textTexture'
 import { Assembly } from './ServiceBay'
+import { loadCamera } from './ServiceModels'
 
 /** Independently culled bays. Only static parts sharing a finish are batched. */
 export function furnishUniversity(options: CorridorBuildOptions, parent: Group, collisions: Object3D[]) {
   const { materials: m, plan: p, entities, config } = options
-  const { office: o } = p
+  const { office: o, waiting: a } = p
   const root = new Group()
   parent.add(root)
   const batches: Assembly[] = []
@@ -55,6 +56,77 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
     b.box(dark, width + 0.026, height + 0.025, 0.044, x, y, z - 0.024)
     b.part(mat, new PlaneGeometry(width, height), x, y, z)
   }
+
+  // The left bank of student lockers ends just before the drinks machine.
+  const bank = batch('waiting.lockers', a.x0 + 1.94, 0, a.z0 + 0.265)
+  bank.box(ink, 2.46, 1.91, 0.51, 0, 1, 0)
+  block(bank, 2.46, 1.96, 0.56)
+  for (let col = 0; col < 6; col++) {
+    const x = (col - 2.5) * 0.406
+    for (let row = 0; row < 2; row++) {
+      const y = 0.56 + row * 0.927
+      bank.box((col + row) % 4 === 1 ? sea : putty, 0.397, 0.918, 0.023, x, y, 0.261)
+      for (let j = 0; j < 5; j++) bank.box(ink, 0.215, 0.009, 0.006, x, y + 0.29 + j * 0.024, 0.274)
+      bank.box(dark, 0.063, 0.148, 0.016, x + 0.125, y - 0.06, 0.279)
+      bank.rod(steel, 0.018, 0.01, x + 0.125, y - 0.016, 0.29, 'z')
+      for (const sign of [-1, 1]) bank.rod(steel, 0.01, 0.055, x - 0.19, y + sign * 0.31, 0.273, 'y')
+      bank.box(steel, 0.12, 0.048, 0.01, x, y + 0.157, 0.276)
+      bank.box(paper, 0.1, 0.032, 0.006, x, y + 0.157, 0.282)
+    }
+  }
+  const vend = batch('waiting.vending', a.x0 + 4.05, 0, a.z0 + 0.44)
+  block(vend, 1.18, 1.96, 0.9)
+  vend.box(ink, 1.16, 1.88, 0.69, 0, 1.02, -0.084)
+  vend.box(dark, 0.85, 1.22, 0.024, -0.123, 1.11, 0.27)
+  vend.box(sea, 0.26, 1.83, 0.16, 0.438, 1.02, 0.342)
+  for (const x of [-0.55, 0.29]) vend.box(steel, 0.045, 1.24, 0.15, x, 1.12, 0.346)
+  vend.box(ink, 0.86, 0.41, 0.16, -0.13, 0.3, 0.34)
+  vend.box(dark, 0.68, 0.17, 0.012, -0.13, 0.3, 0.422)
+  vend.box(steel, 0.67, 0.083, 0.026, -0.13, 0.35, 0.432)
+  vend.box(ink, 0.86, 0.23, 0.16, -0.13, 1.84, 0.34)
+  legend(vend, 'NAPOJE    /    24 H', 0.74, 0.135, -0.13, 1.84, 0.447)
+  vend.box(light, 0.79, 0.023, 0.12, -0.13, 1.718, 0.35)
+  const labels = [paint(0x844a39, 0.2), paint(0x7d995b), paint(0x487685), brass]
+  for (let j = 0; j < 5; j++) {
+    const y = 0.54 + 0.236 * j
+    vend.box(steel, 0.82, 0.03, 0.15, -0.13, y, 0.35)
+    for (let i = 0; i < 7; i++) {
+      if ((i + j * 5) % 13 === 2) continue
+      const x = -0.46 + i * 0.11
+      vend.rod(labels[(j + Math.floor(i / 3)) % 4], 0.043, 0.16, x, y + 0.098, 0.346, 'y')
+      vend.rod(putty, 0.044, 0.026, x, y + 0.117, 0.346, 'y')
+      vend.rod(steel, 0.038, 0.012, x, y + 0.181, 0.346, 'y')
+    }
+  }
+  vend.box(m.glass, 0.793, 1.185, 0.006, -0.13, 1.117, 0.424)
+  vend.box(ink, 0.19, 0.42, 0.034, 0.44, 1.31, 0.431)
+  vend.box(light, 0.139, 0.055, 0.01, 0.44, 1.463, 0.45)
+  for (let i = 0; i < 12; i++) vend.box(steel, 0.031, 0.023, 0.009,
+    0.395 + i % 3 * 0.045, 1.38 - Math.floor(i / 3) * 0.039, 0.454)
+  vend.box(dark, 0.127, 0.02, 0.022, 0.44, 1.16, 0.451)
+  for (const x of [-0.48, 0.48]) for (const z of [-0.315, 0.315]) vend.rod(dark, 0.05, 0.12, x, 0.06, z, 'y')
+
+  const camera = new Group()
+  camera.position.set(p.route[1].x, 2.51, a.z0 + 0.278)
+  root.add(camera)
+  entities.register('waiting.camera', camera)
+  const fallback = batch('', 0, 0, 0, 0, camera)
+  fallback.box(steel, 0.13, 0.19, 0.034, 0, -0.07, -0.26)
+  fallback.rod(dark, 0.022, 0.24, 0, -0.118, -0.14, 'z')
+  fallback.rod(dark, 0.022, 0.12, 0, -0.068, -0.02, 'y')
+  fallback.box(putty, 0.162, 0.14, 0.36, 0, 0.035, 0.01)
+  fallback.rod(ink, 0.059, 0.065, 0, 0.035, 0.2, 'z')
+  fallback.rod(m.glass, 0.044, 0.012, 0, 0.035, 0.238, 'z')
+  const cameraModel = loadCamera(camera)
+  const directory = batch('waiting.directory', a.x1 - 0.028, 0, p.route[0].z, -half)
+  legend(directory, 'ATA   /   204 – 212    →\nOCHRONA   ·   B    →', 1.38, 0.48, 0, 1.66, 0.012)
+  const turn = batch('link.direction', p.route[1].x, 0, p.ewSouthZ - 0.031, Math.PI)
+  legend(turn, '←   LABORATORIA    /    B', 1.44, 0.21, 0, 1.85, 0.012)
+  const bend = batch('link.exit.B',p.nsEastX-0.028,0,p.route[3].z,-half)
+  legend(bend,'OCHRONA   /   B    →',1.18,0.205,0,1.53,0.012)
+  const access = batch('classroom.second.reader', p.secondClassroomDoorX + 0.72, 0, p.ewSouthZ - 0.033, Math.PI)
+  access.box(ink, 0.104, 0.172, 0.055, 0, 1.31, 0)
+  access.box(light, 0.056, 0.008, 0.003, 0, 1.36, 0.029)
 
   // Security office. Local +Z points toward the operator seated at the desk.
   const office = new Group()
@@ -157,10 +229,149 @@ export function furnishUniversity(options: CorridorBuildOptions, parent: Group, 
   lum.add(lamp)
   options.onLightCreated?.({ groupId: 'light.corridor', light: lamp, baseIntensity: 12 })
 
+  const hall = batch('corridor.finishes')
+  function rail(side: 'N'|'E'|'S'|'W', fixed: number, start: number, end: number) {
+    const horizontal = side === 'N' || side === 'S'
+    const sign = side === 'N' || side === 'W' ? 1 : -1
+    const mid = (start + end) / 2
+    for (const [mat, y, height, d] of [[sea,0.495,0.99,0.014],[ink,0.053,0.102,0.032],
+      [dark,1.012,0.072,0.043],[steel,1.052,0.012,0.045]] as const) {
+      const centre = fixed + sign * d/2
+      hall.box(mat, horizontal ? end-start : d, height, horizontal ? d : end-start,
+        horizontal ? mid : centre,y,horizontal ? centre : mid)
+    }
+  }
+  const bayStart = p.secondClassroomDoorX - 8, bayEnd = bayStart + 10.8
+  rail('S',a.z1,a.x0,p.link.x0)
+  rail('E',a.x1,a.z0,p.ewNorthZ)
+  rail('W',p.link.x0,a.z1,p.ewSouthZ)
+  rail('N',a.z0,a.x0,p.archives[0].x-0.58)
+  rail('N',a.z0,p.archives[0].x+0.58,a.x1)
+  rail('S',p.ewSouthZ,p.ewMinX,bayStart)
+  rail('S',p.ewSouthZ,bayEnd,p.nsWestX)
+  rail('N',p.ewNorthZ,bayEnd,p.ewMaxX)
+  rail('N',p.ewNorthZ,p.link.x1,bayStart)
+  rail('E',p.nsEastX,p.ewNorthZ,p.archives[1].z-0.58)
+  rail('E',p.nsEastX,p.archives[1].z+0.58,p.archives[2].z-0.58)
+  rail('E',p.nsEastX,p.archives[2].z+0.58,o.doorZ-0.58)
+  rail('E',p.nsEastX,o.doorZ+0.58,p.nsSouthZ)
+  rail('W',p.nsWestX,p.ewSouthZ,p.nsSouthZ)
+  const service = batch('corridor.quiet.plant',p.nsWestX+0.235,0,o.doorZ+1.57,half)
+  block(service, 1.64, 2.64, 0.47)
+  service.box(ink,1.64,2.64,0.47,0,1.32,0)
+  for(const sign of [-1,1]) {
+    service.box(sea,0.793,2.32,0.034,sign*0.405,1.3,0.231)
+    for(let i=0;i<9;i++) service.box(dark,0.62,0.018,0.009,sign*0.405,2.14+i*0.03,0.251)
+    service.box(steel,0.023,0.21,0.05,sign*0.075,1.19,0.26)
+    service.rod(steel,0.061,0.49,sign*0.46,2.855,0,'y')
+  }
+  legend(service,'WENTYLACJA   /   03',0.61,0.09,-0.41,1.7,0.276)
+  const exit = batch('corridor.exit.B',p.route[3].x,0,p.nsSouthZ-0.053,Math.PI)
+  legend(exit,'WYJŚCIE    ↓    B',1.22,0.22,0,2.58,0.012,'#14523c')
+  // Folded metal reveals cover the join between the two stair shells and the
+  // plaster returns. Keep the whole frame clear of the hinge and panic bar.
+  for (const [i, point] of [p.route[0],p.route[4]].entries()) {
+    const reveal = batch(i ? 'descent.reveal' : 'arrival.reveal',point.x,0,point.z,i ? Math.PI : half)
+    for (const sign of [-1,1]) {
+      reveal.box(steel,0.42,2.38,0.042,sign*0.807,1.19,0.007)
+      reveal.box(ink,0.041,2.38,0.054,sign*1.022,1.19,0.01)
+      reveal.box(dark,0.42,0.16,0.022,sign*0.807,0.08,0.032)
+    }
+    reveal.box(steel,1.2,0.181,0.042,0,2.29,0.007)
+    reveal.box(ink,2.1,0.358,0.05,0,2.555,0.011)
+  }
+  const cover = batch('corridor.plenum.tiles')
+  const late = batch('corridor.plenum.remnants')
+  // An open cable ladder above the quiet wing; matching runners over the wider lobby.
+  const ceiling = config.ceilingHeight
+  const grid = ceiling - 0.255
+  for (const r of p.halls) {
+    const spans = r.name === 'ew' ? [[r.x0,bayStart],[bayEnd,r.x1]] : [[r.x0,r.x1]]
+    for (const [a,b] of spans) {
+      const nx = Math.ceil((b-a)/0.67), nz = Math.ceil((r.z1-r.z0)/0.67)
+      const dx = (b-a)/nx, dz = (r.z1-r.z0)/nz
+      for (let i=0;i<=nx;i++) hall.box(steel,0.029,0.026,r.z1-r.z0,a+i*dx,grid,(r.z0+r.z1)/2)
+      for (let j=0;j<=nz;j++) hall.box(steel,b-a,0.026,0.029,(a+b)/2,grid,r.z0+j*dz)
+      for (let i=0;i<nx;i++) for (let j=0;j<nz;j++) {
+        const tiles = r.name === 'ns' && i >= 1 && i <= 2 && j >= 4 ? cover
+          : j === 0 || (i === nx-1 && j%4 !== 0) ? hall : late
+        tiles.box(putty,dx-0.012,0.026,dz-0.012,a+(i+0.5)*dx,grid+0.014,r.z0+(j+0.5)*dz)
+      }
+      for (const x of [a+0.26,b-0.26]) for(let z=r.z0+0.25;z<r.z1;z+=1.24) {
+        hall.rod(steel,0.009,ceiling-grid,x,(grid+ceiling)/2,z,'y')
+      }
+    }
+  }
+  const trayX=p.nsWestX+1.08
+  for (const x of [trayX-0.28,trayX+0.28]) hall.box(steel,0.022,0.081,p.nsSouthZ-p.ewNorthZ,x,grid+0.147,(p.nsSouthZ+p.ewNorthZ)/2)
+  for (let i=0;i<6;i++) hall.rod(i === 3 ? brass : ink,0.032,p.nsSouthZ-p.ewNorthZ,trayX-0.19+i*0.074,grid+0.153,(p.nsSouthZ+p.ewNorthZ)/2,'z')
+  for(let z=p.ewNorthZ+0.13;z<p.nsSouthZ;z+=0.32) hall.box(steel,0.56,0.021,0.032,trayX,grid+0.112,z)
+  for(const i of [1,2,3,7,8,9,10]){
+    const fixture = entities.require('corridor.light.' + String(i).padStart(2,'0'))
+    hall.part(ink,new BoxGeometry(1.41,0.055,0.275).rotateY(fixture.rotation.y),
+      fixture.position.x,grid-0.031,fixture.position.z)
+    for (const end of [-0.57,0.57]) hall.rod(steel,0.013,ceiling-grid,
+      fixture.position.x+end*Math.cos(fixture.rotation.y),grid+0.1275,
+      fixture.position.z-end*Math.sin(fixture.rotation.y),'y')
+  }
+
+  // Localized patches share the floor's actual physical-scale maps. Each mask
+  // has an independent ragged silhouette and a source at a joint or chase.
+  const patches = batch('corridor.plaster.loss')
+  const severe = batch('corridor.plaster.failure')
+  const masks: MeshStandardMaterial[] = []
+  if (typeof document !== 'undefined') {
+    function loss(owner: Assembly, x: number, z: number, y: number, yaw: number, size: number, seed: number) {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 256
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = '#000'
+      ctx.fillRect(0,0,256,256)
+      let n = seed
+      const rand = () => ((n = (Math.imul(n,1664525)+1013904223)>>>0)/4294967296)
+      for (let i=0;i<360;i++) {
+        const v=rand(), u=(rand()+rand()-1)*(0.24+v*0.15)
+        const r=1+rand()**3*19
+        ctx.fillStyle = i%6 ? '#fff' : '#aaa'
+        ctx.beginPath()
+        ctx.ellipse(128+u*240+17*Math.sin(v*6+seed),28+v*193,r*0.85,r,rand()*3,0,Math.PI*2)
+        ctx.fill()
+      }
+      const mat = paint(0xaca694,0,0.94)
+      mat.alphaMap = new CanvasTexture(canvas)
+      mat.alphaTest = 0.5
+      maps.push(mat.alphaMap)
+      masks.push(mat)
+      const plane = new PlaneGeometry(size,size).rotateY(yaw)
+      owner.part(mat,plane,x,y,z)
+    }
+    loss(patches,bayStart+3.03,p.ewNorthZ+0.007,1.91,0,1.52,12)
+    loss(patches,p.nsWestX+0.009,o.doorZ+0.4,1.86,half,1.6,39)
+    loss(severe,p.link.x0+0.009,p.route[2].z,1.79,half,1.87,57)
+    loss(severe,p.nsEastX-0.01,p.route[2].z+0.87,1.88,-half,1.52,2)
+    loss(severe,a.x1-0.01,a.z0+0.88,1.89,-half,1.55,7)
+  }
   for(const b of batches) b.bake()
+  function setDecay(decay: number) {
+    cover.visible = decay < 0.5
+    late.visible = decay < 0.8
+    patches.visible = decay >= 0.35
+    severe.visible = decay >= 0.65
+    for (const mat of masks) {
+      if (mat.map === m.wornPlaster.map && mat.normalMap === m.wornPlaster.normalMap) continue
+      mat.map = m.wornPlaster.map
+      mat.normalMap = m.wornPlaster.normalMap
+      mat.needsUpdate = true
+    }
+    sea.color.setHex(0x567977).lerp(ink.color,decay*0.56)
+    putty.color.setHex(0xb7b9af).lerp(ink.color,decay*0.44)
+    for (const screen of screens) screen.emissiveIntensity = decay > 0.6 ? 0 : 1
+  }
+  setDecay(0)
   return {
-    office,
+    setDecay, cameraModel, office,
     dispose() {
+      cameraModel.dispose()
       root.traverse(obj => { if (obj instanceof Mesh) obj.geometry.dispose() })
       for (const mat of finishes) mat.dispose()
       for (const map of maps) map.dispose()

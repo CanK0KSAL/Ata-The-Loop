@@ -1,7 +1,7 @@
 import { Box3, Group, Mesh, MeshStandardMaterial, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-type ModelName = 'utility_box_02' | 'industrial_pipe_02'
+type ModelName = 'security_camera_01' | 'utility_box_02' | 'industrial_pipe_02'
 type ReadModel = (url: string) => Promise<Group>
 
 function releaseModel(group: Group): void {
@@ -23,19 +23,16 @@ function releaseModel(group: Group): void {
   for (const texture of textures) texture.dispose()
 }
 
-/** One owner per floor build. Both assets have metre-scale, upright, single-mesh exports. */
-export function loadServiceModels(
-  cabinet: Group, risers: Group, read?: ReadModel,
-) {
+/** One owner per mounting set, including late arrivals after disposal. */
+function modelLoader(read?: ReadModel) {
   let disposed = false
-  const status: Record<ModelName, 'fallback' | 'loaded'> = {
-    utility_box_02: 'fallback', industrial_pipe_02: 'fallback',
-  }
+  const status: Partial<Record<ModelName, 'fallback' | 'loaded'>> = {}
   const sources: Group[] = []
   const loader = new GLTFLoader()
   const load = read ?? (async (url) => (await loader.loadAsync(url)).scene)
 
   async function mount(name: ModelName, parent: Group, expected: Vector3, scale: number) {
+    status[name] = 'fallback'
     if (!read && typeof window === 'undefined') return
     let asset: Group | undefined
     try {
@@ -49,6 +46,7 @@ export function loadServiceModels(
       mesh.position.sub(bounds.getCenter(new Vector3()))
       asset.scale.setScalar(scale)
       const fallback = parent.children[0]
+      if (name === 'security_camera_01') mesh.material.metalness = 0.3
       if (name === 'industrial_pipe_02') {
         // Both pipes share mesh data, maps and a single material.
         // The hall has no reflection probe. Keep paint legible in the recess.
@@ -70,13 +68,8 @@ export function loadServiceModels(
     }
   }
 
-  const ready = Promise.all([
-    mount('utility_box_02', cabinet, new Vector3(0.92, 1.12, 0.432), 0.88),
-    mount('industrial_pipe_02', risers, new Vector3(0.207, 1.955, 0.206), 1),
-  ])
-
   return {
-    status, ready,
+    status, mount,
     dispose() {
       disposed = true
       for (const source of sources) {
@@ -86,4 +79,19 @@ export function loadServiceModels(
       sources.length = 0
     },
   }
+}
+
+export function loadServiceModels(cabinet: Group, risers: Group, read?: ReadModel) {
+  const { status, mount, dispose } = modelLoader(read)
+  const ready = Promise.all([
+    mount('utility_box_02', cabinet, new Vector3(0.92, 1.12, 0.432), 0.88),
+    mount('industrial_pipe_02', risers, new Vector3(0.207, 1.955, 0.206), 1),
+  ])
+  return { status, ready, dispose }
+}
+
+export function loadCamera(parent: Group, read?: ReadModel) {
+  const { status, mount, dispose } = modelLoader(read)
+  const ready = mount('security_camera_01', parent, new Vector3(0.16955, 0.28605, 0.55367), 1)
+  return { status, ready, dispose }
 }

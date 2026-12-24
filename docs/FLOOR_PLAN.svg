@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1152" viewBox="0 0 1360 1152" role="img" aria-labelledby="title description">
+<title id="title">ATA · University circulation plan</title>
+<desc id="description">World X east and Z south. From A cross the student lobby, turn south, east past the computer labs, then south to B. Stair landings, doors, columns and encounter anchors are shown.</desc>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#1c3942} .tag{font-weight:700;letter-spacing:1.2px} .note{fill:#43616b}</style>
+<rect width="1360" height="1152" fill="#f7f8f4"/>
+<text x="61.2" y="48.72" class="tag" font-size="26" text-anchor="start">ATA   /   UNIVERSITY FLOOR</text>
+<text x="61.2" y="73.36" class="note" font-size="15" text-anchor="start">2.7     •     Architecture and circulation     /     1 m = 28 units</text>
+<text x="1144.8" y="49.28" class="tag" font-size="14" text-anchor="start">+X   EAST   →</text>
+<text x="1144.8" y="70.84" class="tag" font-size="14" text-anchor="start">+Z   SOUTH   ↓</text>
+<rect x="346.8" y="209.44" width="292.6" height="123.2" fill="#dfefeb" stroke="#274852" stroke-width="3"/>
+<rect x="561" y="332.64" width="78.4" height="50.4" fill="#dfefeb" stroke="#274852" stroke-width="3"/>
+<rect x="561" y="383.04" width="525" height="95.2" fill="#dfefeb" stroke="#274852" stroke-width="3"/>
+<rect x="990.8" y="478.24" width="95.2" height="327.6" fill="#dfefeb" stroke="#274852" stroke-width="3"/>
+<path d="M562.54 332.64 L637.86 332.64" stroke="#dfefeb" stroke-width="5" stroke-dasharray="none"/>
+<path d="M562.54 383.04 L637.86 383.04" stroke="#dfefeb" stroke-width="5" stroke-dasharray="none"/>
+<path d="M992.34 478.24 L1084.46 478.24" stroke="#dfefeb" stroke-width="5" stroke-dasharray="none"/>
+<rect x="694" y="98" width="224" height="280" fill="#e3ebf2" stroke="#274852" stroke-width="3"/>
+<rect x="794.8" y="478.24" width="179.2" height="224" fill="#e3ebf2" stroke="#274852" stroke-width="3"/>
+<rect x="1091.04" y="609.84" width="107.8" height="106.4" fill="#f1e7cf" stroke="#274852" stroke-width="3"/>
+<rect x="506.4" y="184.8" width="28" height="24.64" fill="#e5d4bb" stroke="#274852" stroke-width="3"/>
+<text x="520.4" y="175.28" class="tag" font-size="14" text-anchor="middle">208</text>
+<rect x="1086" y="496.44" width="24.64" height="28" fill="#e5d4bb" stroke="#274852" stroke-width="3"/>
+<text x="1129.4" y="514.64" class="tag" font-size="14" text-anchor="middle">210</text>
+<rect x="1086" y="562.24" width="24.64" height="28" fill="#e5d4bb" stroke="#274852" stroke-width="3"/>
+<text x="1129.4" y="580.44" class="tag" font-size="14" text-anchor="middle">212</text>
+<g transform="translate(346.8 271.04) rotate(90) translate(-806 -238)">
+<rect x="780.8" y="238" width="50.4" height="257.6" fill="#d7e1e4" stroke="#274852" stroke-width="3"/>
+<rect x="831.2" y="459.06" width="61.6" height="37.8" fill="#d7e1e4" stroke="#274852" stroke-width="3"/>
+<path d="M831.2 461.16 L831.2 494.76" stroke="#d7e1e4" stroke-width="5" stroke-dasharray="none"/>
+<rect x="781.92" y="288.4" width="48.16" height="156.8" fill="#fcfdfc" stroke="none" stroke-width="3"/>
+<path d="M781.92 288.4 L830.08 288.4" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 296.24 L830.08 296.24" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 304.08 L830.08 304.08" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 311.92 L830.08 311.92" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 319.76 L830.08 319.76" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 327.6 L830.08 327.6" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 335.44 L830.08 335.44" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 343.28 L830.08 343.28" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 351.12 L830.08 351.12" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 358.96 L830.08 358.96" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 366.8 L830.08 366.8" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 374.64 L830.08 374.64" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 382.48 L830.08 382.48" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 390.32 L830.08 390.32" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 398.16 L830.08 398.16" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 406 L830.08 406" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 413.84 L830.08 413.84" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 421.68 L830.08 421.68" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 429.52 L830.08 429.52" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 437.36 L830.08 437.36" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 445.2 L830.08 445.2" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+</g>
+<g transform="translate(1038.4 805.84) rotate(0) translate(-806 -238)">
+<rect x="780.8" y="238" width="50.4" height="257.6" fill="#d7e1e4" stroke="#274852" stroke-width="3"/>
+<rect x="831.2" y="459.06" width="61.6" height="37.8" fill="#d7e1e4" stroke="#274852" stroke-width="3"/>
+<path d="M831.2 461.16 L831.2 494.76" stroke="#d7e1e4" stroke-width="5" stroke-dasharray="none"/>
+<rect x="781.92" y="288.4" width="48.16" height="156.8" fill="#fcfdfc" stroke="none" stroke-width="3"/>
+<path d="M781.92 288.4 L830.08 288.4" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 296.24 L830.08 296.24" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 304.08 L830.08 304.08" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 311.92 L830.08 311.92" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 319.76 L830.08 319.76" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 327.6 L830.08 327.6" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 335.44 L830.08 335.44" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 343.28 L830.08 343.28" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 351.12 L830.08 351.12" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 358.96 L830.08 358.96" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 366.8 L830.08 366.8" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 374.64 L830.08 374.64" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 382.48 L830.08 382.48" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 390.32 L830.08 390.32" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 398.16 L830.08 398.16" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 406 L830.08 406" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 413.84 L830.08 413.84" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 421.68 L830.08 421.68" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 429.52 L830.08 429.52" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 437.36 L830.08 437.36" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+<path d="M781.92 445.2 L830.08 445.2" stroke="#588582" stroke-width="1.5" stroke-dasharray="none"/>
+</g>
+<rect x="660.4" y="385.28" width="302.4" height="90.72" fill="#c8dbda" stroke="none" stroke-width="3"/>
+<rect x="668.52" y="383.04" width="12.88" height="13.44" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="713.88" y="383.04" width="12.32" height="13.44" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="845.2" y="383.04" width="13.44" height="17.92" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="910.16" y="383.04" width="13.44" height="17.92" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="845.2" y="465.36" width="13.44" height="12.88" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="858.64" y="383.04" width="51.52" height="15.12" fill="#588582" stroke="none" stroke-width="3"/>
+<rect x="681.4" y="383.04" width="32.48" height="13.16" fill="#588582" stroke="none" stroke-width="3"/>
+<rect x="366.68" y="209.44" width="68.88" height="14.28" fill="#588582" stroke="none" stroke-width="3"/>
+<rect x="443.4" y="209.44" width="33.6" height="24.64" fill="#588582" stroke="none" stroke-width="3"/>
+<rect x="486.8" y="317.52" width="50.4" height="14.28" fill="#588582" stroke="none" stroke-width="3"/>
+<rect x="990.8" y="660.24" width="13.16" height="45.92" fill="#588582" stroke="none" stroke-width="3"/>
+<rect x="1138.08" y="620.2" width="53.76" height="24.64" fill="#588582" stroke="none" stroke-width="3"/>
+<rect x="1096.92" y="701.96" width="39.76" height="14" fill="#588582" stroke="none" stroke-width="3"/>
+<circle cx="1169.89" cy="660.24" r="8" fill="#588582" stroke="#fff" stroke-width="1.6"/>
+<path d="M792 378 L819.44 378" stroke="#dfefeb" stroke-width="17" stroke-dasharray="none"/>
+<path d="M792 378 L819.44 378" stroke="#bb572d" stroke-width="1.6" stroke-dasharray="4 3"/>
+<path d="M792 378 L792 405.44" stroke="#bb572d" stroke-width="3" stroke-dasharray="none"/>
+<path d="M819.44 378 A27.44 27.44 0 0 1 792 405.44" stroke="#bb572d" stroke-width="1.2" fill="none"/>
+<path d="M534.4 209.44 L506.96 209.44" stroke="#dfefeb" stroke-width="17" stroke-dasharray="none"/>
+<path d="M534.4 209.44 L506.96 209.44" stroke="#bb572d" stroke-width="1.6" stroke-dasharray="4 3"/>
+<path d="M534.4 209.44 L534.4 236.88" stroke="#bb572d" stroke-width="3" stroke-dasharray="none"/>
+<path d="M506.96 209.44 A27.44 27.44 0 0 0 534.4 236.88" stroke="#bb572d" stroke-width="1.2" fill="none"/>
+<path d="M1086 524.44 L1086 497" stroke="#dfefeb" stroke-width="17" stroke-dasharray="none"/>
+<path d="M1086 524.44 L1086 497" stroke="#bb572d" stroke-width="1.6" stroke-dasharray="4 3"/>
+<path d="M1086 524.44 L1058.56 524.44" stroke="#bb572d" stroke-width="3" stroke-dasharray="none"/>
+<path d="M1086 497 A27.44 27.44 0 0 0 1058.56 524.44" stroke="#bb572d" stroke-width="1.2" fill="none"/>
+<path d="M1086 590.24 L1086 562.8" stroke="#dfefeb" stroke-width="17" stroke-dasharray="none"/>
+<path d="M1086 590.24 L1086 562.8" stroke="#bb572d" stroke-width="1.6" stroke-dasharray="4 3"/>
+<path d="M1086 590.24 L1058.56 590.24" stroke="#bb572d" stroke-width="3" stroke-dasharray="none"/>
+<path d="M1086 562.8 A27.44 27.44 0 0 0 1058.56 590.24" stroke="#bb572d" stroke-width="1.2" fill="none"/>
+<path d="M1086 653.24 L1086 625.8" stroke="#dfefeb" stroke-width="17" stroke-dasharray="none"/>
+<path d="M1086 653.24 L1086 625.8" stroke="#bb572d" stroke-width="1.6" stroke-dasharray="4 3"/>
+<path d="M1086 653.24 L1113.44 653.24" stroke="#bb572d" stroke-width="3" stroke-dasharray="none"/>
+<path d="M1086 625.8 A27.44 27.44 0 0 1 1113.44 653.24" stroke="#bb572d" stroke-width="1.2" fill="none"/>
+<path d="M898.4 478.24 L870.96 478.24" stroke="#dfefeb" stroke-width="17" stroke-dasharray="none"/>
+<path d="M898.4 478.24 L870.96 478.24" stroke="#bb572d" stroke-width="1.6" stroke-dasharray="4 3"/>
+<path d="M898.4 478.24 L898.4 505.68" stroke="#bb572d" stroke-width="3" stroke-dasharray="none"/>
+<path d="M870.96 478.24 A27.44 27.44 0 0 0 898.4 505.68" stroke="#bb572d" stroke-width="1.2" fill="none"/>
+<path d="M344.03 286.44 L344.03 256.2" stroke="#dfefeb" stroke-width="17" stroke-dasharray="none"/>
+<path d="M344.03 286.44 L344.03 256.2" stroke="#bb572d" stroke-width="1.6" stroke-dasharray="4 3"/>
+<path d="M344.03 286.44 L313.79 286.44" stroke="#bb572d" stroke-width="3" stroke-dasharray="none"/>
+<path d="M344.03 256.2 A30.24 30.24 0 0 0 313.79 286.44" stroke="#bb572d" stroke-width="1.2" fill="none"/>
+<path d="M1053.8 808.61 L1023.56 808.61" stroke="#dfefeb" stroke-width="17" stroke-dasharray="none"/>
+<path d="M1053.8 808.61 L1023.56 808.61" stroke="#bb572d" stroke-width="1.6" stroke-dasharray="4 3"/>
+<path d="M1053.8 808.61 L1053.8 838.85" stroke="#bb572d" stroke-width="3" stroke-dasharray="none"/>
+<path d="M1023.56 808.61 A30.24 30.24 0 0 0 1053.8 838.85" stroke="#bb572d" stroke-width="1.2" fill="none"/>
+<path d="M346.8 271.04 L600.2 271.04" stroke="#087f74" stroke-width="3.6" stroke-dasharray="8 4"/>
+<circle cx="600.2" cy="271.04" r="6" fill="#087f74" stroke="#fff" stroke-width="1.6"/>
+<path d="M600.2 271.04 L600.2 430.64" stroke="#087f74" stroke-width="3.6" stroke-dasharray="8 4"/>
+<circle cx="600.2" cy="430.64" r="6" fill="#087f74" stroke="#fff" stroke-width="1.6"/>
+<path d="M600.2 430.64 L1038.4 430.64" stroke="#087f74" stroke-width="3.6" stroke-dasharray="8 4"/>
+<circle cx="1038.4" cy="430.64" r="6" fill="#087f74" stroke="#fff" stroke-width="1.6"/>
+<path d="M1038.4 430.64 L1038.4 805.84" stroke="#087f74" stroke-width="3.6" stroke-dasharray="8 4"/>
+<circle cx="764" cy="430.64" r="5.3" fill="#944065" stroke="#fff" stroke-width="1.6"/>
+<circle cx="705.2" cy="440.44" r="5.3" fill="#944065" stroke="#fff" stroke-width="1.6"/>
+<circle cx="934.8" cy="423.64" r="5.3" fill="#944065" stroke="#fff" stroke-width="1.6"/>
+<circle cx="319.08" cy="271.04" r="6.5" fill="#235da3" stroke="#fff" stroke-width="1.6"/>
+<circle cx="1038.4" cy="833.56" r="6.5" fill="#235da3" stroke="#fff" stroke-width="1.6"/>
+<circle cx="806" cy="245" r="6.5" fill="#235da3" stroke="#fff" stroke-width="1.6"/>
+<circle cx="1097.48" cy="1045.8" r="6.5" fill="#bb572d" stroke="#fff" stroke-width="1.6"/>
+<text x="195.6" y="231" class="tag" font-size="15" text-anchor="middle">A   /   ARRIVAL     +3.40 m</text>
+<text x="195.6" y="320.88" class="" font-size="13" text-anchor="middle">1.80 m wide   ·   20 risers</text>
+<text x="414" y="194.32" class="" font-size="13" text-anchor="middle">Lockers   /   vending</text>
+<text x="453.2" y="256.2" class="tag" font-size="14" text-anchor="middle">STUDENT WAITING</text>
+<text x="447.6" y="300.72" class="" font-size="13" text-anchor="middle">9.05 m   →    /    4.40 m wide</text>
+<text x="541.4" y="364.56" class="" font-size="14" text-anchor="end">5.70 m   ↓   /   2.80 m wide</text>
+<text x="806" y="178.08" class="tag" font-size="20" text-anchor="middle">ATA-204</text>
+<text x="806" y="202.44" class="" font-size="14" text-anchor="middle">Computer lab    8 × 10 m</text>
+<text x="806" y="270.76" class="" font-size="13" text-anchor="middle">Spawn  /  recovery</text>
+<text x="806" y="342.44" class="" font-size="13" text-anchor="middle">Opaque door</text>
+<text x="791.44" y="457.52" class="tag" font-size="13" text-anchor="middle">SERVICE BAY    /    10.80 m</text>
+<text x="1037.56" y="365.68" class="" font-size="14" text-anchor="middle">15.65 m   →    /    3.40 m wide</text>
+<text x="884.4" y="533.4" class="" font-size="13" text-anchor="middle">Vision panel</text>
+<text x="884.4" y="595.28" class="tag" font-size="19" text-anchor="middle">ATA-206</text>
+<text x="884.4" y="619.36" class="" font-size="14" text-anchor="middle">Lab    6.40 × 8 m</text>
+<text x="1142.84" y="598.92" class="tag" font-size="14" text-anchor="middle">SECURITY</text>
+<text x="1145.92" y="686.84" class="" font-size="12" text-anchor="middle">3.85 × 3.80 m</text>
+<text x="1118.76" y="766.08" class="" font-size="14" text-anchor="start">13.40 m  ↓</text>
+<text x="1118.76" y="788.2" class="" font-size="14" text-anchor="start">3.40 m wide</text>
+<text x="1118.76" y="813.4" class="" font-size="14" text-anchor="start">Fire door B</text>
+<text x="981.28" y="887.04" class="tag" font-size="16" text-anchor="end">B   /   DESCENT</text>
+<text x="981.28" y="910.84" class="" font-size="14" text-anchor="end">20 × 0.17 m    /    −3.40 m</text>
+<text x="981.28" y="933.52" class="" font-size="14" text-anchor="end">Two 1.80 m landings per flight</text>
+<text x="1145.64" y="1050" class="" font-size="14" text-anchor="start">Transfer → A</text>
+<rect x="64" y="502.6" width="600.88" height="436.8" fill="#ffffff" stroke="#cddada" stroke-width="1"/>
+<text x="92" y="546.56" class="tag" font-size="24" text-anchor="start">A   →   B      /      43.80 m</text>
+<text x="92" y="578.2" class="note" font-size="16" text-anchor="start">Threshold to threshold    ·    three blind turns</text>
+<path d="M92 602 L629.6 602" stroke="#cddada" stroke-width="1" stroke-dasharray="none"/>
+<circle cx="102.64" cy="636.72" r="6" fill="#087f74" stroke="#fff" stroke-width="1.6"/>
+<text x="121.68" y="642.32" class="" font-size="15" text-anchor="start">Route and turns   /   east, south, east, south</text>
+<circle cx="102.64" cy="670.88" r="6" fill="#bb572d" stroke="#fff" stroke-width="1.6"/>
+<text x="121.68" y="676.48" class="" font-size="15" text-anchor="start">Door swing arcs and the lower transfer plane</text>
+<circle cx="102.64" cy="705.04" r="6" fill="#235da3" stroke="#fff" stroke-width="1.6"/>
+<text x="121.68" y="710.64" class="" font-size="15" text-anchor="start">Safe landing points and initial spawn</text>
+<circle cx="102.64" cy="739.2" r="6" fill="#944065" stroke="#fff" stroke-width="1.6"/>
+<text x="121.68" y="744.8" class="" font-size="15" text-anchor="start">The Watcher   /   candidate chair positions</text>
+<circle cx="102.64" cy="773.36" r="6" fill="#274852" stroke="#fff" stroke-width="1.6"/>
+<text x="121.68" y="778.96" class="" font-size="15" text-anchor="start">Piers   /   minimum opposed clearance 2.30 m</text>
+<circle cx="102.64" cy="807.52" r="6" fill="#588582" stroke="#fff" stroke-width="1.6"/>
+<text x="121.68" y="813.12" class="" font-size="15" text-anchor="start">Fittings and service recesses</text>
+<text x="92" y="861.28" class="" font-size="15" text-anchor="start">208, 210, 212    /    locked records cupboards</text>
+<text x="92" y="894.32" class="note" font-size="14" text-anchor="start">204 + 206 and the three cupboards form the five-door encounter.</text>
+<rect x="66.8" y="1022" width="28" height="6.16" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="94.8" y="1022" width="28" height="6.16" fill="#9dbbb9" stroke="none" stroke-width="3"/>
+<rect x="122.8" y="1022" width="28" height="6.16" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="150.8" y="1022" width="28" height="6.16" fill="#9dbbb9" stroke="none" stroke-width="3"/>
+<rect x="178.8" y="1022" width="28" height="6.16" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="206.8" y="1022" width="28" height="6.16" fill="#9dbbb9" stroke="none" stroke-width="3"/>
+<rect x="234.8" y="1022" width="28" height="6.16" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="262.8" y="1022" width="28" height="6.16" fill="#9dbbb9" stroke="none" stroke-width="3"/>
+<rect x="290.8" y="1022" width="28" height="6.16" fill="#274852" stroke="none" stroke-width="3"/>
+<rect x="318.8" y="1022" width="28" height="6.16" fill="#9dbbb9" stroke="none" stroke-width="3"/>
+<text x="66.8" y="1050" class="" font-size="13" text-anchor="middle">0 m</text>
+<text x="206.8" y="1050" class="" font-size="13" text-anchor="middle">5 m</text>
+<text x="346.8" y="1050" class="" font-size="13" text-anchor="middle">10 m</text>
+<text x="66.8" y="1104.88" class="note" font-size="14" text-anchor="start">World origin at the centre of ATA-204. Interior dimensions in metres. Wall strokes and furniture symbols are schematic.</text>
+</svg>

@@ -58,6 +58,12 @@ Both downloads are [Poly Haven CC0 assets](https://polyhaven.com/license). The s
 
 The fitted grid, horizontal service lines, valve, cable tray, mounts and fallback fittings are original procedural geometry. The straight runs match the corridor bays and avoid shipping the rest of the modular kit.
 
+## Waiting area · Phase 2.7
+
+[Security Camera 01](https://polyhaven.com/a/security_camera_01) by Alexander Otterbeck (model and textures) and Yann Kervran (rigging), [Poly Haven CC0](https://polyhaven.com/license). Local file `public/models/security_camera_01.glb` (1,756,432 bytes). Verified the 1K glTF, buffer and image hashes against the provider metadata. Packed the static camera as one 13,569-triangle mesh. Removed the redundant glass primitive and unused data. Embedded the diffuse, OpenGL normal and ARM JPEGs, sharing ARM for occlusion. The socket checks metre-scale extents, centres the model and adjusts metalness. It retains a procedural fallback on failure.
+
+The vending cabinet, locker bank, door fittings, security desk, wall keys, phone and office chair are original procedural geometry.
+
 ## Libraries (runtime)
 
 | Library | License | Notes |

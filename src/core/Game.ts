@@ -529,10 +529,11 @@ export class Game {
     const lib = getSharedTextureLibrary()
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy()
     lib.setMaxAnisotropy(Math.min(8, maxAniso || 4))
-    await Promise.all([lib.preloadAvailable(), this.floor?.corridor.serviceBay.ready])
+    await Promise.all([lib.preloadAvailable(), this.floor?.corridor.serviceBay.ready, this.floor?.corridor.details.cameraModel.ready])
     // Refresh maps on already-built materials after first successful preload.
     const decay = this.floor?.materials.getDecay() ?? 0
     this.floor?.materials.setDecay(decay)
+    this.floor?.corridor.details.setDecay(decay)
   }
 
   private buildScene(): void {

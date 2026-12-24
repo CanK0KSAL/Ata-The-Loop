@@ -13,13 +13,15 @@ Phase 2.2.2 keeps Floor 8 pristine and adds **cumulative stage-gated geometry + 
 
 ## Floor decay parameters
 
-| Floor | Decay | Material band | Wall albedo | Env details |
+Phase 2.7 keeps PaintedPlaster017 on the main paint and dado across all floors. Scalar wear and lighting remain continuous. Only local masks by pipe leaks and wall returns use the aged and damaged plaster maps. The waiting hall and south wing use a higher suspended grid. At 0.50 a longer strip opens under the cable ladder. At 0.65 further separated wall areas fail. At 0.80 the ceiling opens across the route, while door signs and walking surfaces stay in place.
+
+| Floor | Decay | Material band | Local plaster | Env details |
 | --- | --- | --- | --- | --- |
 | 8 | 0.00 | PRISTINE | PaintedPlaster017 | 0 |
 | 7 | 0.15 | NEGLECTED | 017 + wear scalars | Wear: baseboard dirt, door scuffs, floor marks |
 | 6 | 0.25 | NEGLECTED | 017 + stronger scalars | + moisture drips, ceiling discolor, bench dust |
 | 5 | 0.35 | ABANDONED | PaintedPlaster014 | + paper debris, corner dust |
-| 4 | 0.50 | ABANDONED | 014 + stronger | + peeling paint, desk dust, more paper |
+| 4 | 0.50 | ABANDONED | 014 + stronger | + peeling paint, threshold dust, more paper |
 | 3 | 0.65 | DETERIORATED | PaintedPlaster010 | + damaged ceiling panels, corrosion, large damp |
 | 2 | 0.80 | DETERIORATED | 010 + heavier | + heavy peel, debris clusters, fixture aging |
 | 1 | 1.00 | DETERIORATED | 010 max | + end-stage wall/ceiling/damp extras |
@@ -30,6 +32,8 @@ Phase 2.2.2 keeps Floor 8 pristine and adds **cumulative stage-gated geometry + 
 ```text
 AtmosphereDirector.applyPresentation
   → materials.setDecay(decay)          // maps + continuous scalars
+  → corridor.serviceBay.setDecay(decay)
+  → corridor.details.setDecay(decay)
   → decayDetails.setDecay(decay)       // cumulative catalog visibility
   → lights profile + lightingScale
 ```
@@ -47,7 +51,7 @@ The east–west hall at ATA-204 and ATA-206 uses one permanent frame, backed by 
 | 0.35 to below 0.80 | Neglected. A failed coupling exposes a pipe run, one panel sags, and damp tracks reach the floor. |
 | 0.80 and above | Service. Most infill and both covers are gone. The slab, risers, cable tray, heating valve and hangers are exposed. |
 
-`AtmosphereDirector` applies the same presentation to production, preview, restore and restart. Preview does not advance the visit. Fixtures 04–06 retain their IDs for Behind You. ServiceModels loads two local GLBs once per floor build and releases shared resources when that build is disposed. Failed or incompatible models leave the built-in fittings visible.
+`AtmosphereDirector` applies the same presentation to production, preview, restore and restart. Preview does not advance the visit. Fixtures 04–06 retain their IDs for Behind You. ServiceModels loads the camera and two service GLBs once per floor build and releases shared resources when that build is disposed. Failed or incompatible models leave the built-in fittings visible.
 
 ## Persistence
 

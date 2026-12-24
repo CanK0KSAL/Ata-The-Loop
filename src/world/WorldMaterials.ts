@@ -18,6 +18,7 @@ export type { MaterialVariantId, MaterialSlotId }
  * Phase 2.1: backed by TextureLibrary + MaterialManifest; legacy slot API preserved.
  */
 export interface WorldMaterialLibrary {
+  wornPlaster: MeshStandardMaterial
   wallPaint: MeshStandardMaterial
   /** Muted lower-wall band (dado / skirting zone). */
   wallDado: MeshStandardMaterial
@@ -79,10 +80,16 @@ export function createWorldMaterials(
   let decay = 0
   const built = buildAllMaterials(textures, variant)
 
+  // Keep the high-contrast flaking plaster on irregular affected areas only.
+  const wornPlaster = built.wallPaint.clone()
+  const surfaces = MATERIAL_DEFINITIONS.map(def =>
+    def.id === 'wallPaint' || def.id === 'wallDado' ? { ...def, variantMaps: undefined } : def,
+  )
   const applyDecay = (nextDecay: number): void => {
     decay = Math.min(1, Math.max(0, nextDecay))
     variant = materialVariantFromDecay(decay)
-    for (const def of MATERIAL_DEFINITIONS) {
+    applyDecayToMaterial(wornPlaster, getMaterialDefinition('wallPaint')!, textures, variant, decay)
+    for (const def of surfaces) {
       applyDecayToMaterial(built[def.id], def, textures, variant, decay)
     }
   }
@@ -109,6 +116,7 @@ export function createWorldMaterials(
   }
 
   return {
+    wornPlaster,
     wallPaint: built.wallPaint,
     wallDado: built.wallDado,
     baseboard: built.baseboard,
@@ -143,6 +151,7 @@ export function createWorldMaterials(
       textures: textures.getDebug(),
     }),
     dispose: () => {
+      wornPlaster.dispose()
       for (const def of MATERIAL_DEFINITIONS) {
         built[def.id].dispose()
       }

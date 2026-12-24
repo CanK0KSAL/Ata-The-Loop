@@ -1,6 +1,6 @@
 # University floor · Phase 2.7
 
-World +X points east, +Z south. The origin is the centre of ATA-204. The playable floor is reused for every visit. The prologue starts at (0, 0.25) inside ATA-204 and joins the route near its middle. Later arrivals cross the west landing.
+[Open the dimensioned floor plan](FLOOR_PLAN.svg). World +X points east, +Z south. The origin is the centre of ATA-204. The playable floor is reused for every visit. The prologue starts at (0, 0.25) inside ATA-204 and joins the route near its middle. Later arrivals cross the west landing.
 
 ## Circulation
 
@@ -13,11 +13,11 @@ World +X points east, +Z south. The origin is the centre of ATA-204. The playabl
 | Teaching corridor | (−7.35, 6.88) → (8.30, 6.88) | 15.65 | 3.40 |
 | Archives to B | (8.30, 6.88) → (8.30, 20.28) | 13.40 | 3.40 |
 
-Eye-level structural rays along the first three runs meet walls after 10.45, 7.40 and 17.35 m. The final axis looks down an open stair to its far wall at 22.60 m. A direct ray from A to B hits the waiting room wall at 3.60 m. The opposed piers in the 10.8 m service section leave 2.30 m clear. The structural ceiling is at 3.10 m, with suspended grids at 2.69 m in the teaching hall.
+Eye-level structural rays along the first three runs meet walls after 10.45, 7.40 and 17.35 m. The final axis looks down an open stair to its far wall at 22.60 m. A direct ray from A to B hits the waiting room wall at 3.60 m. The opposed piers in the 10.8 m service section leave 2.30 m clear. The structural ceiling is at 3.10 m, with suspended grids at 2.845 m and 2.69 m.
 
 ## Rooms and thresholds
 
-- Waiting has a bench, clock, noticeboard, and the 208 records cupboard. The blind link leads to the labs. The east turn leads past 210, 212 and security.
+- Waiting has a bench, clock, noticeboard, lockers, drinks machine, camera and the 208 records cupboard. The blind link leads to the labs. The east turn leads past 210, 212, security and the ventilation cabinet.
 - ATA-204 (8 × 10 m) has a solid door at (0, 5). ATA-206 (6.4 × 8 m) opens at (2.8, 8.58). Its door has a 235 × 770 mm glazed cutout centred at 1.53 m. The four timber sections and metal beads share the hinge. The whole leaf remains solid to the player. A Missing Room insert blocks the view.
 - The security office spans X 10.18–14.03 and Z 13.28–17.08. Its inward leaf at Z 14.33 leaves room to turn west of the desk. Use E from either side. The desk, swivel chair and filing cabinet have collision proxies. `security.door.main`, `security.desk`, `security.chair`, `security.phone`, `security.keyboard`, `security.monitor.01`, `security.monitor.02`, `security.document`, `security.keypanel`, `security.cabinet` and `security.light` are stable anchors. The displays are static.
 - Each stair has two 1.80 m landings, a 5.60 m run and a 2.20 m turn. The safe corridor-side landing centres are (−17.39, 1.18) and (8.30, 21.27). The B transfer plane at (10.41, −3.40, 28.85) leads to A at (−17.12, 0, 1.18). A closes after safe exit. The normally open [B fire door](STAIRCASES.md) can be gated by a visit owner.
