@@ -1,4 +1,6 @@
+import { buildWingVisibility } from '../world/lighting/WingVisibility'
 import { isQuality, presets, readQuality, renderScale, saveQuality, type Quality } from './Quality'
+import { localLighting } from '../world/lighting/LocalLighting'
 import { FrameWindow } from './FrameWindow'
 import {
   ACESFilmicToneMapping,
@@ -47,6 +49,9 @@ import {
 export class Game {
   private quality = readQuality()
   private readonly qualityMenu = document.querySelector<HTMLSelectElement>('#render-quality')
+  private lighting?: ReturnType<typeof localLighting>
+  private hudElapsed = 1
+  private lastIdleRender = -Infinity
   private readonly frames = import.meta.env.DEV ? new FrameWindow() : null
   private readonly canvas: HTMLCanvasElement
   private readonly renderer: WebGLRenderer
@@ -277,6 +282,7 @@ export class Game {
     this.player.dispose()
     this.startScreen.dispose()
     this.qualityMenu?.removeEventListener('change', this.onQuality)
+    this.lighting?.dispose()
     this.pauseOverlay.dispose()
     this.interactionPrompt.dispose()
     this.subtitleOverlay.dispose()
@@ -381,6 +387,7 @@ export class Game {
           css: [this.canvas.clientWidth, this.canvas.clientHeight],
           buffer: [this.canvas.width, this.canvas.height],
           antialias: this.renderer.getContext().getContextAttributes()?.antialias,
+          pointLightSlots: this.lighting?.slots, emittingPoints: this.lighting?.emitting,
           programs: this.renderer.info.programs?.length,
           calls: render.calls, triangles: render.triangles, ...memory,
           models: { ...this.floor?.corridor.serviceBay.status, ...this.floor?.corridor.details.cameraModel.status },
@@ -557,15 +564,27 @@ export class Game {
   }
 
   private buildScene(): void {
-    // Kick off texture preload early; Start waits for completion.
-    void this.ensureMaterialsLoaded()
-
+    // Install each shared fallback once, before the builders request it.
+    void getSharedTextureLibrary().preloadAvailable()
     const floor = buildUniversityFloor()
     this.floor = floor
     this.scene.add(floor.group)
+    const wings = buildWingVisibility(floor)
+    this.lighting = localLighting(floor.group, floor.corridor.plan)
     this.scene.onBeforeRender = (_renderer, _scene, camera) => {
+      wings(camera.position.x, camera.position.z)
+      this.lighting?.select(camera.position.x, camera.position.z, -camera.matrixWorld.elements[10])
       floor.updateClassroomVisibility(camera.position.z, camera)
     }
+    // Start the local GLBs and texture uploads on the menu. Warm the material
+    // variants without blocking the Enter button or forcing a GPU finish.
+    void this.ensureMaterialsLoaded().then(() => {
+      if (!this.floor || this.session?.getUiState() !== 'START_SCREEN') return
+      this.lighting?.select(this.camera.position.x, this.camera.position.z, 1)
+      void this.renderer.compileAsync(this.scene, this.camera).catch(error => {
+        if (import.meta.env.DEV) console.warn('Shader warm-up unavailable', error)
+      })
+    })
     this.applyLightingPresentation()
 
     this.scene.updateMatrixWorld(true)
@@ -692,7 +711,12 @@ export class Game {
     this.timer.update(timestamp)
     const deltaSeconds = Math.max(0, this.timer.getDelta())
     this.update(deltaSeconds)
-    this.renderer.render(this.scene, this.camera)
+    const now = timestamp ?? performance.now()
+    // HTML menus and subtitles remain responsive over a mostly static scene.
+    if (this.player.isLocked() || now - this.lastIdleRender >= 180) {
+      this.renderer.render(this.scene, this.camera)
+      this.lastIdleRender = now
+    }
     this.animationFrameId = requestAnimationFrame(this.tick)
   }
 
@@ -729,7 +753,9 @@ export class Game {
 
     this.collisionDebug?.updatePlayerHelper(playerBody)
 
-    if (this.testingHud?.isVisible() && this.session) {
+    this.hudElapsed += deltaSeconds
+    if (this.testingHud?.isVisible() && this.session && this.hudElapsed >= 0.15) {
+      this.hudElapsed = 0
       this.testingHud.render(this.session.getDevInspectionSnapshot())
     }
   }

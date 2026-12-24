@@ -1,4 +1,4 @@
-import { Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three'
+import { Raycaster, Vector2, Vector3, type Camera, type Intersection } from 'three'
 import type { PlayerCollider } from '../../physics/PlayerCollider'
 import type { DoorController } from './DoorController'
 
@@ -14,6 +14,7 @@ export interface DoorInteractionOptions {
 export class DoorInteraction {
   private readonly doors: DoorController[]
   private readonly interactDistance: number
+  private readonly hits: Intersection[] = []
   private readonly raycaster = new Raycaster()
   private readonly ndc = new Vector2(0, 0)
   private readonly eye = new Vector3()
@@ -24,6 +25,7 @@ export class DoorInteraction {
   constructor(doors: DoorController[], options: DoorInteractionOptions = {}) {
     this.doors = doors
     this.interactDistance = options.interactDistance ?? 2.25
+    this.raycaster.far = this.interactDistance
   }
 
   getFocusedDoor(): DoorController | null {
@@ -42,18 +44,6 @@ export class DoorInteraction {
     let best: { door: DoorController; distance: number } | null = null
 
     for (const door of this.doors) {
-      const targets = collectDoorTargets(door.build.doorLeaf)
-      const hits = this.raycaster.intersectObjects(targets, true)
-      if (hits.length === 0) {
-        continue
-      }
-
-      const hit = hits[0]
-      const distance = hit.distance
-      if (distance > this.interactDistance) {
-        continue
-      }
-
       door.build.group.getWorldPosition(this.doorPoint)
       const planar = Math.hypot(
         this.doorPoint.x - this.eye.x,
@@ -63,6 +53,10 @@ export class DoorInteraction {
         continue
       }
 
+      this.hits.length = 0
+      this.raycaster.intersectObject(door.build.doorLeaf, true, this.hits)
+      if (!this.hits.length) continue
+      const distance = this.hits[0].distance
       if (!best || distance < best.distance) {
         best = { door, distance }
       }
@@ -78,14 +72,4 @@ export class DoorInteraction {
     }
     return this.focused.toggle(player)
   }
-}
-
-function collectDoorTargets(root: Object3D): Object3D[] {
-  const targets: Object3D[] = []
-  root.traverse((obj) => {
-    if ((obj as { isMesh?: boolean }).isMesh) {
-      targets.push(obj)
-    }
-  })
-  return targets
 }

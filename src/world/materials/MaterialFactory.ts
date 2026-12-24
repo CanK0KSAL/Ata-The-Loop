@@ -57,6 +57,7 @@ function assignMaps(
   textures: TextureLibrary,
   normalStrength: number,
 ): void {
+  const before = [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap]
   mat.map = null
   mat.normalMap = null
   mat.roughnessMap = null
@@ -65,7 +66,7 @@ function assignMaps(
   mat.normalScale.set(1, 1)
 
   if (!maps) {
-    mat.needsUpdate = true
+    if (before.some(Boolean)) mat.needsUpdate = true
     return
   }
   if (maps.albedo) {
@@ -82,7 +83,8 @@ function assignMaps(
     mat.metalnessMap = textures.getOrProcedural(maps.metalness)
   }
   // AO deferred — requires uv2 on geometry.
-  mat.needsUpdate = true
+  if (before[0] !== mat.map || before[1] !== mat.normalMap ||
+      before[2] !== mat.roughnessMap || before[3] !== mat.metalnessMap) mat.needsUpdate = true
 }
 
 /**

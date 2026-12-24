@@ -31,7 +31,7 @@ Esc opens the quality selector. The choice is saved locally when storage is avai
 | Balanced (default) | 1 | 921,600 | 1 |
 | High | 2 | 3,686,400 | 8 |
 
-Compare `css`, `buffer`, `dpr`, `scale` and `quality` before comparing timings. Resizing resets the window.
+Compare `css`, `buffer`, `dpr`, `scale` and `quality` before comparing timings. Resizing resets the window. `pointLightSlots` counts shader inputs including blacked-out lamps. `emittingPoints` counts the participating point sources with positive intensity. `programs` reports the renderer's current program cache size.
 
 The DEV performance snapshot combines the last rendered frame with the last 120 eligible frame intervals. `fps` is 1000 divided by `averageMs`. The p50, p95 and p99 intervals use nearest ranks. Sampling requires pointer lock and active play. Pauses, hidden tabs and gaps over two seconds break the sampling interval. Before play the timing fields are null. `calls`, `triangles`, `geometries`, `textures`, `architecture` and `models` describe the renderer and mounted fittings. Resource counts depend on prior views.
 
