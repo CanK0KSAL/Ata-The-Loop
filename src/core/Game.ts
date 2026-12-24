@@ -1,3 +1,4 @@
+import { FrameWindow } from './FrameWindow'
 import {
   ACESFilmicToneMapping,
   Color,
@@ -43,6 +44,7 @@ import {
  * Gameplay systems live in GameSession.
  */
 export class Game {
+  private readonly frames = import.meta.env.DEV ? new FrameWindow() : null
   private readonly canvas: HTMLCanvasElement
   private readonly renderer: WebGLRenderer
   private readonly scene: Scene
@@ -235,6 +237,7 @@ export class Game {
 
     this.running = true
     this.handleResize()
+    if (this.frames) document.addEventListener('visibilitychange', this.resetFrameClock)
     window.addEventListener('resize', this.handleResize)
     if (this.handleDebugToggle) {
       window.addEventListener('keydown', this.handleDebugToggle)
@@ -249,6 +252,7 @@ export class Game {
     }
 
     this.running = false
+    document.removeEventListener('visibilitychange', this.resetFrameClock)
     window.removeEventListener('resize', this.handleResize)
     if (this.handleDebugToggle) {
       window.removeEventListener('keydown', this.handleDebugToggle)
@@ -363,8 +367,9 @@ export class Game {
     return {
       performance: () => {
         const { render, memory } = this.renderer.info
-        return { calls: render.calls, triangles: render.triangles, ...memory,
-          models: this.floor?.corridor.serviceBay.status, architecture: this.floor?.corridor.serviceBay.state }
+        return { ...this.frames?.snapshot(), calls: render.calls, triangles: render.triangles, ...memory,
+          models: { ...this.floor?.corridor.serviceBay.status, ...this.floor?.corridor.details.cameraModel.status },
+          architecture: this.floor?.corridor.serviceBay.state }
       },
       setSeed: (seed: number) => this.session?.setSeed(seed),
       forceNormal: () => this.session?.forceNormalAttempt(),
@@ -648,6 +653,8 @@ export class Game {
     this.renderer.setSize(width, height, false)
   }
 
+  private resetFrameClock = () => this.frames?.sample(0, false)
+
   private tick = (timestamp?: number): void => {
     if (!this.running) {
       return
@@ -662,6 +669,7 @@ export class Game {
 
   private update(deltaSeconds: number): void {
     const playing = this.session?.getUiState() === 'PLAYING' && this.player.isLocked()
+    this.frames?.sample(performance.now(), playing && !document.hidden)
     const playerBody = this.player.getCollider()
     if (playing) {
       this.player.update(deltaSeconds)

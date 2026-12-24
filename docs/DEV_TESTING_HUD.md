@@ -1,4 +1,4 @@
-# Developer Testing HUD (Phase 2.6)
+# Developer Testing HUD (Phase 2.7)
 
 DEV-only upper-left journey overlay for rapid gameplay and visual inspection.
 
@@ -21,7 +21,9 @@ __ATA_DEV__.hud.snapshot()
 __ATA_DEV__.performance()
 ```
 
-The performance snapshot reports the last rendered frame's draw calls and triangles, resident geometry and texture counts, service architecture state and model load status. Compare the same camera and door positions. A closed opaque classroom door hides the workstation group only from outside that room. Any hinge movement restores it. F3 shows the permanent service collision proxies.
+The DEV performance snapshot combines the last rendered frame with the last 120 eligible frame intervals. `fps` is 1000 divided by `averageMs`. `p95Ms` is the nearest-rank 95th percentile. Sampling requires pointer lock and active play. Pauses, hidden tabs and gaps over two seconds break the sampling interval. Before play the timing fields are null. `calls`, `triangles`, `geometries`, `textures`, `architecture` and `models` describe the renderer and mounted fittings. Resource counts depend on prior views.
+
+For a laptop check, run `npm run dev` with hardware acceleration, set a 1280 × 720 drawing buffer, and use an undocked console. Verify the canvas width and height in pixels. Start play, use F8 to hide the HUD, and walk for at least 120 frames with the tab visible. Release the pointer and inspect `__ATA_DEV__.performance()`. Repeat at the same camera with both lab doors open, then after `__ATA_DEV__.environment.previewFloor(1)`. Allow the sample window to refill each time. Check mean and p95 against 33.3 ms for a 30 FPS target. Return with `__ATA_DEV__.environment.restore()`. F3 shows the permanent collision proxies.
 
 ## Displayed fields
 

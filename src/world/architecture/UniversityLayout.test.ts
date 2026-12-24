@@ -140,6 +140,21 @@ describe('University circulation', () => {
     floor.dispose()
   })
 
+  it('releases the old sheets and pins on reset without disposing shared metal', () => {
+    const { floor } = setup()
+    const board = floor.entities.require('corridor.noticeboard.01')
+    const paper = board.getObjectByName(board.name + '.paper.a') as Mesh
+    const pin = board.getObjectByName(board.name + '.pin.a') as Mesh
+    const releasePaper = vi.spyOn(paper.geometry, 'dispose')
+    const releasePin = vi.spyOn(pin.geometry, 'dispose')
+    const shared = vi.spyOn(floor.materials.metalDark, 'dispose')
+    floor.propApis.noticeboards[0].restoreContent()
+    expect(releasePaper).toHaveBeenCalledOnce()
+    expect(releasePin).toHaveBeenCalledOnce()
+    expect(shared).not.toHaveBeenCalled()
+    floor.dispose()
+  })
+
   it('disposes late camera loads without replacing the mounted fallback', async () => {
     const mount = new Group().add(new Group())
     const mesh = new Mesh()

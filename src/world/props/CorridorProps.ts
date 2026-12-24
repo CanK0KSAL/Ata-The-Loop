@@ -81,7 +81,9 @@ export function createNoticeboard(
     while (paperMeshes.length > 0) {
       const mesh = paperMeshes.pop()!
       mount.remove(mesh)
-      disposeMeshMaterial(mesh)
+      mesh.geometry.dispose()
+      // Pins borrow the floor finish. Only the paper owns a material and map.
+      if (mesh.material !== materials.metalDark) disposeMeshMaterial(mesh)
     }
     next.papers.slice(0, 2).forEach((paper, index) => {
       const layout = paperLayouts[index]
